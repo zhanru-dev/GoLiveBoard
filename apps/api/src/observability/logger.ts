@@ -149,7 +149,12 @@ export function createLogger(
       transport: { target: "pino-pretty", options: { singleLine: true } },
     });
   }
-  return pino(options);
+  // Synchronous, unlike pino's default: an asynchronous destination writes
+  // what is buffered only on `exit`, and on SIGTERM Nest closes the app,
+  // then signals the process again, which ends without `exit`. The lines
+  // written while stopping ("Telemetry not sent in time", "Error reports
+  // not sent in time") were lost whenever the write had not happened yet.
+  return pino(options, pino.destination({ dest: 1, sync: true }));
 }
 
 /**

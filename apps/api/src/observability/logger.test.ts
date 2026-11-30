@@ -1,5 +1,6 @@
 import { Writable } from "node:stream";
 
+import { pino } from "pino";
 import { describe, expect, it, vi } from "vitest";
 
 import { loadConfig } from "../config/app-config.js";
@@ -108,5 +109,19 @@ describe("error reporting through the logger", () => {
     logger.error({ err: new Error("boom") }, "Unhandled error");
 
     expect(reporter).not.toHaveBeenCalled();
+  });
+});
+
+describe("the default destination", () => {
+  it("writes each line before the call returns, so lines logged while stopping survive the signal", () => {
+    // On SIGTERM Nest closes the app, then signals the process again, which
+    // ends without `exit`: whatever an asynchronous destination still holds
+    // is lost (the stop's own warnings went missing on CI).
+    const logger = createLogger(CONFIG, undefined, vi.fn<ErrorReporter>());
+    const stream = (logger as unknown as Record<symbol, unknown>)[
+      pino.symbols.streamSym
+    ] as { readonly sync?: boolean };
+
+    expect(stream.sync).toBe(true);
   });
 });
