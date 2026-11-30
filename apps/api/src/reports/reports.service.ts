@@ -9,14 +9,10 @@ import type {
 
 import type { Actor } from "../auth/actor.js";
 import { PRISMA } from "../database/prisma.js";
-import type { PrismaClient } from "../generated/prisma/client.js";
+import { Prisma, type PrismaClient } from "../generated/prisma/client.js";
 import { CLOCK, type Clock } from "../shared/clock.js";
 import { DomainError } from "../shared/domain/domain-error.js";
-import {
-  overviewSpan,
-  spanBounds,
-  summariseOverview,
-} from "./domain/overview.js";
+import { overviewSpan, summariseOverview } from "./domain/overview.js";
 import { recordReport, StoredReport } from "./report-store.js";
 
 const MINUTE_MS = 60_000;
@@ -147,7 +143,9 @@ export class ReportsService {
     query: OverviewQuery,
   ): Promise<WorkspaceOverview> {
     const span = overviewSpan(query, this.clock.now());
-    const { start, end } = spanBounds(span);
+    // By the day each event started in its own time zone.
+    const startedIn = Prisma.sql`(e.starts_at AT TIME ZONE e.time_zone)::date
+      BETWEEN ${span.from}::date AND ${span.to}::date`;
     // An event that completed before reports were stored gets one now, as
     // its own report would.
     const missing = await this.prisma.$queryRaw<{ id: string }[]>`
@@ -155,7 +153,7 @@ export class ReportsService {
       LEFT JOIN event_reports r ON r.event_id = e.id
       WHERE e.workspace_id = ${actor.workspaceId}::uuid
         AND e.completed_at IS NOT NULL
-        AND e.starts_at >= ${start} AND e.starts_at < ${end}
+        AND ${startedIn}
         AND r.event_id IS NULL`;
     for (const { id } of missing) {
       await this.prisma.$transaction(async (tx) => {
@@ -166,6 +164,7 @@ export class ReportsService {
       (Omit<OverviewEvent, "startsAt"> & { startsAt: Date })[]
     >`
       SELECT e.id, e.title, e.starts_at AS "startsAt",
+        to_char(e.starts_at AT TIME ZONE e.time_zone, 'YYYY-MM-DD') AS date,
         (SELECT count(*) FROM attendees a WHERE a.event_id = e.id)::int
           AS registered,
         (SELECT count(*) FROM attendees a
@@ -186,7 +185,7 @@ export class ReportsService {
       LEFT JOIN event_reports r ON r.event_id = e.id
       WHERE e.workspace_id = ${actor.workspaceId}::uuid
         AND e.completed_at IS NOT NULL
-        AND e.starts_at >= ${start} AND e.starts_at < ${end}`;
+        AND ${startedIn}`;
     return summariseOverview(
       span,
       rows.map((row) => ({ ...row, startsAt: row.startsAt.toISOString() })),

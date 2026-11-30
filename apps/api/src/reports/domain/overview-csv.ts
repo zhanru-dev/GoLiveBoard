@@ -37,6 +37,7 @@ export function overviewCsv(overview: WorkspaceOverview): string {
   const events: (string | number)[][] = [
     [
       "event",
+      "date",
       "starts_at",
       "registered",
       "verified",
@@ -49,6 +50,7 @@ export function overviewCsv(overview: WorkspaceOverview): string {
     ],
     ...overview.events.map((event) => [
       event.title,
+      event.date,
       event.startsAt,
       event.registered,
       event.verified,

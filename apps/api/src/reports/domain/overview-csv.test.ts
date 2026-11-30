@@ -11,6 +11,7 @@ describe("overviewCsv", () => {
           id: "0195f0a0-0000-7000-8000-0000000000e1",
           title: "=HYPERLINK(1), launch",
           startsAt: "2026-11-02T18:00:00.000Z",
+          date: "2026-11-02",
           registered: 3,
           verified: 2,
           attended: 2,
@@ -34,7 +35,7 @@ describe("overviewCsv", () => {
       "month,events,registered,attended,questions_asked\r\n2026-11,1,3,2,1",
     );
     expect(events?.split("\r\n")[1]).toBe(
-      `"'=HYPERLINK(1), launch",2026-11-02T18:00:00.000Z,3,2,2,2,1,1,4,0`,
+      `"'=HYPERLINK(1), launch",2026-11-02,2026-11-02T18:00:00.000Z,3,2,2,2,1,1,4,0`,
     );
   });
 });

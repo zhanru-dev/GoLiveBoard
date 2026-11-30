@@ -1,12 +1,7 @@
 import type { OverviewEvent } from "@goliveboard/contracts";
 import { describe, expect, it } from "vitest";
 
-import {
-  monthsOf,
-  overviewSpan,
-  spanBounds,
-  summariseOverview,
-} from "./overview.js";
+import { monthsOf, overviewSpan, summariseOverview } from "./overview.js";
 
 const event = (
   startsAt: string,
@@ -15,6 +10,7 @@ const event = (
   id: "0195f0a0-0000-7000-8000-0000000000e1",
   title: "Launch",
   startsAt,
+  date: startsAt.slice(0, 10),
   registered: 0,
   verified: 0,
   attended: 0,
@@ -42,15 +38,6 @@ describe("overviewSpan", () => {
     expect(
       overviewSpan({ from: "2026-10-01", to: "2026-10-31" }, new Date()),
     ).toEqual({ from: "2026-10-01", to: "2026-10-31" });
-  });
-});
-
-describe("spanBounds", () => {
-  it("includes the whole last day", () => {
-    expect(spanBounds({ from: "2026-10-01", to: "2026-10-31" })).toEqual({
-      start: new Date("2026-10-01T00:00:00Z"),
-      end: new Date("2026-11-01T00:00:00Z"),
-    });
   });
 });
 
@@ -130,6 +117,25 @@ describe("summariseOverview", () => {
     expect(overview.events.map((e) => e.startsAt)).toEqual([
       "2026-11-02T18:00:00.000Z",
       "2026-09-10T18:00:00.000Z",
+    ]);
+  });
+
+  it("puts an event in the month of the day it started in its own time zone", () => {
+    // 23:00 in New York on 31 October is 1 November in UTC.
+    const overview = summariseOverview(span, [
+      event("2026-11-01T03:00:00.000Z", { date: "2026-10-31", registered: 4 }),
+    ]);
+
+    expect(
+      overview.months.map(({ month, events, registered }) => [
+        month,
+        events,
+        registered,
+      ]),
+    ).toEqual([
+      ["2026-09", 0, 0],
+      ["2026-10", 1, 4],
+      ["2026-11", 0, 0],
     ]);
   });
 
