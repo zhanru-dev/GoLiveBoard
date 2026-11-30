@@ -40,8 +40,19 @@
      --copy-tags-to-snapshot
    aws rds wait db-instance-available --db-instance-identifier goliveboard-demo-restored
    ```
-   This makes a **new** instance; the damaged one stays as it was, for comparison. Terraform does not know the new instance: milestone 10's version of this runbook adds the step that brings it under Terraform (an import, or renaming it to the original identifier once the damaged one is kept as a snapshot).
-2. **Check the new instance** (see Verification).
+   This makes a **new** instance; the damaged one stays as it was, for comparison. Expect about 25 minutes for the 20 GB demo instance (rehearsed below). `LatestRestorableTime` runs about 5 minutes behind: a target time later than it is refused, so wait for it to pass. Terraform does not know the new instance: milestone 10's version of this runbook adds the step that brings it under Terraform (an import, or renaming it to the original identifier once the damaged one is kept as a snapshot).
+2. **Check the new instance** (see Verification). It is reachable only from the host, as the original is: run the checks there through SSM, in a throwaway container of the API image already on the host (it has Node and `pg`), with `DATABASE_URL` from `/opt/goliveboard/current/.env` pointed at the new endpoint, and the RDS certificate bundle mounted where the URL expects it:
+   ```bash
+   # On the host (aws ssm send-command … AWS-RunShellScript):
+   URL=$(grep '^DATABASE_URL=' /opt/goliveboard/current/.env | cut -d= -f2-)
+   HOST=$(printf '%s' "$URL" | sed -E 's#.*@([^:/]+).*#\1#')
+   RESTORED="${URL/$HOST/<new endpoint>}"
+   docker run --rm --env Q_URL="$RESTORED" \
+     -v /opt/goliveboard/rds-ca.pem:/etc/goliveboard/rds-ca.pem:ro \
+     -v /tmp/check.cjs:/app/check.cjs:ro -w /app --entrypoint node \
+     "$(docker inspect goliveboard-api-1 --format '{{.Config.Image}}')" check.cjs
+   ```
+   `check.cjs` connects with `new Client({ connectionString: process.env.Q_URL })` and prints what Verification asks for; it never prints the URL.
 3. **Point the services at it.** Change the database endpoint in Parameter Store, then redeploy, so the API and the worker restart with it.
 4. **Keep the damaged instance** for a week, then delete it.
 
@@ -59,6 +70,7 @@
 
 ## Rehearsals
 
-| Date       | Where                                                       | What                                                                                                                | Result                                                                                                            |
-| ---------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| 2026-11-19 | Local, `postgres:18.6-alpine` (`scripts/pitr-rehearsal.sh`) | WAL archived and a base backup taken. A row written after the backup; the target time noted; then every row deleted | A new server restored from the backup and the archive to the target time: **both rows back, the deletion undone** |
+| Date       | Where                                                          | What                                                                                                                                                                                                                       | Result                                                                                                                                                                                                                                                                                                                                 |
+| ---------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-11-19 | Local, `postgres:18.6-alpine` (`scripts/pitr-rehearsal.sh`)    | WAL archived and a base backup taken. A row written after the backup; the target time noted; then every row deleted                                                                                                        | A new server restored from the backup and the archive to the target time: **both rows back, the deletion undone**                                                                                                                                                                                                                      |
+| 2026-11-30 | AWS, `goliveboard-demo` (db.t4g.micro, 20 GB, PostgreSQL 18.3) | An event created at 15:35:07 UTC, the target time 15:35:45, a second event at 15:36:34. Restored to a new instance, `goliveboard-demo-restored`, the services left alone; checked from the host as in step 2; then deleted | Restore started 15:42:35, once `LatestRestorableTime` had passed the target; **available at 16:08:20 (25 min 45 s)**. The copy had the first event and not the second, its last audit entry was 15:35:07.150, and all 22 migrations were applied, as in production. Recovery point about 5 minutes, recovery time well inside the hour |
