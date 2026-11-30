@@ -1,8 +1,9 @@
 import type { OverviewEvent, WorkspaceOverview } from "@goliveboard/contracts";
 
-const DAY_MS = 86_400_000;
-
-/** Days `from` to `to`, both included, as `YYYY-MM-DD` in UTC. */
+/**
+ * Days `from` to `to`, both included, as `YYYY-MM-DD`. An event falls in it
+ * by the day it started in its own time zone (OverviewEvent.date).
+ */
 export interface Span {
   readonly from: string;
   readonly to: string;
@@ -24,13 +25,6 @@ export function overviewSpan(
     Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11, 1),
   );
   return { from: isoDate(from), to: isoDate(now) };
-}
-
-/** The span as instants: from the first day's start to the day after the last. */
-export function spanBounds(span: Span): { start: Date; end: Date } {
-  const start = new Date(`${span.from}T00:00:00.000Z`);
-  const end = new Date(Date.parse(`${span.to}T00:00:00.000Z`) + DAY_MS);
-  return { start, end };
 }
 
 /** Every calendar month the span touches, as `YYYY-MM`, oldest first. */
@@ -81,7 +75,7 @@ export function summariseOverview(
     },
     months: monthsOf(span).map((month) => {
       const inMonth = events.filter(
-        (event) => event.startsAt.slice(0, 7) === month,
+        (event) => event.date.slice(0, 7) === month,
       );
       const total = (pick: (event: OverviewEvent) => number) =>
         inMonth.reduce((count, event) => count + pick(event), 0);

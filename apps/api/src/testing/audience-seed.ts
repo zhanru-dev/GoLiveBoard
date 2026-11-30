@@ -23,6 +23,8 @@ export async function seedEvent(
     readonly allowedDomains?: readonly string[];
     readonly retentionDays?: number;
     readonly workspaceId?: string;
+    /** IANA name; Europe/London unless given. */
+    readonly timeZone?: string;
   },
 ): Promise<SeededEvent> {
   const workspaceId = options.workspaceId ?? randomUUID();
@@ -34,7 +36,7 @@ export async function seedEvent(
   const slug = `seeded-${randomUUID().slice(0, 8)}`;
   const [event] = await database.query<{ id: string }>(
     `INSERT INTO events (workspace_id, slug, title, starts_at, ends_at, time_zone, status)
-     VALUES ($1, $2, 'Seeded event', $3, $4, 'Europe/London', $5::event_status)
+     VALUES ($1, $2, 'Seeded event', $3, $4, $6, $5::event_status)
      RETURNING id`,
     [
       workspaceId,
@@ -42,6 +44,7 @@ export async function seedEvent(
       options.startsAt,
       new Date(options.startsAt.getTime() + HOUR_MS),
       options.status ?? "READY",
+      options.timeZone ?? "Europe/London",
     ],
   );
   await database.query(

@@ -46,7 +46,9 @@ const OVERVIEW: WorkspaceOverview = {
     {
       id: LAUNCH,
       title: "Product launch",
-      startsAt: "2026-11-02T18:00:00.000Z",
+      // 23:00 on 1 November in New York.
+      startsAt: "2026-11-02T04:00:00.000Z",
+      date: "2026-11-01",
       registered: 1,
       verified: 1,
       attended: 1,
@@ -89,7 +91,7 @@ describe("OverviewPage (FR-RC-4)", () => {
     const row = screen.getByRole("link", { name: "Product launch" });
     expect(row).toHaveAttribute("href", `/events/${LAUNCH}/report`);
     expect(
-      within(row.closest("tr") ?? document.body).getByText("2 Nov 2026"),
+      within(row.closest("tr") ?? document.body).getByText("1 Nov 2026"),
     ).toBeVisible();
   });
 

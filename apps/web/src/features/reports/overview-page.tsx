@@ -248,7 +248,7 @@ function Overview({
                         {event.title}
                       </Link>
                     </TableCell>
-                    <TableCell>{formatDay(event.startsAt)}</TableCell>
+                    <TableCell>{formatDay(event.date)}</TableCell>
                     <TableCell className="text-right">
                       {event.registered}
                     </TableCell>

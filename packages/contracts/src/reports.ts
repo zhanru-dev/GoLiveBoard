@@ -108,6 +108,11 @@ export const OverviewEvent = z.object({
   id: z.uuid(),
   title: z.string(),
   startsAt: z.iso.datetime(),
+  /**
+   * The day it started in its own time zone: what the span and the months
+   * go by, as its attendees would say (19 November for 23:00 in New York).
+   */
+  date: z.iso.date(),
   ...Figures,
   peakAudience: Count,
 });

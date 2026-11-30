@@ -37,11 +37,16 @@ describe("the workspace overview (FR-RC-4)", { timeout: 30_000 }, () => {
   });
 
   /** An event that completed, with no stored report yet. */
-  async function completed(workspaceId: string, startsAt: string) {
+  async function completed(
+    workspaceId: string,
+    startsAt: string,
+    timeZone?: string,
+  ) {
     const { eventId } = await seedEvent(database, {
       startsAt: new Date(startsAt),
       status: "COMPLETED",
       workspaceId,
+      ...(timeZone !== undefined && { timeZone }),
     });
     await database.query(
       "UPDATE events SET completed_at = ends_at WHERE id = $1",
@@ -155,10 +160,18 @@ describe("the workspace overview (FR-RC-4)", { timeout: 30_000 }, () => {
     const client = new ApiClient(app, newAddress());
     const owner = await client.newOwner();
     const workspaceId = (await client.me(owner)).activeWorkspace.workspaceId;
-    const first = await completed(workspaceId, "2026-10-01T00:00:00.000Z");
-    const last = await completed(workspaceId, "2026-11-30T23:59:00.000Z");
-    await completed(workspaceId, "2026-09-30T23:59:59.999Z");
-    await completed(workspaceId, "2026-12-01T00:00:00.000Z");
+    const first = await completed(
+      workspaceId,
+      "2026-10-01T00:00:00.000Z",
+      "UTC",
+    );
+    const last = await completed(
+      workspaceId,
+      "2026-11-30T23:59:00.000Z",
+      "UTC",
+    );
+    await completed(workspaceId, "2026-09-30T23:59:59.999Z", "UTC");
+    await completed(workspaceId, "2026-12-01T00:00:00.000Z", "UTC");
 
     const overview = WorkspaceOverview.parse(
       (await client.get(owner, `/reports/overview${SPAN}`)).body,
@@ -170,6 +183,34 @@ describe("the workspace overview (FR-RC-4)", { timeout: 30_000 }, () => {
     expect(overview.months.map(({ month, events }) => [month, events])).toEqual(
       [
         ["2026-10", 1],
+        ["2026-11", 1],
+      ],
+    );
+  });
+
+  it("goes by the day each event started in its own time zone", async () => {
+    const client = new ApiClient(app, newAddress());
+    const owner = await client.newOwner();
+    const workspaceId = (await client.me(owner)).activeWorkspace.workspaceId;
+    // 23:00 on 30 November in New York: 1 December in UTC.
+    const newYork = await completed(
+      workspaceId,
+      "2026-12-01T04:00:00.000Z",
+      "America/New_York",
+    );
+    // 07:00 on 1 December in Tokyo: still 30 November in UTC.
+    await completed(workspaceId, "2026-11-30T22:00:00.000Z", "Asia/Tokyo");
+
+    const overview = WorkspaceOverview.parse(
+      (await client.get(owner, `/reports/overview${SPAN}`)).body,
+    );
+
+    expect(overview.events.map(({ id, date }) => [id, date])).toEqual([
+      [newYork, "2026-11-30"],
+    ]);
+    expect(overview.months.map(({ month, events }) => [month, events])).toEqual(
+      [
+        ["2026-10", 0],
         ["2026-11", 1],
       ],
     );

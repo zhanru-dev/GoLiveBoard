@@ -8941,6 +8941,10 @@
                   "type": "string",
                   "format": "date-time"
                 },
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
                 "registered": {
                   "type": "integer",
                   "minimum": 0,
@@ -8986,6 +8990,7 @@
                 "id",
                 "title",
                 "startsAt",
+                "date",
                 "registered",
                 "verified",
                 "attended",
