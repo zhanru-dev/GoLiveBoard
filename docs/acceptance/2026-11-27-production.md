@@ -24,7 +24,7 @@ What shipped on 27 November (#29 to #37) was checked on the live site, https://g
 | Report (#34)                | The report page, its API and its CSV list the poll and its counts                                                                                                                                       | Pass                           |
 | Audit trail                 | Every step above, with who and what                                                                                                                                                                     | Pass                           |
 | Image vulnerabilities (#29) | ECR's scan of the deployed images (`9eb4e29`): 0 findings, where the scan before #29 had 1 critical and 4 high                                                                                          | Pass                           |
-| Email                       | A password reset for the owner's address: sent through SES (1 delivery attempt, no bounce, complaint or reject)                                                                                         | Pass                           |
+| Email                       | A password reset for the owner's address: sent through SES (1 delivery attempt, no bounce, complaint or reject) and received in the owner's mailbox                                                     | Pass                           |
 
 **Not measured here:** attendance. Ada's tab shared a browser with the staff session, and when one connection carries both, staff come first (they run the event; the audience is attendees), so her heartbeats did not count. The figures themselves are covered by the integration tests.
 
