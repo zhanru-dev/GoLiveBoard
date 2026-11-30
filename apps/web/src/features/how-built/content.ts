@@ -176,6 +176,6 @@ export const EVIDENCE: readonly Evidence[] = [
 
 export const LIMITS: readonly string[] = [
   "One host: a failure takes the application down until it is replaced, and each deploy has 10 to 20 seconds without service.",
-  "The database restore and the load test have been rehearsed on a laptop, not yet against AWS.",
+  "The database restore has been rehearsed against AWS (back in 26 minutes); the load tests have run on a laptop, not yet against AWS.",
   "Built with AI assistance (Claude), as the commits say: every milestone was reviewed independently, and every fix carries a mutation-checked test.",
 ];
