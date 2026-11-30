@@ -5,6 +5,7 @@
  * k6. Nothing personal: names and addresses are made up.
  *
  *   node load/seed.mjs 500 > seed.sql
+ *   node load/seed.mjs 500 --poll > seed.sql   (also an open poll, FR-RN-8)
  */
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -14,6 +15,9 @@ if (!Number.isInteger(count) || count < 1 || count > 5000) {
   throw new Error("Give the number of attendees, 1 to 5000");
 }
 
+const withPoll = process.argv.includes("--poll");
+const pollId = randomUUID();
+const optionIds = [randomUUID(), randomUUID(), randomUUID()];
 const workspaceId = randomUUID();
 const eventId = randomUUID();
 const slug = `load-test-${randomUUID().slice(0, 8)}`;
@@ -47,10 +51,25 @@ ${rows.join(",\n")}
 )
 INSERT INTO attendee_sessions (attendee_id, token_hash, expires_at)
 SELECT id::uuid, token_hash, now() + interval '1 day' FROM seeded;
+${
+  withPoll
+    ? `INSERT INTO polls (id, event_id, question, status, opened_at)
+VALUES (${quote(pollId)}, ${quote(eventId)}, 'Which demo next?', 'OPEN', now());
+INSERT INTO poll_options (id, poll_id, position, label) VALUES
+${optionIds.map((id, index) => `(${quote(id)}, ${quote(pollId)}, ${String(index + 1)}, ${quote(["Dashboards", "Webhooks", "Reports"][index] ?? "")})`).join(",\n")};`
+    : ""
+}
 COMMIT;
 `;
 
 const out = new URL("./out/", import.meta.url);
 mkdirSync(out, { recursive: true });
-writeFileSync(new URL("session.json", out), JSON.stringify({ slug, tokens }));
+writeFileSync(
+  new URL("session.json", out),
+  JSON.stringify({
+    slug,
+    tokens,
+    ...(withPoll && { poll: { id: pollId, optionIds } }),
+  }),
+);
 process.stdout.write(sql);

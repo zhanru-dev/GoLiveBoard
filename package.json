@@ -33,6 +33,7 @@
     "test:coverage": "vitest run --project \"!*-int\" --coverage",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm run depcruise",
     "load:nfr4": "node load/run.mjs",
+    "load:polls": "node load/run.mjs polls",
     "lighthouse": "lhci autorun --config=lighthouserc.cjs && node scripts/lighthouse-inp.mjs"
   },
   "engines": {

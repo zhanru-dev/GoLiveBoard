@@ -20,20 +20,30 @@ export const POLL_SELECT = {
 
 export type PollRow = Prisma.PollGetPayload<{ select: typeof POLL_SELECT }>;
 
-/** A poll as everyone who may see it sees it; `myOptionId` for an attendee. */
+/**
+ * A poll as everyone who may see it sees it; `myOptionId` for an attendee.
+ *
+ * Its version is the row's (bumped by edits, opening and closing) plus the
+ * votes: votes only add while the poll is open, and closing waits for every
+ * vote in progress, so it still only increases, and a vote need not write
+ * the poll's row, which 500 votes at once would queue on
+ * (docs/load-tests/2026-11-30-polls-local.md). A draft has no votes, so
+ * its version is the row's, which If-Match compares.
+ */
 export function toPoll(row: PollRow, myOptionId?: string | null): Poll {
   const options = row.options.map((option) => ({
     id: option.id,
     label: option.label,
     votes: option.voteCount,
   }));
+  const totalVotes = options.reduce((sum, option) => sum + option.votes, 0);
   return {
     id: row.id,
     question: row.question,
     status: row.status,
     options,
-    totalVotes: options.reduce((sum, option) => sum + option.votes, 0),
-    version: row.version,
+    totalVotes,
+    version: row.version + totalVotes,
     openedAt: row.openedAt?.toISOString() ?? null,
     closedAt: row.closedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),

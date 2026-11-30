@@ -5,6 +5,7 @@
  *
  *   npm run stack:up
  *   npm run load:nfr4
+ *   npm run load:polls   (500 attendees answering one poll at once, FR-RN-8)
  *
  * ATTENDEES (default 500), SEND_EVERY_MS (default 25000, so 20 messages a
  * second for 500), READS_PER_SECOND (default: one page load per attendee a minute), RAMP_S (60) and STEADY_S
@@ -15,6 +16,11 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const attendees = process.env.ATTENDEES ?? "500";
+/** The k6 script in load/k6/: nfr4 (chat, default) or polls. */
+const script = process.argv[2] ?? "nfr4";
+if (!["nfr4", "polls"].includes(script)) {
+  throw new Error(`Unknown load test: ${script}`);
+}
 const K6_IMAGE =
   "grafana/k6:2.3.0@sha256:2dd4756ec6e14e62778916e1eb850108e4b499304c02df56760fa0bdb0fba0b8";
 
@@ -43,10 +49,11 @@ function stackNetwork() {
   ).trim();
 }
 
-const sql = execFileSync("node", ["load/seed.mjs", attendees], {
-  cwd: root,
-  encoding: "utf8",
-});
+const sql = execFileSync(
+  "node",
+  ["load/seed.mjs", attendees, ...(script === "polls" ? ["--poll"] : [])],
+  { cwd: root, encoding: "utf8" },
+);
 execFileSync(
   "docker",
   [
@@ -66,11 +73,16 @@ execFileSync(
 );
 process.stdout.write(`Seeded ${attendees} attendees.\n`);
 
-const env = ["SEND_EVERY_MS", "READS_PER_SECOND", "RAMP_S", "STEADY_S"].flatMap(
-  (name) =>
-    process.env[name] === undefined
-      ? []
-      : ["--env", `${name}=${process.env[name]}`],
+const env = [
+  "SEND_EVERY_MS",
+  "READS_PER_SECOND",
+  "RAMP_S",
+  "STEADY_S",
+  "VOTE_SPREAD_MS",
+].flatMap((name) =>
+  process.env[name] === undefined
+    ? []
+    : ["--env", `${name}=${process.env[name]}`],
 );
 execFileSync(
   "docker",
@@ -96,7 +108,7 @@ execFileSync(
     "--summary-export",
     "/load/out/summary.json",
     ...env,
-    "/load/k6/nfr4.js",
+    `/load/k6/${script}.js`,
   ],
   { cwd: root, stdio: "inherit" },
 );
