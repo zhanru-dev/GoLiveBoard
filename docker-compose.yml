@@ -88,7 +88,7 @@ services:
   # go to Mailpit.
   lgtm:
     profiles: [observability]
-    image: grafana/otel-lgtm:0.40.0@sha256:72e05804790e6e0d8c0b70a6d5ff1f721ef7b203463374631e99aa3429bd0cf6
+    image: grafana/otel-lgtm:0.41.0@sha256:2e3290657f2f2a256c7a9175f097424a3ac5b54840741ace433e108e109348b6
     environment:
       OTELCOL_EXTRA_ARGS: --config=file:/goliveboard/otelcol-readiness.yaml
       # The API runs on this machine in development.
@@ -117,7 +117,7 @@ services:
   # S3-compatible object storage for uploads (holding slates). Production
   # uses Amazon S3; the API creates the bucket and its CORS rule locally.
   s3:
-    image: chrislusf/seaweedfs:4.53
+    image: chrislusf/seaweedfs:4.54
     command:
       - server
       - -s3
