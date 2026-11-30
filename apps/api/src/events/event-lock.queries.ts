@@ -103,3 +103,22 @@ export async function lockEventById(
     SELECT id FROM events WHERE id = ${eventId}::uuid FOR NO KEY UPDATE`;
   return rows.length > 0;
 }
+
+/**
+ * The event's row locked FOR SHARE: for work that many may do at once but
+ * that must not interleave with a change to the event, its rules or its
+ * audience (closing a poll, a transition, a revocation), all of which take
+ * FOR NO KEY UPDATE, which waits for every share and holds new ones off.
+ * Poll votes take it, so 500 attendees answering at once do not queue on
+ * each other (docs/load-tests/2026-11-30-polls-local.md).
+ *
+ * @returns whether the event still exists
+ */
+export async function shareEventById(
+  tx: Prisma.TransactionClient,
+  eventId: string,
+): Promise<boolean> {
+  const rows = await tx.$queryRaw<{ id: string }[]>`
+    SELECT id FROM events WHERE id = ${eventId}::uuid FOR SHARE`;
+  return rows.length > 0;
+}

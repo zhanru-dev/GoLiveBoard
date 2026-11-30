@@ -11,8 +11,8 @@ import { recordAudit } from "../audit/audit.js";
 import type { Actor } from "../auth/actor.js";
 import { PRISMA } from "../database/prisma.js";
 import {
-  lockEventById,
   lockWritableEvent,
+  shareEventById,
 } from "../events/event-lock.queries.js";
 import { Prisma, type PrismaClient } from "../generated/prisma/client.js";
 import { RATE_LIMITS, RateLimiter } from "../rate-limit/rate-limiter.js";
@@ -305,13 +305,23 @@ export class PollsService {
     pollId: string,
     optionId: string,
   ): Promise<Poll> {
-    const { eventId } = requireParticipant(
+    const first = requireParticipant(
       await this.participants.authorize(viewer.identity, ref, viewer.requestId),
     );
+    const { eventId } = first;
+    if (first.attendeeId !== undefined) {
+      // Before the transaction: waiting on Valkey must not hold a
+      // database connection while hundreds of votes arrive at once.
+      await this.rateLimiter.consumeOrThrow(
+        RATE_LIMITS.votesPerAttendee,
+        first.attendeeId,
+      );
+    }
     const { row, counted } = await this.prisma.$transaction(async (tx) => {
-      // Decided again under the event's lock, which every change to who
-      // may take part also takes.
-      if (!(await lockEventById(tx, eventId))) {
+      // Decided again under the event's lock, shared: votes do not wait for
+      // each other, while closing the poll, a transition or a revocation
+      // (FOR NO KEY UPDATE) waits for them and holds new ones off.
+      if (!(await shareEventById(tx, eventId))) {
         throw new DomainError("NOT_FOUND");
       }
       const { attendeeId, open } = requireParticipant(
@@ -342,10 +352,6 @@ export class PollsService {
       if (!check.ok) {
         throw new DomainError(check.reason);
       }
-      await this.rateLimiter.consumeOrThrow(
-        RATE_LIMITS.votesPerAttendee,
-        attendeeId,
-      );
       const inserted = await tx.$executeRaw`
         INSERT INTO poll_votes (poll_id, attendee_id, option_id)
         VALUES (${pollId}::uuid, ${attendeeId}::uuid, ${optionId}::uuid)
@@ -364,9 +370,10 @@ export class PollsService {
         where: { id: optionId },
         data: { voteCount: { increment: 1 } },
       });
-      const updated = await tx.poll.update({
+      // The poll's own row is not written: its version counts the votes
+      // (toPoll), so concurrent votes share no row but their option's.
+      const updated = await tx.poll.findUniqueOrThrow({
         where: { id: pollId },
-        data: { version: { increment: 1 } },
         select: POLL_SELECT,
       });
       return { row: updated, counted: true };

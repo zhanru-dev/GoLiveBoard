@@ -16,7 +16,11 @@ import {
   uniqueEmail,
 } from "../testing/api-client.js";
 import { cookieHeader } from "../testing/cookies.js";
-import { createTestDatabase, type TestDatabase } from "../testing/database.js";
+import {
+  createTestDatabase,
+  holdLock,
+  type TestDatabase,
+} from "../testing/database.js";
 import { memberOf } from "../testing/events.js";
 import { CapturingMailer } from "../testing/fakes.js";
 import { listen, RealtimeClient } from "../testing/realtime.js";
@@ -439,6 +443,81 @@ describe("live polls (FR-RN-8)", { timeout: 30_000 }, () => {
       }
     },
   );
+
+  it("makes a vote wait for a close in progress, then refuses it", async () => {
+    const { client, owner, event } = await setUp();
+    const voters = await Promise.all(
+      Array.from({ length: 3 }, () => attendee(event.slug)),
+    );
+    const poll = await draft(client, owner, event.id);
+    await run(client, owner, poll, "open");
+    // What closing does first: the event's row, FOR NO KEY UPDATE.
+    const closing = await holdLock(
+      database.url,
+      "SELECT id FROM events WHERE id = $1 FOR NO KEY UPDATE",
+      [event.id],
+    );
+
+    const answers = Promise.all(
+      voters.map((who) =>
+        vote(who, event.slug, poll.id, option(poll, 0)).then((r) => r),
+      ),
+    );
+    // Every vote waits at the event's row; none reads the poll as open.
+    await closing.waitForWaiters(voters.length);
+    await closing.run(
+      "UPDATE polls SET status = 'CLOSED', closed_at = now(), version = version + 1 WHERE id = $1",
+      [poll.id],
+    );
+    await closing.release();
+
+    expect((await answers).map(code)).toEqual(
+      voters.map(() => "POLL_NOT_OPEN"),
+    );
+    const [stored] = await database.query<{ votes: number }>(
+      "SELECT count(*)::int AS votes FROM poll_votes WHERE poll_id = $1",
+      [poll.id],
+    );
+    expect(stored?.votes).toBe(0);
+  });
+
+  it("lets votes run side by side: one in progress does not hold the next", async () => {
+    const { client, owner, event } = await setUp();
+    const ada = await attendee(event.slug);
+    const poll = await draft(client, owner, event.id);
+    await run(client, owner, poll, "open");
+    // Another vote in the middle of its transaction: the row, FOR SHARE.
+    const other = await holdLock(
+      database.url,
+      "SELECT id FROM events WHERE id = $1 FOR SHARE",
+      [event.id],
+    );
+
+    try {
+      const answered = await vote(ada, event.slug, poll.id, option(poll, 0));
+      expect(answered.status, answered.text).toBe(200);
+    } finally {
+      await other.release();
+    }
+  });
+
+  it("counts a vote without writing the poll's row, which every vote would queue on", async () => {
+    const { client, owner, event } = await setUp();
+    const ada = await attendee(event.slug);
+    const poll = await draft(client, owner, event.id);
+    const opened = Poll.parse((await run(client, owner, poll, "open")).body);
+
+    const answered = Poll.parse(
+      (await vote(ada, event.slug, poll.id, option(poll, 0))).body,
+    );
+
+    expect(answered.version).toBe(opened.version + 1);
+    const [stored] = await database.query<{ version: number }>(
+      "SELECT version FROM polls WHERE id = $1",
+      [poll.id],
+    );
+    expect(stored?.version).toBe(opened.version);
+  });
 
   it("takes answers only from attendees admitted now", async () => {
     const { client, owner, event } = await setUp();
