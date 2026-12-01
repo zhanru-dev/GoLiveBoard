@@ -72,6 +72,9 @@
   },
   "overrides": {
     "basic-ftp": "6.2.6",
+    "engine.io-client": {
+      "ws": "^8.23.0"
+    },
     "@prisma/config": {
       "effect": "3.22.4"
     }

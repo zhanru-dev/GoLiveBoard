@@ -23,7 +23,7 @@ import {
 import { seedAttendee } from "../testing/audience-seed.js";
 import { cookieHeader } from "../testing/cookies.js";
 import { createTestDatabase, type TestDatabase } from "../testing/database.js";
-import { memberOf } from "../testing/events.js";
+import { LAUNCH, memberOf } from "../testing/events.js";
 import { CapturingMailer, TestClock } from "../testing/fakes.js";
 import { listen } from "../testing/realtime.js";
 import { SseClient } from "../testing/sse.js";
@@ -149,7 +149,14 @@ describe(
       const client = api();
       const owner = await client.newOwner();
       const userId = (await client.me(owner)).user.id;
-      const event = await openEvent(client, owner);
+      // Started two minutes ago, when the first three began watching. Not
+      // LAUNCH's fixed date: once that passed (1 December 2026), the series
+      // ran from it to now, mostly zeros.
+      const event = await openEvent(client, owner, undefined, {
+        ...LAUNCH,
+        startsAt: minute(-2).toISOString(),
+        endsAt: minute(60).toISOString(),
+      });
       // Three watched two minutes ago (the peak), two a minute ago, one now
       // who also watched a minute ago: two watching now.
       await watched(event.id, [[-2, -1, 0], [-2, -1], [-2]]);
