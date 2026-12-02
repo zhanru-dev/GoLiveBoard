@@ -21,11 +21,19 @@ export function EventTime({
     () => Intl.DateTimeFormat().resolvedOptions().timeZone,
     () => eventTimeZone,
   );
+  // The server and the browser format with their own locale data, which
+  // differs between versions: Chromium 159 names London's winter time
+  // "GMT+0" where Node 26 says "GMT". So the text may differ while hydrating;
+  // the browser shows the visitor's zone straight afterwards anyway.
   return (
     <p className="text-muted-foreground">
-      <time dateTime={startsAt}>{formatInZone(startsAt, zone)}</time>
+      <time dateTime={startsAt} suppressHydrationWarning>
+        {formatInZone(startsAt, zone)}
+      </time>
       {" – "}
-      <time dateTime={endsAt}>{formatInZone(endsAt, zone)}</time>
+      <time dateTime={endsAt} suppressHydrationWarning>
+        {formatInZone(endsAt, zone)}
+      </time>
     </p>
   );
 }

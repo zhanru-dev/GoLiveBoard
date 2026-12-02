@@ -49,6 +49,10 @@ export default defineConfig([
         "error",
         { allowNumber: true },
       ],
+      // NestJS types its options (NestApplicationOptions and the like) as
+      // classes, yet takes and documents object literals; tests cast plain
+      // doubles to the class they stand in for. Every finding was one of these.
+      "@typescript-eslint/no-unsafe-class-instance-assignment": "off",
     },
   },
   {
