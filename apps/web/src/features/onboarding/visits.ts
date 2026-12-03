@@ -15,7 +15,9 @@ export type Visit =
   | "registered"
   | "triage"
   | "report"
-  | "demo-guide-closed";
+  | "demo-guide-closed"
+  // Opened on a narrow screen, where it starts folded.
+  | "demo-guide-opened";
 
 /** Where the public pages, outside any workspace, keep what they saw. */
 export const PUBLIC = "public";

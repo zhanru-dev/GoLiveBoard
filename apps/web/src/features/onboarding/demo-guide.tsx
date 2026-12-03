@@ -4,6 +4,7 @@ import { EventPage } from "@goliveboard/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 import Link from "next/link";
+import { useSyncExternalStore } from "react";
 
 import { api } from "@/lib/api";
 
@@ -11,10 +12,36 @@ import { useMe } from "../shell/me-context";
 import { demoGuideSteps, type DemoStep } from "./demo-guide-steps";
 import { forget, PUBLIC, remember, useRemembered } from "./visits";
 
+/** Where the guide sits beside the page (Tailwind's `xl`), not above it. */
+const SIDE_BY_SIDE = "(min-width: 80rem)";
+
+function subscribeToWidth(onChange: () => void): () => void {
+  const query = window.matchMedia(SIDE_BY_SIDE);
+  query.addEventListener("change", onChange);
+  return () => {
+    query.removeEventListener("change", onChange);
+  };
+}
+
+/**
+ * Whether the guide sits beside the page. The server cannot know, and
+ * renders it folded: unfolding a column beside the page moves nothing,
+ * folding one above it would move everything.
+ */
+function useSideBySide(): boolean {
+  return useSyncExternalStore(
+    subscribeToWidth,
+    () => window.matchMedia(SIDE_BY_SIDE).matches,
+    () => false,
+  );
+}
+
 /**
  * "Try it in 2 minutes": the demo workspace's guide (docs/design/
  * learnability.md). Five steps through the real features, each ticked by
- * doing it; folded away and back with the summary, remembered.
+ * doing it; folded away and back with the summary, remembered. Beside the
+ * page it starts open; above the page (a phone, a narrow window) it starts
+ * as its one-line summary, so the page itself comes first.
  */
 export function DemoGuide() {
   const { workspaceId } = useMe().activeWorkspace;
@@ -23,7 +50,10 @@ export function DemoGuide() {
     queryFn: ({ signal }) =>
       api("/events?limit=100", { schema: EventPage, workspaceId, signal }),
   });
+  const sideBySide = useSideBySide();
   const closed = useRemembered(workspaceId, "demo-guide-closed", false);
+  const opened = useRemembered(workspaceId, "demo-guide-opened", false);
+  const open = sideBySide ? !closed : opened;
   const steps = demoGuideSteps({
     events: events.data?.items ?? [],
     openedLaunchControl: useRemembered(workspaceId, "launch-control", false),
@@ -40,12 +70,13 @@ export function DemoGuide() {
       className="border-b bg-background px-4 py-4 sm:px-8 xl:col-start-2 xl:row-start-1 xl:border-b-0 xl:border-l xl:px-5 xl:py-6"
     >
       <details
-        open={!closed}
+        open={open}
         onToggle={(event) => {
-          if (event.currentTarget.open) {
-            forget(workspaceId, "demo-guide-closed");
+          const nowOpen = event.currentTarget.open;
+          if (sideBySide) {
+            (nowOpen ? forget : remember)(workspaceId, "demo-guide-closed");
           } else {
-            remember(workspaceId, "demo-guide-closed");
+            (nowOpen ? remember : forget)(workspaceId, "demo-guide-opened");
           }
         }}
         className="group"
