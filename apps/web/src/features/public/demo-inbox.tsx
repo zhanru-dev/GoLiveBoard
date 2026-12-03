@@ -4,6 +4,7 @@ import { DemoInbox as DemoInboxBody } from "@goliveboard/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { Fragment } from "react";
 
+import { buttonVariants } from "@/components/ui/button-variants";
 import { api } from "@/lib/api";
 import { formatInZone } from "@/lib/time";
 
@@ -46,6 +47,7 @@ export function DemoInbox() {
             <p className="whitespace-pre-wrap break-words">
               <MessageText text={message.text} />
             </p>
+            <FullLinks text={message.text} />
           </article>
         </li>
       ))}
@@ -53,20 +55,71 @@ export function DemoInbox() {
   );
 }
 
+const LINK = /(https?:\/\/\S+)/;
+
+/** What a link in our emails does, from its path on this site. */
+export function linkLabel(url: string): string {
+  const { pathname } = new URL(url);
+  if (/^\/e\/[^/]+\/verify$/.test(pathname)) {
+    return "Confirm and join";
+  }
+  if (/^\/e\/[^/]+$/.test(pathname)) {
+    return "Open the event page";
+  }
+  if (pathname === "/reminders/unsubscribe") {
+    return "Stop reminders";
+  }
+  return "Open the link";
+}
+
+function ownLinks(text: string): string[] {
+  const origin = window.location.origin;
+  return text.split(LINK).filter((part) => part.startsWith(`${origin}/`));
+}
+
 /**
- * The message, with links to this site made clickable. Other text stays
- * text: the messages are ours, but nothing is rendered as HTML.
+ * The message, with links to this site as buttons named for what they do:
+ * a raw verification link reads like debugging output, and a visitor should
+ * see one clear action. Other text stays text: the messages are ours, but
+ * nothing is rendered as HTML.
  */
 function MessageText({ text }: Readonly<{ text: string }>) {
   const origin = window.location.origin;
-  const parts = text.split(/(https?:\/\/\S+)/);
+  const parts = text.split(LINK);
   return parts.map((part, index) =>
     part.startsWith(`${origin}/`) ? (
-      <a key={index} className="underline" href={part}>
-        {part}
+      <a
+        key={index}
+        className={buttonVariants({ size: "lg", className: "my-1" })}
+        href={part}
+      >
+        {linkLabel(part)}
       </a>
     ) : (
       <Fragment key={index}>{part}</Fragment>
     ),
+  );
+}
+
+/**
+ * The links themselves, for whoever wants to see them: each token is in the
+ * fragment (after "#"), which browsers never send to a server.
+ */
+function FullLinks({ text }: Readonly<{ text: string }>) {
+  const links = ownLinks(text);
+  if (links.length === 0) {
+    return null;
+  }
+  return (
+    <details className="text-sm text-muted-foreground">
+      <summary className="cursor-pointer">Show the full links</summary>
+      <ul className="mt-2 grid gap-1">
+        {links.map((link) => (
+          <li key={link} className="font-mono break-all">
+            {link}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
