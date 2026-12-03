@@ -26,6 +26,29 @@ describe("demoSeed", () => {
     );
   });
 
+  it.each([
+    // The nightly reset, the middle of the day, and an evening.
+    "2026-11-14T03:00:00Z",
+    "2026-11-14T13:25:00Z",
+    "2026-11-14T20:30:00Z",
+  ])("held the conference in New York's working day (seeded at %s)", (at) => {
+    const conference = demoSeed(new Date(at)).find(
+      ({ status }) => status === "COMPLETED",
+    );
+    const hourIn = (date: Date | undefined) =>
+      Number(
+        new Intl.DateTimeFormat("en-GB", {
+          timeZone: "America/New_York",
+          hour: "numeric",
+          hourCycle: "h23",
+        }).format(date),
+      );
+
+    expect(hourIn(conference?.startsAt)).toBeGreaterThanOrEqual(9);
+    expect(hourIn(conference?.startsAt)).toBeLessThanOrEqual(10);
+    expect(hourIn(conference?.endsAt)).toBeLessThanOrEqual(16);
+  });
+
   it("ends every event after it starts (docs/03, section 5)", () => {
     for (const event of events) {
       expect(event.endsAt.getTime()).toBeGreaterThan(event.startsAt.getTime());
