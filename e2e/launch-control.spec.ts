@@ -27,8 +27,8 @@ function watchCsp(page: Page): string[] {
 
 /**
  * The stream check cannot pass here: the SSRF rules refuse every address a
- * local test stream could have, so the test proves that this blocker keeps
- * the event from becoming READY. The stream check itself is covered by the
+ * local test stream could have, so the test proves that while this blocker
+ * is left, Launch Control offers no way to mark the event ready. The stream check itself is covered by the
  * API's integration tests against a controllable HTTPS stream.
  */
 test("a Manager prepares an event in Launch Control until only the stream blocks it", async ({
@@ -68,7 +68,6 @@ test("a Manager prepares an event in Launch Control until only the stream blocks
     .locator('[aria-current="step"]');
   await expect(now).toContainText("Start preparing the event");
   await now.getByRole("button", { name: "Start configuring" }).click();
-  await expect(page.getByRole("button", { name: "Mark ready" })).toBeVisible();
   // Then who may attend, with that form in the card.
   await expect(step).toContainText("Decide who can attend");
   await expect(
@@ -113,15 +112,18 @@ test("a Manager prepares an event in Launch Control until only the stream blocks
     readiness.getByText("A holding slate has been uploaded."),
   ).toBeVisible();
 
-  // Only the stream blocks the event now, and READY is refused because of it.
+  // Only the stream blocks the event now, so nothing offers marking it
+  // ready: not the card, and not the other actions (the API's refusal is
+  // covered by its integration tests).
   await expect(
     readiness.getByText("1 hard blocker must be resolved", { exact: false }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Mark ready" }).click();
-  const refusal = page
-    .getByRole("alert")
-    .filter({ hasText: "Resolve the blockers" });
-  await expect(refusal).toContainText("No stream URL has been set.");
+  await expect(step).toContainText("Confirm the video stream");
+  await page.getByRole("button", { name: "More actions" }).click();
+  await expect(
+    page.getByRole("group", { name: "Other changes of status" }),
+  ).toContainText("Cancel event");
+  await expect(page.getByRole("button", { name: "Mark ready" })).toHaveCount(0);
 
   // The event is listed with its status.
   await page.getByRole("link", { name: "All events" }).click();

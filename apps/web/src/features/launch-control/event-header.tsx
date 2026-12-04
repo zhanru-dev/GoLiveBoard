@@ -1,7 +1,14 @@
 "use client";
 
-import type { EventDetail, EventStatus } from "@goliveboard/contracts";
+import type {
+  CurrentTask,
+  EventDetail,
+  EventStatus,
+} from "@goliveboard/contracts";
+import { cn } from "cn";
+import { ChevronDown } from "lucide-react";
 import Link from "next/link";
+import { useId, useState } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -21,19 +28,80 @@ export const CONFIRM: ReadonlySet<EventStatus> = new Set([
   "COMPLETED",
 ]);
 
+export interface OtherMove {
+  readonly to: EventStatus;
+  readonly label: string;
+  /** Asked before the move, if it is confirmed first. */
+  readonly confirm?: string;
+}
+
+const IRREVERSIBLE = "This cannot be undone.";
+
+/**
+ * The moves offered besides the current task's (independent review,
+ * December 2026: the header offered every lawful move, so it could offer
+ * marking ready while blockers were left, and going live days early while
+ * the task said to wait). Only corrections and exits, and going live early
+ * as a confirmed exception: a step forward is the task card's alone, so
+ * none of these is ever the move the card offers.
+ */
+export function otherMoves(
+  event: Pick<EventDetail, "status" | "allowedTransitions">,
+  task: CurrentTask | undefined,
+): OtherMove[] {
+  return event.allowedTransitions.flatMap((to): OtherMove[] => {
+    const label = transitionLabel(event.status, to);
+    switch (to) {
+      case "CANCELLED":
+      case "ARCHIVED":
+        return [{ to, label, confirm: IRREVERSIBLE }];
+      case "DRAFT":
+        return [{ to, label }];
+      case "CONFIGURING":
+        // Back from READY; from a draft it is the card's first step.
+        return event.status === "READY" ? [{ to, label }] : [];
+      case "LIVE":
+        return task?.kind === "WAIT_FOR_START"
+          ? [
+              {
+                to,
+                label: "Go live early",
+                confirm:
+                  "Attendees see the stream at once, before the advertised start time.",
+              },
+            ]
+          : [];
+      case "COMPLETED":
+        return task?.kind === "RUN_LIVE"
+          ? [
+              {
+                to,
+                label: "Complete event early",
+                confirm: `It has not reached its end time. ${IRREVERSIBLE}`,
+              },
+            ]
+          : [];
+      case "READY":
+        return [];
+      default:
+        return to satisfies never;
+    }
+  });
+}
+
 export function EventHeader({
   control,
   event,
   move,
-  offered,
+  task,
 }: Readonly<{
   control: LaunchControl;
   event: EventDetail;
   move: Move;
-  /** The move the current task card offers, left out here to offer it once. */
-  offered?: EventStatus;
+  /** The current task, once readiness is known. */
+  task?: CurrentTask;
 }>) {
-  const transitions = event.allowedTransitions.filter((to) => to !== offered);
+  const moves = control.canEdit ? otherMoves(event, task) : [];
   return (
     <header className="grid gap-4">
       <Link
@@ -45,6 +113,7 @@ export function EventHeader({
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">{event.title}</h1>
         <EventStatusBadge status={event.status} />
+        {moves.length === 0 ? null : <MoreActions moves={moves} move={move} />}
       </div>
       <p className="text-muted-foreground">
         {formatInZone(event.startsAt, event.timeZone)} –{" "}
@@ -52,38 +121,6 @@ export function EventHeader({
       </p>
       <EventTabs event={event} current="launch-control" />
       <EventLifecycle status={event.status} />
-      {control.canEdit && transitions.length > 0 ? (
-        <div
-          className="flex flex-wrap gap-2"
-          aria-label="Change status"
-          role="group"
-        >
-          {transitions.map((to) =>
-            CONFIRM.has(to) ? (
-              <ConfirmTransition
-                key={to}
-                label={transitionLabel(event.status, to)}
-                disabled={move.isPending}
-                onConfirm={() => {
-                  move.to(to);
-                }}
-              />
-            ) : (
-              <Button
-                key={to}
-                // The current task card holds the main action.
-                variant="outline"
-                disabled={move.isPending}
-                onClick={() => {
-                  move.to(to);
-                }}
-              >
-                {transitionLabel(event.status, to)}
-              </Button>
-            ),
-          )}
-        </div>
-      ) : null}
       {move.refusal === undefined ? null : (
         <Alert variant="destructive" role="alert">
           <AlertTitle>{move.refusal.message}</AlertTitle>
@@ -99,5 +136,67 @@ export function EventHeader({
         </Alert>
       )}
     </header>
+  );
+}
+
+/** The other moves, out of the way until asked for. */
+function MoreActions({
+  moves,
+  move,
+}: Readonly<{ moves: readonly OtherMove[]; move: Move }>) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+      {open ? (
+        <div
+          id={id}
+          role="group"
+          aria-label="Other changes of status"
+          className="flex flex-wrap gap-2"
+        >
+          {moves.map(({ to, label, confirm }) =>
+            confirm === undefined ? (
+              <Button
+                key={to}
+                variant="outline"
+                size="sm"
+                disabled={move.isPending}
+                onClick={() => {
+                  move.to(to);
+                }}
+              >
+                {label}
+              </Button>
+            ) : (
+              <ConfirmTransition
+                key={to}
+                label={label}
+                description={confirm}
+                disabled={move.isPending}
+                onConfirm={() => {
+                  move.to(to);
+                }}
+              />
+            ),
+          )}
+        </div>
+      ) : null}
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        onClick={() => {
+          setOpen(!open);
+        }}
+      >
+        More actions
+        <ChevronDown
+          aria-hidden="true"
+          className={cn("transition-transform", open && "rotate-180")}
+        />
+      </Button>
+    </div>
   );
 }

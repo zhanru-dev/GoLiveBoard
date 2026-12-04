@@ -144,7 +144,9 @@ test("the golden flow works by keyboard alone, with focus always visible (NFR-6)
 
   await tabTo(page, page.getByRole("button", { name: "Start configuring" }));
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "Mark ready" })).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "What to do now" }),
+  ).toContainText("Decide who can attend");
   await typeInto(page, page.getByLabel("Privacy notice version"), "2026-11");
   await tabTo(page, page.getByRole("button", { name: "Set access policy" }));
   await page.keyboard.press("Enter");

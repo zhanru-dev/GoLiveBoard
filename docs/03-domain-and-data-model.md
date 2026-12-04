@@ -66,7 +66,7 @@ Next actions are ordered by points, which is right for raising a score but not f
 - A ready event is sent back to any blocker that has reappeared (a stream check gone stale, say), since going live would be refused; otherwise it waits until an hour before the start, when stream checks begin, and then the task is to go live.
 - A live event is run from the operations room until its end time, then the task is to complete it; a completed event leads to its report; archived and cancelled events ask for nothing.
 
-It is built only from the readiness assessment and the lifecycle, so it never disagrees with what a transition accepts. `canAct` is false for a task the viewer may not do (an Analyst preparing an event), and the task still shows.
+It is built only from the readiness assessment and the lifecycle, so a move it offers is never refused, and Launch Control offers no other step forward: besides the task's own move, its "More actions" hold only corrections and exits (back to draft or configuring, cancel, archive), and going live or completing early, each confirmed. `canAct` is false for a task the viewer may not do (an Analyst preparing an event), and the task still shows.
 
 ## 4. Entity relationship diagrams
 

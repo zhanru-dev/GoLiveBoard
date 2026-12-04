@@ -53,6 +53,16 @@ const TASK = {
   version: 4,
 };
 
+const MARK_READY = {
+  kind: "MARK_READY",
+  title: "Mark the event ready",
+  reason:
+    "Nothing blocks it. The 15 points left are improvements, not requirements.",
+  outcome: "Your team sees the event is ready.",
+  canAct: true,
+  section: null,
+} as const;
+
 /** Every request Launch Control makes, answered with a fresh event. */
 function serveEvent(
   event: EventDetail = anEvent(),
@@ -98,7 +108,7 @@ function serveEvent(
 }
 
 describe("LaunchControlPage", () => {
-  it("shows the readiness score, its evidence and what to do next", async () => {
+  it("shows the readiness score and its evidence, but no next actions of its own", async () => {
     serveEvent();
     renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
 
@@ -110,9 +120,11 @@ describe("LaunchControlPage", () => {
       within(panel).getByText("No access policy has been set."),
     ).toBeInTheDocument();
     expect(within(panel).getByText("Blocker")).toBeInTheDocument();
+    // Ordered by points, they contradicted the current task.
+    expect(within(panel).queryByText("Next actions")).toBeNull();
     expect(
-      within(panel).getByRole("link", { name: "Choose who can register." }),
-    ).toHaveAttribute("href", "#access-policy");
+      screen.queryByRole("link", { name: "Choose who can register." }),
+    ).toBeNull();
   });
 
   it("links to the operations room, and to the report once completed", async () => {
@@ -168,7 +180,8 @@ describe("LaunchControlPage", () => {
   });
 
   it("lists the blockers when going ready is refused", async () => {
-    serveEvent();
+    // Offered, then refused: a blocker came back in between.
+    serveEvent(anEvent(), aReadiness({ blockers: [], task: MARK_READY }));
     server.use(
       http.post(`*/api/v1/events/${EVENT_ID}/transitions`, () =>
         HttpResponse.json(
@@ -216,8 +229,9 @@ describe("LaunchControlPage", () => {
     const user = userEvent.setup();
 
     await user.click(
-      await screen.findByRole("button", { name: "Cancel event" }),
+      await screen.findByRole("button", { name: "More actions" }),
     );
+    await user.click(screen.getByRole("button", { name: "Cancel event" }));
     expect(moves).toEqual([]);
     await user.click(
       within(await screen.findByRole("alertdialog")).getByRole("button", {
@@ -1033,7 +1047,7 @@ describe("LaunchControlPage", () => {
         screen.getAllByRole("button", { name: "Mark ready" }),
       ).toHaveLength(1);
       expect(
-        screen.getByRole("button", { name: "Cancel event" }),
+        screen.getByRole("button", { name: "More actions" }),
       ).toBeVisible();
       await vi.waitFor(() => {
         expect(moves).toEqual([{ to: "READY" }]);
@@ -1078,6 +1092,103 @@ describe("LaunchControlPage", () => {
         within(now).getByRole("link", { name: "Open the operations room" }),
       ).toHaveAttribute("href", `/events/${EVENT_ID}/live`);
       expect(within(now).queryByRole("list")).toBeNull();
+    });
+
+    it("offers no step forward that the task does not ask for", async () => {
+      // Blockers are left: marking ready would be refused.
+      serveEvent();
+      renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+      const user = userEvent.setup();
+
+      await card();
+      await user.click(screen.getByRole("button", { name: "More actions" }));
+
+      const others = screen.getByRole("group", {
+        name: "Other changes of status",
+      });
+      expect(
+        within(others)
+          .getAllByRole("button")
+          .map((button) => button.textContent),
+      ).toEqual(["Cancel event"]);
+      expect(screen.queryByRole("button", { name: "Mark ready" })).toBeNull();
+    });
+
+    it("lets a ready event go live early only as a confirmed exception", async () => {
+      serveEvent(
+        anEvent({
+          status: "READY",
+          allowedTransitions: ["LIVE", "CONFIGURING", "CANCELLED"],
+        }),
+        aReadiness({
+          blockers: [],
+          steps: [],
+          task: {
+            kind: "WAIT_FOR_START",
+            title: "Ready: nothing to do until an hour before the start",
+            reason: "Stream checks begin an hour before the event.",
+            outcome: "Come back then to go live when the stream starts.",
+            canAct: true,
+            section: null,
+          },
+        }),
+      );
+      const moves: unknown[] = [];
+      server.use(
+        http.post(
+          `*/api/v1/events/${EVENT_ID}/transitions`,
+          async ({ request }) => {
+            moves.push(await request.json());
+            return HttpResponse.json(anEvent({ status: "LIVE" }));
+          },
+        ),
+      );
+      renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+      const user = userEvent.setup();
+
+      const now = await card();
+      expect(within(now).queryByRole("button")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Go live" })).toBeNull();
+      await user.click(screen.getByRole("button", { name: "More actions" }));
+      await user.click(screen.getByRole("button", { name: "Go live early" }));
+      const dialog = await screen.findByRole("alertdialog");
+      expect(dialog).toHaveTextContent(/before the advertised start time/);
+      expect(moves).toEqual([]);
+      await user.click(
+        within(dialog).getByRole("button", { name: "Go live early" }),
+      );
+
+      await vi.waitFor(() => {
+        expect(moves).toEqual([{ to: "LIVE" }]);
+      });
+    });
+
+    it("says what would still raise the score once only improvements are left", async () => {
+      serveEvent(
+        anEvent(),
+        aReadiness({
+          blockers: [],
+          task: MARK_READY,
+          nextActions: [
+            {
+              criterion: "OWNER_AND_DESCRIPTION",
+              action: "Assign an owner.",
+              gain: 5,
+              unblocks: false,
+              section: "DETAILS",
+            },
+          ],
+        }),
+      );
+      renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+
+      const now = await card();
+      expect(
+        within(now).getByRole("heading", { name: "Optional, now or later" }),
+      ).toBeVisible();
+      expect(
+        within(now).getByRole("link", { name: "Assign an owner." }),
+      ).toHaveAttribute("href", "#details");
     });
   });
 });

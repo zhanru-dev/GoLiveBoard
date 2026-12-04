@@ -46,7 +46,11 @@ export function useReadiness(control: LaunchControl, eventId: string) {
   });
 }
 
-/** FR-LC-2 to FR-LC-4: the score, its evidence and what to do next. */
+/**
+ * FR-LC-2 and FR-LC-3: the score and its evidence. What to do next is the
+ * current task card's alone (task-card.tsx): the next actions here were
+ * ordered by points, and contradicted it.
+ */
 export function ReadinessPanel({
   control,
   eventId,
@@ -134,26 +138,6 @@ function Assessment({ readiness }: Readonly<{ readiness: Readiness }>) {
           );
         })}
       </ul>
-      {readiness.nextActions.length === 0 ? null : (
-        <div className="grid gap-2 rounded-xl bg-muted p-4">
-          <h3 className="font-medium">Next actions</h3>
-          <ol className="grid list-decimal gap-1.5 pl-5 text-sm">
-            {readiness.nextActions.map((action) => (
-              <li key={action.criterion}>
-                <a
-                  href={`#${SECTION_IDS[action.section]}`}
-                  className="font-medium text-primary underline-offset-4 hover:underline"
-                >
-                  {action.action}
-                </a>{" "}
-                <span className="figures text-muted-foreground">
-                  (+{action.gain})
-                </span>
-              </li>
-            ))}
-          </ol>
-        </div>
-      )}
       <p className="text-xs text-subtle-foreground">
         Rule version {readiness.ruleVersion}
       </p>
