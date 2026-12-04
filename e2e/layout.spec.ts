@@ -15,9 +15,13 @@ import { latestEmailTo, linkIn } from "./mailpit.js";
  *   circle. Links inside a sentence, and controls the browser sizes itself,
  *   are exempt.
  */
-async function layoutProblems(page: Page, path: string) {
+async function layoutProblems(page: Page, path: string, shows?: string) {
   await page.goto(path);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  // What loads after the heading and could widen the page.
+  if (shows !== undefined) {
+    await expect(page.getByText(shows).first()).toBeVisible();
+  }
   return page.evaluate(() => {
     const problems: string[] = [];
     const root = document.scrollingElement ?? document.documentElement;
@@ -122,6 +126,18 @@ test.describe("reflow and target size at 320 CSS pixels (NFR-6)", () => {
   test("pages of the signed-in app", async ({ page }) => {
     test.setTimeout(90_000);
     const event = await openEvent(page.request);
+    // A runbook: a task row (checkbox, title, badge, four buttons) is wider
+    // than a phone, and must wrap rather than widen the page.
+    for (const [title, isCritical] of [
+      ["Check the speakers' microphones", true],
+      ["Brief the Q&A moderators", false],
+    ] as const) {
+      await call(page.request, "post", `/events/${event.id}/runbook-tasks`, {
+        title,
+        isCritical,
+        dueAt: "2027-03-01T16:00:00Z",
+      });
+    }
     // Invitation-only: Launch Control then shows its invitation form too.
     const invited = (await (
       await call(page.request, "post", "/events", {
@@ -150,7 +166,13 @@ test.describe("reflow and target size at 320 CSS pixels (NFR-6)", () => {
       "/settings/team",
       "/settings/integrations",
     ]) {
-      const problems = await layoutProblems(page, path);
+      const problems = await layoutProblems(
+        page,
+        path,
+        path === `/events/${event.id}`
+          ? "Check the speakers' microphones"
+          : undefined,
+      );
       if (problems.length > 0) {
         found[path] = problems;
       }

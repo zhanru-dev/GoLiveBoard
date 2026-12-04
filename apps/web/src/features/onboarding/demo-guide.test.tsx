@@ -1,6 +1,6 @@
 import { act, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OWNER, renderScreen } from "@/testing/render";
 import { server } from "@/testing/server";
@@ -66,5 +66,53 @@ describe("DemoGuide", () => {
     });
     expect(screen.getByText("1 of 5")).toBeInTheDocument();
     expect(screen.getByText("Done:")).toBeInTheDocument();
+  });
+
+  describe("where it starts", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    /** A screen where the guide sits beside the page (`xl`), or not. */
+    function screenIsWide(wide: boolean) {
+      vi.spyOn(window, "matchMedia").mockImplementation(
+        (query: string) =>
+          ({
+            matches: wide && query === "(min-width: 80rem)",
+            media: query,
+            onchange: null,
+            addEventListener: () => undefined,
+            removeEventListener: () => undefined,
+            dispatchEvent: () => false,
+          }) as Partial<MediaQueryList> as MediaQueryList,
+      );
+    }
+    const guide = () =>
+      screen.getByText("Try it in 2 minutes").closest("details");
+
+    it("starts as its one-line summary above the page, on a phone", async () => {
+      screenIsWide(false);
+      renderScreen(<DemoGuide />, DEMO);
+
+      await screen.findByText("0 of 5");
+      expect(guide()).not.toHaveAttribute("open");
+    });
+
+    it("starts open beside the page, on a wide screen", async () => {
+      screenIsWide(true);
+      renderScreen(<DemoGuide />, DEMO);
+
+      await screen.findByText("0 of 5");
+      expect(guide()).toHaveAttribute("open");
+    });
+
+    it("stays open on a phone once it has been opened there", async () => {
+      screenIsWide(false);
+      remember(DEMO.activeWorkspace.workspaceId, "demo-guide-opened");
+      renderScreen(<DemoGuide />, DEMO);
+
+      await screen.findByText("0 of 5");
+      expect(guide()).toHaveAttribute("open");
+    });
   });
 });

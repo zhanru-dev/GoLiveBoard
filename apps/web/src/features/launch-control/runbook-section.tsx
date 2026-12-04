@@ -122,9 +122,11 @@ export function RunbookSection({
               index >= 2 ? (tasks.data[index - 2]?.id ?? null) : null;
             const below = tasks.data[index + 1];
             return (
+              // Wraps on a narrow screen: the checkbox, title, badge and
+              // four buttons are wider together than a phone.
               <li
                 key={task.id}
-                className="flex items-center gap-3 rounded-lg border p-3"
+                className="flex flex-wrap items-center gap-3 rounded-lg border p-3"
               >
                 <input
                   type="checkbox"
@@ -146,7 +148,7 @@ export function RunbookSection({
                     }}
                   />
                 ) : (
-                  <div className="grid flex-1 gap-0.5">
+                  <div className="grid min-w-0 flex-1 basis-40 gap-0.5 break-words">
                     <span
                       className={task.status === "DONE" ? "line-through" : ""}
                     >
