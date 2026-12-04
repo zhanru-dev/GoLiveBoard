@@ -263,7 +263,7 @@ test("a demo visitor registers for a demo event and confirms from the demo inbox
   const message = visitor.getByRole("article", {
     name: "Confirm your registration for Autumn product launch",
   });
-  await message.getByRole("link").click();
+  await message.getByRole("link", { name: "Confirm and join" }).click();
 
   await expect(visitor.getByRole("status")).toContainText(
     "You are registered as Demo Attendee",
