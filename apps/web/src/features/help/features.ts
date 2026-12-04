@@ -34,31 +34,31 @@ export const FEATURE_GROUPS: readonly FeatureGroup[] = [
       {
         name: "Runbook",
         what: GLOSSARY.runbook,
-        where: "Launch Control › Runbook",
+        where: "Launch Control › All settings › Runbook",
         keywords: "tasks checklist critical owner due",
       },
       {
         name: "Who can register",
         what: GLOSSARY.accessPolicy,
-        where: "Launch Control › Access policy",
+        where: "Launch Control › All settings › Access policy",
         keywords: "access domain invite only public privacy",
       },
       {
         name: "Stream checks",
         what: "Your HLS link is checked every 30 seconds; while it fails, the event cannot go live.",
-        where: "Launch Control › Stream",
+        where: "Launch Control › All settings › Stream",
         keywords: "stream hls mux url video outage",
       },
       {
         name: "Holding slate",
         what: GLOSSARY.holdingSlate,
-        where: "Launch Control › Holding slate",
+        where: "Launch Control › All settings › Holding slate",
         keywords: "image picture waiting slate",
       },
       {
         name: "Invitations to an event",
         what: "For an invite-only event: only invited addresses can register.",
-        where: "Launch Control › Audience",
+        where: "Launch Control › All settings › Audience",
         keywords: "invite email attendee",
       },
       {
@@ -88,7 +88,8 @@ export const FEATURE_GROUPS: readonly FeatureGroup[] = [
       {
         name: "Chat and Q&A",
         what: "Attendees chat and ask; you can make questions wait for approval, answer or hide them.",
-        where: "Launch Control › Chat and Q&A",
+        where:
+          "Launch Control › Chat and Q&A (under All settings until the event is live)",
         keywords: "questions chat moderation approve",
       },
       {
@@ -100,7 +101,8 @@ export const FEATURE_GROUPS: readonly FeatureGroup[] = [
       {
         name: "Live polls",
         what: "Ask the whole audience a question with 2 to 6 answers; each attendee answers once and everyone sees the counts live.",
-        where: "Launch Control › Chat and Q&A › Polls",
+        where:
+          "Launch Control › Chat and Q&A › Polls (under All settings until the event is live)",
         keywords: "poll vote survey audience answer",
       },
     ],
@@ -148,7 +150,7 @@ export const FEATURE_GROUPS: readonly FeatureGroup[] = [
       {
         name: "Attendee privacy",
         what: "Revoke an attendee's access, or erase them on request.",
-        where: "Launch Control › Audience",
+        where: "Launch Control › All settings › Audience",
         keywords: "gdpr erase revoke privacy delete",
       },
     ],

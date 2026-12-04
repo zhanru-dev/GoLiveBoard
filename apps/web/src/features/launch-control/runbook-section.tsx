@@ -30,48 +30,9 @@ export function RunbookSection({
   const { workspaceId } = control;
   const eventId = event.id;
   const [editing, setEditing] = useState<string | undefined>();
-  const queryClient = useQueryClient();
-  const runbookKey = eventKeys.runbook(workspaceId, eventId);
-  const tasks = useQuery({
-    queryKey: runbookKey,
-    queryFn: ({ signal }) =>
-      api(`/events/${eventId}/runbook-tasks`, {
-        schema: Tasks,
-        workspaceId,
-        signal,
-      }),
-  });
+  const tasks = useRunbookTasks(control, eventId);
   const onError = (error: Error) => toast.error(errorMessage(error));
-  const toggle = useMutation({
-    mutationFn: (task: RunbookTask) =>
-      api(`/runbook-tasks/${task.id}`, {
-        method: "PATCH",
-        body: { status: task.status === "DONE" ? "TODO" : "DONE" },
-        ifMatch: task.version,
-        schema: RunbookTask,
-        workspaceId,
-      }),
-    // Tick the box at once; the refresh afterwards shows what was stored,
-    // which undoes the tick if the change was refused.
-    onMutate: async (task) => {
-      await queryClient.cancelQueries({ queryKey: runbookKey });
-      queryClient.setQueryData<RunbookTask[]>(runbookKey, (current) =>
-        current?.map((candidate) =>
-          candidate.id === task.id
-            ? { ...candidate, status: task.status === "DONE" ? "TODO" : "DONE" }
-            : candidate,
-        ),
-      );
-    },
-    onSuccess: (task) => {
-      if (task.status === "DONE") {
-        // For the demo guide: a task has been ticked here.
-        remember(workspaceId, "task-done");
-      }
-    },
-    onError,
-    onSettled: () => control.refresh(),
-  });
+  const toggle = useToggleTask(control, eventId);
   const move = useMutation({
     mutationFn: ({
       task,
@@ -223,8 +184,59 @@ export function RunbookSection({
   );
 }
 
+/** The event's runbook tasks, in order. */
+export function useRunbookTasks(control: LaunchControl, eventId: string) {
+  const { workspaceId } = control;
+  return useQuery({
+    queryKey: eventKeys.runbook(workspaceId, eventId),
+    queryFn: ({ signal }) =>
+      api(`/events/${eventId}/runbook-tasks`, {
+        schema: Tasks,
+        workspaceId,
+        signal,
+      }),
+  });
+}
+
+/** Ticks a task done, or not done, with the version it was loaded at. */
+export function useToggleTask(control: LaunchControl, eventId: string) {
+  const { workspaceId } = control;
+  const queryClient = useQueryClient();
+  const runbookKey = eventKeys.runbook(workspaceId, eventId);
+  return useMutation({
+    mutationFn: (task: RunbookTask) =>
+      api(`/runbook-tasks/${task.id}`, {
+        method: "PATCH",
+        body: { status: task.status === "DONE" ? "TODO" : "DONE" },
+        ifMatch: task.version,
+        schema: RunbookTask,
+        workspaceId,
+      }),
+    // Tick the box at once; the refresh afterwards shows what was stored,
+    // which undoes the tick if the change was refused.
+    onMutate: async (task) => {
+      await queryClient.cancelQueries({ queryKey: runbookKey });
+      queryClient.setQueryData<RunbookTask[]>(runbookKey, (current) =>
+        current?.map((candidate) =>
+          candidate.id === task.id
+            ? { ...candidate, status: task.status === "DONE" ? "TODO" : "DONE" }
+            : candidate,
+        ),
+      );
+    },
+    onSuccess: (task) => {
+      if (task.status === "DONE") {
+        // For the demo guide: a task has been ticked here.
+        remember(workspaceId, "task-done");
+      }
+    },
+    onError: (error: Error) => toast.error(errorMessage(error)),
+    onSettled: () => control.refresh(),
+  });
+}
+
 /** Owner, due time and completion, in the event's time zone. */
-function TaskDetails({
+export function TaskDetails({
   task,
   timeZone,
 }: Readonly<{ task: RunbookTask; timeZone: string }>) {

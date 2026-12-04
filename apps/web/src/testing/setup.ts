@@ -41,3 +41,9 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/",
   useSearchParams: () => new URLSearchParams(),
 }));
+
+// jsdom does not lay out, so it has no scrollIntoView; All settings calls
+// it to show the section asked for.
+Element.prototype.scrollIntoView = () => {
+  // Nothing to scroll in jsdom.
+};

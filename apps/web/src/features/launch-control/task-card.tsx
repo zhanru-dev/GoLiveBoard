@@ -68,6 +68,9 @@ export function TaskCard({
   event,
   move,
   canEdit,
+  held,
+  onShowLatest,
+  onShowSetting,
   children,
 }: Readonly<{
   task: CurrentTask;
@@ -79,7 +82,16 @@ export function TaskCard({
   event: EventDetail;
   move: Move;
   canEdit: boolean;
-  /** The section where the task is done, if it has one. */
+  /**
+   * The task the event has moved on to, while this one is kept because its
+   * form holds unsaved input.
+   */
+  held?: CurrentTask;
+  /** Drops the unsaved input and shows the latest task. */
+  onShowLatest?: () => void;
+  /** Opens All settings at a section. */
+  onShowSetting?: (section: string) => void;
+  /** What the task needs: its form, upload or checks (task-actions.tsx). */
   children?: ReactNode;
 }>) {
   const { done, announcement } = useProgress(task, steps, event, score);
@@ -93,6 +105,9 @@ export function TaskCard({
       aria-labelledby="current-task-heading"
       className="grid gap-5 rounded-2xl border-2 border-primary/40 bg-card p-5 sm:p-6"
     >
+      {held === undefined ? null : (
+        <Held held={held} onShowLatest={onShowLatest} />
+      )}
       {done === undefined ? null : <Done done={done} />}
       <div className="grid gap-2">
         <h2
@@ -126,7 +141,10 @@ export function TaskCard({
       {task.waiting === null ? null : <Waiting waiting={task.waiting} />}
       <Action task={task} event={event} move={move} to={to} />
       {task.kind === "MARK_READY" && improvements.length > 0 ? (
-        <Improvements improvements={improvements} />
+        <Improvements
+          improvements={improvements}
+          onShowSetting={onShowSetting}
+        />
       ) : null}
       {children}
       {steps.length === 0 ? null : <Steps steps={steps} />}
@@ -202,7 +220,11 @@ const LINKS: Partial<
  */
 function Improvements({
   improvements,
-}: Readonly<{ improvements: readonly NextAction[] }>) {
+  onShowSetting,
+}: Readonly<{
+  improvements: readonly NextAction[];
+  onShowSetting?: (section: string) => void;
+}>) {
   return (
     <div className="grid gap-1.5 text-sm">
       <h3 className="font-medium">Optional, now or later</h3>
@@ -212,6 +234,12 @@ function Improvements({
             <a
               href={`#${SECTION_IDS[improvement.section]}`}
               className="text-primary underline-offset-4 hover:underline"
+              onClick={(click) => {
+                if (onShowSetting !== undefined) {
+                  click.preventDefault();
+                  onShowSetting(SECTION_IDS[improvement.section]);
+                }
+              }}
             >
               {improvement.action}
             </a>{" "}
@@ -319,6 +347,38 @@ function doneText({ title, from, to }: Finished): string {
   return from === to
     ? `Done: ${title}.`
     : `Done: ${title}. Readiness ${String(from)} → ${String(to)}.`;
+}
+
+/**
+ * The event moved on elsewhere (a colleague, another tab) while this
+ * task's form holds unsaved input: say so, and keep the input until the
+ * user lets it go.
+ */
+function Held({
+  held,
+  onShowLatest,
+}: Readonly<{ held: CurrentTask; onShowLatest?: () => void }>) {
+  return (
+    <div
+      role="status"
+      className="grid gap-2 rounded-lg bg-warning-soft px-3.5 py-2.5 text-sm text-warning"
+    >
+      <p>
+        This event has changed elsewhere: the next task is now &ldquo;
+        {held.title}&rdquo;. What you typed below is kept until you leave it.
+      </p>
+      {onShowLatest === undefined ? null : (
+        <Button
+          variant="outline"
+          size="sm"
+          className="justify-self-start"
+          onClick={onShowLatest}
+        >
+          Discard it and show the latest
+        </Button>
+      )}
+    </div>
+  );
 }
 
 function Done({ done }: Readonly<{ done: Finished }>) {

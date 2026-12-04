@@ -1,13 +1,14 @@
 "use client";
 
-import type { EventDetail, ReadinessSection } from "@goliveboard/contracts";
-import { type ReactNode, useEffect } from "react";
+import type { EventDetail, Readiness } from "@goliveboard/contracts";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 
 import { ApiError } from "@/lib/api";
 
 import { remember } from "../onboarding/visits";
 
 import { AccessPolicySection } from "./access-policy-section";
+import { AllSettings, useAllSettings } from "./all-settings";
 import { AudienceSection } from "./audience-section";
 import { DetailsSection } from "./details-section";
 import { EventHeader } from "./event-header";
@@ -16,15 +17,15 @@ import { LiveSection } from "./live-section";
 import { ReadinessPanel, useReadiness } from "./readiness-panel";
 import { RunbookSection } from "./runbook-section";
 import { StreamSection } from "./stream-section";
+import { TaskAction } from "./task-actions";
 import { TaskCard } from "./task-card";
 import { type LaunchControl, useLaunchControl } from "./use-launch-control";
 import { useMove } from "./use-move";
 import { ErrorBoundary } from "@/components/error-boundary";
 
 /**
- * Launch Control (FR-LC-1 to FR-LC-4): what to do now, then everything that
- * decides whether the event can go live, with the readiness score that sums
- * it up.
+ * Launch Control (FR-LC-1 to FR-LC-4): what to do now, with only what that
+ * needs; the score and its evidence; and every setting, one click away.
  */
 export function LaunchControlPage({
   eventId,
@@ -64,8 +65,6 @@ export function LaunchControlPage({
 
 interface Part {
   readonly key: string;
-  /** Where readiness says this part's tasks are done, if it says so. */
-  readonly section?: ReadinessSection;
   readonly node: ReactNode;
 }
 
@@ -80,14 +79,22 @@ function Loaded({
 }>) {
   const readiness = useReadiness(control, event.id);
   const move = useMove(control, event.id);
-  const task = readiness.data?.task;
+  const [dirty, setDirty] = useState(false);
+  const { shown, held, showLatest } = useHeldTask(readiness.data, dirty);
+  // Without a task to hand over (readiness failed), every setting shows.
+  const settings = useAllSettings(readiness.isError);
+  const live = event.status === "LIVE";
 
   // Each part fails on its own: one that cannot render leaves the others
   // working (error-boundary.tsx).
+  const liveControls = (
+    <ErrorBoundary what="the live controls">
+      <LiveSection control={control} event={event} />
+    </ErrorBoundary>
+  );
   const parts: Part[] = [
     {
       key: "runbook",
-      section: "RUNBOOK",
       node: (
         <ErrorBoundary what="the runbook">
           <RunbookSection control={control} event={event} />
@@ -96,7 +103,6 @@ function Loaded({
     },
     {
       key: "access-policy",
-      section: "ACCESS_POLICY",
       node: (
         <ErrorBoundary what="the access policy">
           <AccessPolicySection control={control} eventId={event.id} />
@@ -105,7 +111,6 @@ function Loaded({
     },
     {
       key: "stream",
-      section: "STREAM",
       node: (
         <ErrorBoundary what="the stream">
           <StreamSection
@@ -118,7 +123,6 @@ function Loaded({
     },
     {
       key: "holding-slate",
-      section: "HOLDING_SLATE",
       node: (
         <ErrorBoundary what="the holding slate">
           <HoldingSlateSection control={control} eventId={event.id} />
@@ -133,17 +137,10 @@ function Loaded({
         </ErrorBoundary>
       ),
     },
-    {
-      key: "live",
-      node: (
-        <ErrorBoundary what="the live controls">
-          <LiveSection control={control} event={event} />
-        </ErrorBoundary>
-      ),
-    },
+    // While live, chat and Q&A are part of the work, not a setting.
+    ...(live ? [] : [{ key: "live", node: liveControls }]),
     {
       key: "details",
-      section: "DETAILS",
       node: (
         <ErrorBoundary what="the event's details">
           <DetailsSection control={control} event={event} />
@@ -151,9 +148,9 @@ function Loaded({
       ),
     },
   ];
-  // The section where the current task is done moves into its card. Until
-  // readiness is known nothing is placed, so no section jumps (and loses
-  // what was typed into it) when it arrives.
+
+  // Until readiness is known there is no task to hand over: say so, rather
+  // than show the settings and then close them.
   if (readiness.isPending) {
     return (
       <div className="grid gap-8">
@@ -162,35 +159,52 @@ function Loaded({
       </div>
     );
   }
-  const inCard =
-    task === undefined || task.section === null
-      ? undefined
-      : parts.find(({ section }) => section === task.section);
-  const rest = parts.filter((part) => part !== inCard);
 
   return (
     <div className="grid gap-8">
-      <EventHeader control={control} event={event} move={move} task={task} />
-      {readiness.data === undefined ? null : (
+      <EventHeader
+        control={control}
+        event={event}
+        move={move}
+        task={shown?.task}
+      />
+      {shown === undefined ? null : (
         <ErrorBoundary what="the current task">
           <TaskCard
-            task={readiness.data.task}
-            steps={readiness.data.steps}
-            score={readiness.data.score}
-            improvements={readiness.data.nextActions}
+            task={shown.task}
+            steps={shown.steps}
+            score={shown.score}
+            improvements={shown.nextActions}
             event={event}
             move={move}
             canEdit={control.canEdit}
+            held={held}
+            onShowLatest={showLatest}
+            onShowSetting={settings.show}
           >
-            {inCard?.node}
+            <TaskAction
+              task={shown.task}
+              control={control}
+              event={event}
+              demoStreamUrl={demoStreamUrl}
+              onDirtyChange={setDirty}
+              onShowSetting={settings.show}
+            />
           </TaskCard>
         </ErrorBoundary>
       )}
       <div className="grid gap-8 lg:grid-cols-[1fr_20rem] lg:items-start">
         <div className="grid gap-8">
-          {rest.map(({ key, node }) => (
-            <div key={key}>{node}</div>
-          ))}
+          {live ? liveControls : null}
+          <AllSettings
+            open={settings.open}
+            onOpenChange={settings.setOpen}
+            target={settings.target}
+          >
+            {parts.map(({ key, node }) => (
+              <div key={key}>{node}</div>
+            ))}
+          </AllSettings>
         </div>
         <ErrorBoundary what="the readiness panel">
           <ReadinessPanel control={control} eventId={event.id} />
@@ -198,4 +212,30 @@ function Loaded({
       </div>
     </div>
   );
+}
+
+/**
+ * The readiness to show. It follows the latest, except that a new task
+ * waits while the shown task's form holds unsaved input (independent
+ * review, December 2026: when a colleague or another tab finished the task,
+ * the form was replaced and what was typed was lost). `held` is the task
+ * waiting; `showLatest` lets the input go.
+ */
+function useHeldTask(latest: Readiness | undefined, dirty: boolean) {
+  const [shown, setShown] = useState(latest);
+  const sameTask = shown !== undefined && shown.task.kind === latest?.task.kind;
+  if (latest !== shown && latest !== undefined && (sameTask || !dirty)) {
+    setShown(latest);
+  }
+  const showLatest = useCallback(() => {
+    setShown(latest);
+  }, [latest]);
+  return {
+    shown,
+    held:
+      latest !== undefined && !sameTask && shown !== undefined
+        ? latest.task
+        : undefined,
+    showLatest,
+  };
 }

@@ -226,7 +226,7 @@ test("questions wait for a moderator, then everyone sees them and votes live (FR
   const grace = await attendee(browser, event, "Grace Hopper");
 
   // The Manager makes questions wait for approval, in Launch Control.
-  await page.goto(`/events/${event.id}`);
+  await page.goto(`/events/${event.id}#live-interaction`);
   await page.getByRole("checkbox", { name: /wait for approval/ }).check();
   await expect(
     page.getByRole("checkbox", { name: /wait for approval/ }),
@@ -281,7 +281,7 @@ test("a Manager runs a poll; attendees answer once and see the counts live (FR-R
   await openWatchPage(ada.page, event);
   await openWatchPage(grace.page, event);
 
-  await page.goto(`/events/${event.id}`);
+  await page.goto(`/events/${event.id}#live-interaction`);
   await page.getByLabel("New poll question").fill("Which demo next?");
   await page.getByLabel("Option 1").fill("Dashboards");
   await page.getByLabel("Option 2").fill("Webhooks");

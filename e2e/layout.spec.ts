@@ -158,6 +158,8 @@ test.describe("reflow and target size at 320 CSS pixels (NFR-6)", () => {
       "/events",
       "/events/new",
       `/events/${event.id}`,
+      // Launch Control with every section open.
+      `/events/${event.id}#runbook`,
       `/events/${invited.id}`,
       `/events/${event.id}/live`,
       `/events/${event.id}/report`,
@@ -169,7 +171,7 @@ test.describe("reflow and target size at 320 CSS pixels (NFR-6)", () => {
       const problems = await layoutProblems(
         page,
         path,
-        path === `/events/${event.id}`
+        path === `/events/${event.id}#runbook`
           ? "Check the speakers' microphones"
           : undefined,
       );

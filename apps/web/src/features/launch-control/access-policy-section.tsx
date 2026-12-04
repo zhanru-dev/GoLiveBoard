@@ -14,6 +14,7 @@ import { api, ApiError } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 
 import { eventKeys } from "../events/event-keys";
+import { useReportDirty } from "./report-dirty";
 import { Section } from "./section";
 import type { LaunchControl } from "./use-launch-control";
 
@@ -28,6 +29,31 @@ export function AccessPolicySection({
   control,
   eventId,
 }: Readonly<{ control: LaunchControl; eventId: string }>) {
+  return (
+    <Section
+      id="access-policy"
+      title="Access policy"
+      term="accessPolicy"
+      description="Who may register. Until it is set, nobody can, and the event cannot be marked ready."
+    >
+      <AccessPolicyEditor control={control} eventId={eventId} />
+    </Section>
+  );
+}
+
+/**
+ * The policy and its form, in the section or in the current task card.
+ * `onDirtyChange` hears whether the form holds unsaved changes.
+ */
+export function AccessPolicyEditor({
+  control,
+  eventId,
+  onDirtyChange,
+}: Readonly<{
+  control: LaunchControl;
+  eventId: string;
+  onDirtyChange?: (dirty: boolean) => void;
+}>) {
   const { workspaceId } = control;
   const policy = useQuery({
     queryKey: eventKeys.accessPolicy(workspaceId, eventId),
@@ -49,12 +75,7 @@ export function AccessPolicySection({
   });
 
   return (
-    <Section
-      id="access-policy"
-      title="Access policy"
-      term="accessPolicy"
-      description="Who may register. Until it is set, nobody can, and the event cannot be marked ready."
-    >
+    <>
       {policy.isPending ? (
         <p role="status">Loading the access policy…</p>
       ) : null}
@@ -68,9 +89,10 @@ export function AccessPolicySection({
           control={control}
           eventId={eventId}
           current={policy.data}
+          onDirtyChange={onDirtyChange}
         />
       ) : null}
-    </Section>
+    </>
   );
 }
 
@@ -78,10 +100,12 @@ function PolicyForm({
   control,
   eventId,
   current,
+  onDirtyChange,
 }: Readonly<{
   control: LaunchControl;
   eventId: string;
   current: AccessPolicy | null;
+  onDirtyChange?: (dirty: boolean) => void;
 }>) {
   const [mode, setMode] = useState<AccessMode>(current?.mode ?? "PUBLIC");
   const [domains, setDomains] = useState(
@@ -89,6 +113,17 @@ function PolicyForm({
   );
   const [notice, setNotice] = useState(current?.privacyNoticeVersion ?? "");
   const [error, setError] = useState("");
+  // What is stored: the policy loaded, or what was just saved (the form
+  // is clean at once, before the policy is loaded again).
+  const [saved, setSaved] = useState({
+    mode: current?.mode ?? "PUBLIC",
+    domains: current?.allowedDomains.join("\n") ?? "",
+    notice: current?.privacyNoticeVersion ?? "",
+  });
+  useReportDirty(
+    mode !== saved.mode || domains !== saved.domains || notice !== saved.notice,
+    onDirtyChange,
+  );
   const save = useMutation({
     mutationFn: () =>
       api(`/events/${eventId}/access-policy`, {
@@ -106,7 +141,10 @@ function PolicyForm({
         schema: AccessPolicy,
         workspaceId: control.workspaceId,
       }),
-    onSuccess: () => toast.success("Access policy saved"),
+    onSuccess: () => {
+      setSaved({ mode, domains, notice });
+      toast.success("Access policy saved");
+    },
     onError: (failure) => {
       setError(
         failure instanceof ApiError && failure.problem.errors !== undefined

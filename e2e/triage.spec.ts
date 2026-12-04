@@ -23,7 +23,7 @@ test("a moderator merges the duplicates the suggestions found", async ({
       body,
     });
   }
-  await page.goto(`/events/${event.id}`);
+  await page.goto(`/events/${event.id}#live-interaction`);
   const panel = page.getByRole("region", { name: "AI suggestions" });
 
   await panel.getByRole("button", { name: "Suggest groups" }).click();

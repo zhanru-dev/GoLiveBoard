@@ -66,6 +66,27 @@ export function HoldingSlateSection({
   control,
   eventId,
 }: Readonly<{ control: LaunchControl; eventId: string }>) {
+  return (
+    <Section
+      id="holding-slate"
+      title="Holding slate"
+      term="holdingSlate"
+      description="Without one, the event cannot be marked ready."
+    >
+      <p className="text-sm text-muted-foreground">
+        Shown to attendees until the event goes live. JPEG, PNG or WebP, up to 5
+        MB.
+      </p>
+      <HoldingSlateEditor control={control} eventId={eventId} />
+    </Section>
+  );
+}
+
+/** The current slate and its upload, in the section or in the task card. */
+export function HoldingSlateEditor({
+  control,
+  eventId,
+}: Readonly<{ control: LaunchControl; eventId: string }>) {
   const inputId = useId();
   const [error, setError] = useState("");
   const slate = useQuery({
@@ -112,16 +133,7 @@ export function HoldingSlateSection({
   }
 
   return (
-    <Section
-      id="holding-slate"
-      title="Holding slate"
-      term="holdingSlate"
-      description="Without one, the event cannot be marked ready."
-    >
-      <p className="text-sm text-muted-foreground">
-        Shown to attendees until the event goes live. JPEG, PNG or WebP, up to 5
-        MB.
-      </p>
+    <div className="grid gap-4">
       {slate.isSuccess && slate.data !== null ? (
         // eslint-disable-next-line @next/next/no-img-element -- a short-lived presigned URL that Next's image optimiser must not cache
         <img
@@ -152,6 +164,6 @@ export function HoldingSlateSection({
           {upload.isPending ? <p role="status">Uploading…</p> : null}
         </div>
       ) : null}
-    </Section>
+    </div>
   );
 }
