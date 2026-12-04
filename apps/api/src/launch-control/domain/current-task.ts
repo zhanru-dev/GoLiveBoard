@@ -85,8 +85,9 @@ export interface CurrentWork {
  * The one thing to do next with an event, and while it is being prepared,
  * the steps and where it is in them (independent review, December 2026:
  * Launch Control showed every section at once and left the order to the
- * user). Built from the readiness assessment and the lifecycle, so it never
- * disagrees with what a transition will accept.
+ * user). Built from the readiness assessment and the lifecycle, so a move it
+ * offers is never refused. The web app offers no other step forward
+ * (launch-control/event-header.tsx).
  */
 export function currentTask(input: CurrentTaskInput): CurrentWork {
   const blocked = new Map(

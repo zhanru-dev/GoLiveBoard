@@ -5,6 +5,7 @@ import type {
   CurrentTaskKind,
   EventDetail,
   EventStatus,
+  NextAction,
   PreparationStep,
 } from "@goliveboard/contracts";
 import { cn } from "cn";
@@ -18,6 +19,7 @@ import { buttonVariants } from "@/components/ui/button-variants";
 import { transitionLabel } from "../events/event-status";
 import { ConfirmTransition } from "./confirm-transition";
 import { CONFIRM } from "./event-header";
+import { SECTION_IDS } from "./readiness-panel";
 import type { Move } from "./use-move";
 
 /** The tasks done by moving the event on, and where they move it. */
@@ -28,11 +30,8 @@ const MOVES: Partial<Readonly<Record<CurrentTaskKind, EventStatus>>> = {
   COMPLETE_EVENT: "COMPLETED",
 };
 
-/**
- * The move the card offers for a task, if the viewer may make it now. The
- * header leaves it out, so each move is offered once.
- */
-export function offeredMove(
+/** The move the card offers for a task, if the viewer may make it now. */
+function offeredMove(
   task: CurrentTask | undefined,
   event: EventDetail,
   canEdit: boolean,
@@ -57,6 +56,7 @@ export function offeredMove(
 export function TaskCard({
   task,
   steps,
+  improvements = [],
   event,
   move,
   canEdit,
@@ -64,6 +64,8 @@ export function TaskCard({
 }: Readonly<{
   task: CurrentTask;
   steps: readonly PreparationStep[];
+  /** What would still raise the score, shown when only improvements are left. */
+  improvements?: readonly NextAction[];
   event: EventDetail;
   move: Move;
   canEdit: boolean;
@@ -101,6 +103,9 @@ export function TaskCard({
         </p>
       </div>
       <Action task={task} event={event} move={move} to={to} />
+      {task.kind === "MARK_READY" && improvements.length > 0 ? (
+        <Improvements improvements={improvements} />
+      ) : null}
       {children}
       {steps.length === 0 ? null : <Steps steps={steps} />}
     </section>
@@ -168,6 +173,35 @@ const LINKS: Partial<
   RUN_LIVE: { page: "live", label: "Open the operations room" },
   READ_REPORT: { page: "report", label: "Open the report" },
 };
+
+/**
+ * Once nothing blocks the event, the points left are optional: say what
+ * they are instead of only how many.
+ */
+function Improvements({
+  improvements,
+}: Readonly<{ improvements: readonly NextAction[] }>) {
+  return (
+    <div className="grid gap-1.5 text-sm">
+      <h3 className="font-medium">Optional, now or later</h3>
+      <ul className="grid list-disc gap-1 pl-5">
+        {improvements.map((improvement) => (
+          <li key={improvement.criterion}>
+            <a
+              href={`#${SECTION_IDS[improvement.section]}`}
+              className="text-primary underline-offset-4 hover:underline"
+            >
+              {improvement.action}
+            </a>{" "}
+            <span className="figures text-muted-foreground">
+              (+{improvement.gain})
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 const STATE_WORDS: Readonly<Record<PreparationStep["state"], string>> = {
   DONE: "done",

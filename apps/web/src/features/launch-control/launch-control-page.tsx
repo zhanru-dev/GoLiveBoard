@@ -16,7 +16,7 @@ import { LiveSection } from "./live-section";
 import { ReadinessPanel, useReadiness } from "./readiness-panel";
 import { RunbookSection } from "./runbook-section";
 import { StreamSection } from "./stream-section";
-import { offeredMove, TaskCard } from "./task-card";
+import { TaskCard } from "./task-card";
 import { type LaunchControl, useLaunchControl } from "./use-launch-control";
 import { useMove } from "./use-move";
 import { ErrorBoundary } from "@/components/error-boundary";
@@ -170,17 +170,13 @@ function Loaded({
 
   return (
     <div className="grid gap-8">
-      <EventHeader
-        control={control}
-        event={event}
-        move={move}
-        offered={offeredMove(task, event, control.canEdit)}
-      />
+      <EventHeader control={control} event={event} move={move} task={task} />
       {readiness.data === undefined ? null : (
         <ErrorBoundary what="the current task">
           <TaskCard
             task={readiness.data.task}
             steps={readiness.data.steps}
+            improvements={readiness.data.nextActions}
             event={event}
             move={move}
             canEdit={control.canEdit}

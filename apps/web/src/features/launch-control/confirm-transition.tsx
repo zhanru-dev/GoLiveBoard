@@ -19,11 +19,14 @@ export function ConfirmTransition({
   disabled,
   onConfirm,
   variant = "outline",
+  description = "This cannot be undone.",
 }: Readonly<{
   label: string;
   disabled: boolean;
   onConfirm: () => void;
   variant?: "outline" | "default";
+  /** What confirming does, shown in the dialog. */
+  description?: string;
 }>) {
   return (
     <AlertDialog>
@@ -35,9 +38,7 @@ export function ConfirmTransition({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{label}?</AlertDialogTitle>
-          <AlertDialogDescription>
-            This cannot be undone.
-          </AlertDialogDescription>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Keep it</AlertDialogCancel>
