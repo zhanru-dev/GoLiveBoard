@@ -7,11 +7,18 @@ import type {
   EventStatus,
   NextAction,
   PreparationStep,
+  TaskWaiting,
 } from "@goliveboard/contracts";
 import { cn } from "cn";
-import { Check } from "lucide-react";
+import { Check, CircleAlert, LoaderCircle } from "lucide-react";
 import Link from "next/link";
-import { type ReactNode, useState } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
@@ -56,6 +63,7 @@ function offeredMove(
 export function TaskCard({
   task,
   steps,
+  score,
   improvements = [],
   event,
   move,
@@ -64,6 +72,8 @@ export function TaskCard({
 }: Readonly<{
   task: CurrentTask;
   steps: readonly PreparationStep[];
+  /** The readiness score, to say how much a finished task raised it. */
+  score: number;
   /** What would still raise the score, shown when only improvements are left. */
   improvements?: readonly NextAction[];
   event: EventDetail;
@@ -72,13 +82,18 @@ export function TaskCard({
   /** The section where the task is done, if it has one. */
   children?: ReactNode;
 }>) {
-  const announcement = useAnnouncement(task);
+  const { done, announcement } = useProgress(task, steps, event, score);
   const to = offeredMove(task, event, canEdit);
+  const card = useRef<HTMLElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  useFocusOnChange(task.kind, card, title);
   return (
     <section
+      ref={card}
       aria-labelledby="current-task-heading"
       className="grid gap-5 rounded-2xl border-2 border-primary/40 bg-card p-5 sm:p-6"
     >
+      {done === undefined ? null : <Done done={done} />}
       <div className="grid gap-2">
         <h2
           id="current-task-heading"
@@ -86,7 +101,13 @@ export function TaskCard({
         >
           What to do now
         </h2>
-        <p className="text-xl font-semibold tracking-tight">{task.title}</p>
+        <h3
+          ref={title}
+          tabIndex={-1}
+          className="rounded-md text-xl font-semibold tracking-tight outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          {task.title}
+        </h3>
         <p className="max-w-prose text-sm leading-relaxed">{task.reason}</p>
         {task.outcome === "" ? null : (
           <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
@@ -102,6 +123,7 @@ export function TaskCard({
           {announcement}
         </p>
       </div>
+      {task.waiting === null ? null : <Waiting waiting={task.waiting} />}
       <Action task={task} event={event} move={move} to={to} />
       {task.kind === "MARK_READY" && improvements.length > 0 ? (
         <Improvements improvements={improvements} />
@@ -249,16 +271,116 @@ function Steps({ steps }: Readonly<{ steps: readonly PreparationStep[] }>) {
   );
 }
 
+interface Finished {
+  readonly title: string;
+  readonly from: number;
+  readonly to: number;
+}
+
 /**
- * What a screen reader hears when the task changes after something was
- * done (not when the page first loads, which reads the card anyway).
+ * What the last task change did, kept in view until the next one (the
+ * independent review: the card jumped to the next task and left the user
+ * unsure whether the last one had worked), and what a screen reader hears.
+ * Only a task that is now done counts as done: a stream check gone stale
+ * also changes the task, and that is no achievement.
  */
-function useAnnouncement(task: CurrentTask): string {
-  const [seen, setSeen] = useState(task.kind);
+function useProgress(
+  task: CurrentTask,
+  steps: readonly PreparationStep[],
+  event: EventDetail,
+  score: number,
+): { done: Finished | undefined; announcement: string } {
+  const [seen, setSeen] = useState({
+    kind: task.kind,
+    title: task.title,
+    score,
+  });
+  const [done, setDone] = useState<Finished | undefined>();
   const [announcement, setAnnouncement] = useState("");
-  if (seen !== task.kind) {
-    setSeen(task.kind);
-    setAnnouncement(`Next: ${task.title}`);
+  if (seen.kind !== task.kind) {
+    const finished =
+      steps.some(({ kind, state }) => kind === seen.kind && state === "DONE") ||
+      MOVES[seen.kind] === event.status;
+    const next: Finished | undefined = finished
+      ? { title: seen.title, from: seen.score, to: score }
+      : undefined;
+    setSeen({ kind: task.kind, title: task.title, score });
+    setDone(next);
+    setAnnouncement(
+      `${next === undefined ? "" : `${doneText(next)} `}Next: ${task.title}`,
+    );
+  } else if (seen.score !== score) {
+    setSeen({ ...seen, score });
   }
-  return announcement;
+  return { done, announcement };
+}
+
+function doneText({ title, from, to }: Finished): string {
+  return from === to
+    ? `Done: ${title}.`
+    : `Done: ${title}. Readiness ${String(from)} → ${String(to)}.`;
+}
+
+function Done({ done }: Readonly<{ done: Finished }>) {
+  return (
+    <p className="flex items-center gap-2 rounded-lg bg-success-soft px-3.5 py-2.5 text-sm font-medium text-success">
+      <Check aria-hidden="true" className="size-4" strokeWidth={3} />
+      {doneText(done)}
+    </p>
+  );
+}
+
+/**
+ * When the task changes after the user acted in the card (or the element
+ * they were on went away with the old task), focus moves to the new task,
+ * so the next Tab continues there instead of from the top of the page. A
+ * change while they are working elsewhere is only announced.
+ */
+function useFocusOnChange(
+  kind: CurrentTaskKind,
+  card: RefObject<HTMLElement | null>,
+  title: RefObject<HTMLHeadingElement | null>,
+) {
+  const shown = useRef(kind);
+  useEffect(() => {
+    if (shown.current === kind) {
+      return;
+    }
+    shown.current = kind;
+    const active = document.activeElement;
+    if (
+      active === null ||
+      active === document.body ||
+      card.current?.contains(active) === true
+    ) {
+      title.current?.focus();
+    }
+  }, [kind, card, title]);
+}
+
+/** Says what the system is doing for the task, for as long as it does. */
+function Waiting({ waiting }: Readonly<{ waiting: TaskWaiting }>) {
+  return (
+    <p
+      role="status"
+      className={cn(
+        "flex items-start gap-2 rounded-lg px-3.5 py-2.5 text-sm",
+        waiting.stuck ? "bg-warning-soft text-warning" : "bg-muted",
+      )}
+    >
+      {waiting.stuck ? (
+        <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+      ) : (
+        <LoaderCircle
+          aria-hidden="true"
+          className="mt-0.5 size-4 shrink-0 animate-spin motion-reduce:animate-none"
+        />
+      )}
+      <span>
+        {waiting.stuck
+          ? `${waiting.what} is taking longer than it should: there is no result after a minute. Check again, or come back later: the result appears here.`
+          : `${waiting.what}… This usually takes under half a minute. You can leave this page: the result appears here.`}
+      </span>
+    </p>
+  );
 }

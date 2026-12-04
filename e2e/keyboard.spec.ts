@@ -144,10 +144,15 @@ test("the golden flow works by keyboard alone, with focus always visible (NFR-6)
 
   await tabTo(page, page.getByRole("button", { name: "Start configuring" }));
   await page.keyboard.press("Enter");
+  // The card hands over the next task with its form; focus is on the
+  // task's title, so the next Tab reaches the form.
+  const now = page.getByRole("region", { name: "What to do now" });
   await expect(
-    page.getByRole("region", { name: "What to do now" }),
-  ).toContainText("Decide who can attend");
-  await typeInto(page, page.getByLabel("Privacy notice version"), "2026-11");
+    now.getByRole("heading", { name: "Decide who can attend" }),
+  ).toBeFocused();
+  const noticeVersion = now.getByLabel("Privacy notice version");
+  await expect(noticeVersion).toBeVisible();
+  await typeInto(page, noticeVersion, "2026-11");
   await tabTo(page, page.getByRole("button", { name: "Set access policy" }));
   await page.keyboard.press("Enter");
   await expect(
@@ -156,6 +161,7 @@ test("the golden flow works by keyboard alone, with focus always visible (NFR-6)
 
   // The file picker opens from the keyboard too.
   const upload = page.getByLabel("Upload an image");
+  await expect(upload).toBeAttached();
   await tabTo(page, upload);
   const chooser = page.waitForEvent("filechooser");
   await page.keyboard.press("Space");

@@ -96,7 +96,9 @@ test("a Manager prepares an event in Launch Control until only the stream blocks
   ).toBeVisible();
   // The card moves on to the stream.
   await expect(step).toContainText("Confirm the video stream");
-  await expect(now.getByRole("heading", { name: "Stream" })).toBeVisible();
+  await expect(
+    now.getByRole("heading", { name: "Stream", exact: true }),
+  ).toBeVisible();
 
   // The holding slate goes from the browser straight to object storage.
   await page.getByLabel("Upload an image").setInputFiles({

@@ -70,6 +70,7 @@ export function aReadiness(changes: Partial<Readiness> = {}): Readiness {
       outcome: "The public page opens for registration.",
       canAct: true,
       section: "ACCESS_POLICY",
+      waiting: null,
     },
     steps: [
       {

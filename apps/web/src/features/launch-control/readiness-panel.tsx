@@ -42,9 +42,19 @@ export function useReadiness(control: LaunchControl, eventId: string) {
         workspaceId: control.workspaceId,
         signal,
       }),
-    refetchInterval: LIVE_REFRESH_MS,
+    // While a requested check is under way, look often, so its result shows
+    // within seconds (independent review: it took up to 15).
+    refetchInterval: (query) => {
+      const waiting = query.state.data?.task.waiting;
+      return waiting === undefined || waiting === null || waiting.stuck
+        ? LIVE_REFRESH_MS
+        : WAITING_REFRESH_MS;
+    },
   });
 }
+
+/** How often readiness is fetched while the system is working on the task. */
+export const WAITING_REFRESH_MS = 2000;
 
 /**
  * FR-LC-2 and FR-LC-3: the score and its evidence. What to do next is the

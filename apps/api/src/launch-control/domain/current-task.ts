@@ -15,6 +15,13 @@ import type { ReadinessAssessment } from "./readiness.js";
  */
 const GO_LIVE_FROM_MS = 60 * 60_000;
 
+/**
+ * A requested stream check normally lands within half a minute (the probe
+ * times out sooner); after this long, something is wrong (the worker is
+ * down, say) and the user should hear so rather than wait.
+ */
+export const STREAM_CHECK_STUCK_AFTER_MS = 60_000;
+
 interface Preparation {
   readonly criterion: ReadinessCriterion;
   readonly kind: CurrentTaskKind;
@@ -74,6 +81,8 @@ export interface CurrentTaskInput {
   /** Whether the viewer may change the event: a Manager or Owner, not archived. */
   readonly canEdit: boolean;
   readonly readiness: ReadinessAssessment;
+  /** When a stream check was asked for that has not landed yet, if one was. */
+  readonly streamCheckPendingSince: Date | null;
 }
 
 export interface CurrentWork {
@@ -99,7 +108,7 @@ export function currentTask(input: CurrentTaskInput): CurrentWork {
   const firstBlocked = PREPARATION.find(({ criterion }) =>
     blocked.has(criterion),
   );
-  const task = taskFor(input, firstBlocked, blocked);
+  const task = withWaiting(taskFor(input, firstBlocked, blocked), input);
   const preparing =
     input.status === "DRAFT" ||
     input.status === "CONFIGURING" ||
@@ -130,6 +139,23 @@ export function currentTask(input: CurrentTaskInput): CurrentWork {
 
 type StepState = PreparationStep["state"];
 
+/** Says the stream is being checked, while a check asked for is under way. */
+function withWaiting(task: CurrentTask, input: CurrentTaskInput): CurrentTask {
+  const since = input.streamCheckPendingSince;
+  if (task.kind !== "CONFIRM_STREAM" || since === null) {
+    return task;
+  }
+  return {
+    ...task,
+    waiting: {
+      what: "Checking the stream",
+      since: since.toISOString(),
+      stuck:
+        input.now.getTime() - since.getTime() > STREAM_CHECK_STUCK_AFTER_MS,
+    },
+  };
+}
+
 function taskFor(
   input: CurrentTaskInput,
   firstBlocked: Preparation | undefined,
@@ -148,6 +174,7 @@ function taskFor(
     outcome,
     canAct: input.canEdit,
     section,
+    waiting: null,
   });
   const see = (
     kind: CurrentTaskKind,
@@ -161,6 +188,7 @@ function taskFor(
     outcome,
     canAct: true,
     section: null,
+    waiting: null,
   });
   const clear = (step: Preparation, prefix = ""): CurrentTask =>
     act(

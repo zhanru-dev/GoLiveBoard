@@ -76,6 +76,7 @@ export {
   ReadinessSection,
   RunbookTask,
   TaskStatus,
+  TaskWaiting,
   TransitionRequest,
   UpdateRunbookTaskRequest,
 } from "./launch-control.js";

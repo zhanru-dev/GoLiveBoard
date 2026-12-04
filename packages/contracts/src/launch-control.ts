@@ -181,6 +181,16 @@ export const CurrentTaskKind = z.enum([
 ]);
 export type CurrentTaskKind = z.infer<typeof CurrentTaskKind>;
 
+/** Something the system is doing for the task, while it does it. */
+export const TaskWaiting = z.object({
+  /** In the user's words, e.g. "Checking the stream". */
+  what: z.string(),
+  since: Instant,
+  /** True once it has taken far longer than it should. */
+  stuck: z.boolean(),
+});
+export type TaskWaiting = z.infer<typeof TaskWaiting>;
+
 export const CurrentTask = z.object({
   kind: CurrentTaskKind,
   /** In the user's words, e.g. "Confirm the video stream". */
@@ -193,6 +203,8 @@ export const CurrentTask = z.object({
   canAct: z.boolean(),
   /** The Launch Control section where it is done, if any. */
   section: ReadinessSection.nullable(),
+  /** Set while the system is working on it, e.g. checking the stream. */
+  waiting: TaskWaiting.nullable(),
 });
 export type CurrentTask = z.infer<typeof CurrentTask>;
 

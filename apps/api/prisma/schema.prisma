@@ -173,34 +173,38 @@ enum EventStatus {
 /// An online event a workspace prepares and runs (FR-EV-1).
 /// The migration adds CHECK (ends_at > starts_at), which Prisma cannot express.
 model Event {
-  id                    String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  workspaceId           String      @map("workspace_id") @db.Uuid
+  id                     String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  workspaceId            String      @map("workspace_id") @db.Uuid
   /// Used in public URLs instead of the ID: readable title plus a random suffix.
-  slug                  String      @unique
-  title                 String
-  description           String      @default("")
-  startsAt              DateTime    @map("starts_at") @db.Timestamptz(3)
-  endsAt                DateTime    @map("ends_at") @db.Timestamptz(3)
+  slug                   String      @unique
+  title                  String
+  description            String      @default("")
+  startsAt               DateTime    @map("starts_at") @db.Timestamptz(3)
+  endsAt                 DateTime    @map("ends_at") @db.Timestamptz(3)
   /// IANA time zone the event is shown in, e.g. "Europe/London".
-  timeZone              String      @map("time_zone")
-  ownerUserId           String?     @map("owner_user_id") @db.Uuid
-  expectedAttendance    Int?        @map("expected_attendance")
-  status                EventStatus @default(DRAFT)
+  timeZone               String      @map("time_zone")
+  ownerUserId            String?     @map("owner_user_id") @db.Uuid
+  expectedAttendance     Int?        @map("expected_attendance")
+  status                 EventStatus @default(DRAFT)
   /// The HLS playback URL from the customer's streaming provider (FR-ST-1).
-  streamUrl             String?     @map("stream_url")
+  streamUrl              String?     @map("stream_url")
+  /// When staff last asked for a stream check (saving the URL, or "Check
+  /// now"): until a check lands after it, Launch Control says it is
+  /// checking. Not a change to the event, so it leaves `version` alone.
+  streamCheckRequestedAt DateTime?   @map("stream_check_requested_at") @db.Timestamptz(3)
   /// Incremented by every change; clients send it back in If-Match.
-  version               Int         @default(1)
+  version                Int         @default(1)
   /// The last sequence number given out on each real-time channel. Taking
   /// the next one locks the event's row, so numbers are gapless and unique.
-  chatSequence          BigInt      @default(0) @map("chat_sequence")
-  questionsSequence     BigInt      @default(0) @map("questions_sequence")
+  chatSequence           BigInt      @default(0) @map("chat_sequence")
+  questionsSequence      BigInt      @default(0) @map("questions_sequence")
   /// FR-RN-4: new questions wait for a moderator before others see them.
-  questionsPreModerated Boolean     @default(false) @map("questions_pre_moderated")
+  questionsPreModerated  Boolean     @default(false) @map("questions_pre_moderated")
   /// When it moved to COMPLETED, kept when it is archived: whether it ever
   /// completed (and so has a report) must outlive the audit trail.
-  completedAt           DateTime?   @map("completed_at") @db.Timestamptz(3)
-  createdAt             DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt             DateTime    @default(now()) @map("updated_at") @db.Timestamptz(3)
+  completedAt            DateTime?   @map("completed_at") @db.Timestamptz(3)
+  createdAt              DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime    @default(now()) @map("updated_at") @db.Timestamptz(3)
 
   workspace    Workspace            @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   owner        User?                @relation(fields: [ownerUserId], references: [id], onDelete: SetNull)
@@ -1024,4 +1028,3 @@ model PollVote {
   @@index([optionId, pollId])
   @@map("poll_votes")
 }
-

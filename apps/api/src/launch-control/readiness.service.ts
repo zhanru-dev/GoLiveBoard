@@ -21,15 +21,29 @@ export class ReadinessService {
   async assess(actor: Actor, eventId: string): Promise<Readiness> {
     const event = await this.prisma.event.findFirst({
       where: { id: eventId, workspaceId: actor.workspaceId },
-      select: { id: true, status: true, startsAt: true, endsAt: true },
+      select: {
+        id: true,
+        status: true,
+        startsAt: true,
+        endsAt: true,
+        streamCheckRequestedAt: true,
+      },
     });
     if (event === null) {
       throw new DomainError("NOT_FOUND");
     }
     const now = this.clock.now();
-    const assessment = assessReadiness(
-      await loadReadinessInput(this.prisma, eventId, now),
-    );
+    const input = await loadReadinessInput(this.prisma, eventId, now);
+    const assessment = assessReadiness(input);
+    // A check asked for is under way until one of the current URL lands
+    // after it (any check answers it, a scheduled one included).
+    const requested = event.streamCheckRequestedAt;
+    const landed = input.latestStreamCheck?.checkedAt;
+    const streamCheckPendingSince =
+      requested !== null &&
+      (landed === undefined || landed.getTime() < requested.getTime())
+        ? requested
+        : null;
     return {
       ...assessment,
       assessedAt: now.toISOString(),
@@ -40,6 +54,7 @@ export class ReadinessService {
         now,
         canEdit: actor.role !== "ANALYST" && event.status !== "ARCHIVED",
         readiness: assessment,
+        streamCheckPendingSince,
       }),
     };
   }
