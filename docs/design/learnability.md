@@ -25,6 +25,7 @@ Status: agreed, November 2026; built in steps. Mockups: the Design canvas, page 
 - Done in the first PR: 3 (event navigation), 4 (lifecycle and next step), 5 (section explainers and glossary).
 - Done in the second: 1 (getting-started checklist) and 7 (help and feature map, linked from the sidebar).
 - Done in the third: 6 (guided demo).
+- Replaced later: the lifecycle's "next step" line (4). A usability walkthrough in December 2026 found that knowing the next step in words was not enough: every section was still shown at once, so people had to find where to do it. Launch Control now opens with a **current task card**: one task with why and what follows, its one action (a move, or a link to the operations room or the report), the section it is done in moved into the card, and the preparation steps as done, now and to do. The API decides the task (docs/03, section 3.1), so the card and a transition never disagree. The lifecycle keeps only where the event is.
 
 ## Constraint found
 

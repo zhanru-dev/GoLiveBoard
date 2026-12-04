@@ -963,4 +963,121 @@ describe("LaunchControlPage", () => {
       vi.unstubAllGlobals();
     }
   });
+
+  describe("the current task card", () => {
+    const card = () => screen.findByRole("region", { name: "What to do now" });
+
+    it("says what to do now and why, with the section to do it in and the steps", async () => {
+      serveEvent();
+      renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+
+      const now = await card();
+      expect(
+        within(now).getByText("Decide who can attend", { selector: "p" }),
+      ).toBeVisible();
+      expect(
+        within(now).getByText("No access policy has been set."),
+      ).toBeVisible();
+      expect(
+        await within(now).findByRole("heading", { name: "Access policy" }),
+      ).toBeVisible();
+      const steps = within(now).getByRole("list", {
+        name: "Preparation steps",
+      });
+      expect(
+        within(steps)
+          .getAllByRole("listitem")
+          .find((item) => item.getAttribute("aria-current") === "step"),
+      ).toHaveTextContent("Decide who can attend (now)");
+      // Moved, not copied: the other sections stay below.
+      expect(
+        screen.getAllByRole("heading", { name: "Access policy" }),
+      ).toHaveLength(1);
+      expect(
+        within(now).queryByRole("heading", { name: "Runbook" }),
+      ).toBeNull();
+    });
+
+    it("offers the move that does the task once, in the card", async () => {
+      serveEvent(
+        anEvent(),
+        aReadiness({
+          blockers: [],
+          task: {
+            kind: "MARK_READY",
+            title: "Mark the event ready",
+            reason: "Every check passes.",
+            outcome: "Your team sees the event is ready.",
+            canAct: true,
+            section: null,
+          },
+        }),
+      );
+      const moves: unknown[] = [];
+      server.use(
+        http.post(
+          `*/api/v1/events/${EVENT_ID}/transitions`,
+          async ({ request }) => {
+            moves.push(await request.json());
+            return HttpResponse.json(anEvent({ status: "READY" }));
+          },
+        ),
+      );
+      renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+      const user = userEvent.setup();
+
+      const now = await card();
+      await user.click(within(now).getByRole("button", { name: "Mark ready" }));
+
+      expect(
+        screen.getAllByRole("button", { name: "Mark ready" }),
+      ).toHaveLength(1);
+      expect(
+        screen.getByRole("button", { name: "Cancel event" }),
+      ).toBeVisible();
+      await vi.waitFor(() => {
+        expect(moves).toEqual([{ to: "READY" }]);
+      });
+    });
+
+    it("shows an Analyst the task, but not as theirs to do", async () => {
+      serveEvent(
+        anEvent(),
+        aReadiness({
+          task: { ...aReadiness().task, kind: "MARK_READY", canAct: false },
+        }),
+      );
+      renderScreen(<LaunchControlPage eventId={EVENT_ID} />, ANALYST);
+
+      const now = await card();
+      expect(
+        within(now).getByText(/for a Manager or Owner of the workspace to do/),
+      ).toBeVisible();
+      expect(screen.queryByRole("button", { name: "Mark ready" })).toBeNull();
+    });
+
+    it("leads a live event to the operations room", async () => {
+      serveEvent(
+        anEvent({ status: "LIVE", allowedTransitions: ["COMPLETED"] }),
+        aReadiness({
+          task: {
+            kind: "RUN_LIVE",
+            title: "Run the event from the operations room",
+            reason: "It shows the stream, the audience, chat and incidents.",
+            outcome: "Complete the event here when it ends.",
+            canAct: true,
+            section: null,
+          },
+          steps: [],
+        }),
+      );
+      renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+
+      const now = await card();
+      expect(
+        within(now).getByRole("link", { name: "Open the operations room" }),
+      ).toHaveAttribute("href", `/events/${EVENT_ID}/live`);
+      expect(within(now).queryByRole("list")).toBeNull();
+    });
+  });
 });

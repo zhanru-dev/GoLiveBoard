@@ -49,23 +49,19 @@ describe("EventTabs", () => {
 });
 
 describe("EventLifecycle", () => {
-  it("marks the current stage and says what to do next", () => {
-    render(<EventLifecycle status="CONFIGURING" blockers={3} />);
+  it("marks the current stage", () => {
+    render(<EventLifecycle status="CONFIGURING" />);
 
     expect(
       screen
         .getAllByRole("listitem")
         .find((item) => item.getAttribute("aria-current") === "step"),
     ).toHaveTextContent("Configuring");
-    expect(screen.getByText(/Clear 3 hard blockers/)).toBeInTheDocument();
   });
 
-  it("shows no stages for a cancelled event, only what it means", () => {
-    render(<EventLifecycle status="CANCELLED" />);
+  it("shows no stages for a cancelled event", () => {
+    const { container } = render(<EventLifecycle status="CANCELLED" />);
 
-    expect(screen.queryByRole("list")).toBeNull();
-    expect(
-      screen.getByText(/Cancelled: nothing more to do/),
-    ).toBeInTheDocument();
+    expect(container).toBeEmptyDOMElement();
   });
 });
