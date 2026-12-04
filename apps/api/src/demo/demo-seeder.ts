@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 
 import { Inject, Injectable } from "@nestjs/common";
 import { InjectPinoLogger, PinoLogger } from "nestjs-pino";
@@ -19,13 +19,16 @@ import { CLOCK, type Clock } from "../shared/clock.js";
 import { ObjectStorage } from "../storage/object-storage.js";
 import { DEMO_PEOPLE, DEMO_WORKSPACE } from "./demo-accounts.js";
 import { lockDemoWorkspace } from "./demo-workspace.js";
-import { demoSeed } from "./domain/demo-seed.js";
+import type { DemoActivity } from "./domain/demo-activity.js";
+import { type DemoEvent, demoSeed } from "./domain/demo-seed.js";
 
 /**
  * A deleted event's files are deleted again once every upload link handed
  * out before the reset has expired, with a margin for clocks that differ.
  */
 export const PURGE_DELAY_MS = UPLOAD_URL_TTL_SECONDS * 1000 + 5 * 60 * 1000;
+
+const MINUTE_MS = 60_000;
 
 /** How many prefixes one sweep empties at most; the next sweep goes on. */
 const PURGE_BATCH = 200;
@@ -239,12 +242,193 @@ export class DemoSeeder {
         },
         select: { id: true },
       });
+      if (event.activity !== null) {
+        await this.writeActivity(tx, id, event, event.activity);
+      }
       // The demo's past events completed (the archived one too): they
-      // have reports.
+      // have reports, read from the attendance written above.
       if (event.status === "COMPLETED" || event.status === "ARCHIVED") {
         await recordReport(tx, id, now);
       }
     }
+  }
+
+  /**
+   * What happened at the completed event (demo-activity.ts): attendees and
+   * the minutes they watched, chat, questions and their votes, a closed poll,
+   * a resolved outage, and its status changes in the audit trail.
+   */
+  private async writeActivity(
+    tx: Prisma.TransactionClient,
+    eventId: string,
+    event: DemoEvent,
+    activity: DemoActivity,
+  ): Promise<void> {
+    const start = event.startsAt.getTime();
+    const at = (minute: number, seconds = 0) =>
+      new Date(start + minute * MINUTE_MS + seconds * 1000);
+    const nth = (ids: readonly string[], index: number): string => {
+      const id = ids[index];
+      if (id === undefined) {
+        throw new Error(
+          `The demo activity names a missing row ${String(index)}`,
+        );
+      }
+      return id;
+    };
+    const attendeeIds = activity.attendees.map(() => randomUUID());
+    const idOf = (index: number) => nth(attendeeIds, index);
+    const manager = DEMO_PEOPLE.manager.id;
+
+    await tx.attendee.createMany({
+      data: activity.attendees.map((person, index) => {
+        // Registered over the three weeks before, confirmed minutes later.
+        const registered = at(-((index % 21) + 1) * 24 * 60 - index);
+        return {
+          id: idOf(index),
+          eventId,
+          email: person.email,
+          name: person.name,
+          status: person.verified ? "VERIFIED" : "PENDING",
+          consentNoticeVersion:
+            event.accessPolicy?.privacyNoticeVersion ?? "2026-10",
+          consentedAt: registered,
+          verifiedAt: person.verified
+            ? new Date(registered.getTime() + 5 * MINUTE_MS)
+            : null,
+          createdAt: registered,
+          updatedAt: registered,
+        };
+      }),
+    });
+
+    // One row per attendee and minute watched: thousands, so they are made
+    // in the database rather than sent one by one.
+    const watched = activity.attendees.flatMap((person, index) =>
+      person.watched.map(([from, to]) => ({
+        attendee: idOf(index),
+        first: at(from).toISOString(),
+        last: at(to - 1).toISOString(),
+      })),
+    );
+    await tx.$executeRaw`
+      INSERT INTO attendance_minutes (event_id, attendee_id, minute)
+      SELECT ${eventId}::uuid, watched.attendee,
+             generate_series(watched.first, watched.last, interval '1 minute')
+      FROM unnest(
+        ${watched.map(({ attendee }) => attendee)}::uuid[],
+        ${watched.map(({ first }) => first)}::timestamptz[],
+        ${watched.map(({ last }) => last)}::timestamptz[]
+      ) AS watched(attendee, first, last)`;
+
+    await tx.chatMessage.createMany({
+      data: activity.chat.map((message, index) => ({
+        eventId,
+        sequence: BigInt(index + 1),
+        authorAttendeeId:
+          message.author === "manager" ? null : idOf(message.author),
+        authorUserId: message.author === "manager" ? manager : null,
+        clientMessageId: randomUUID(),
+        body: message.body,
+        // Seconds apart, so messages in the same minute keep their order.
+        createdAt: at(message.minute, index % 60),
+      })),
+    });
+
+    const questionIds = activity.questions.map(() => randomUUID());
+    await tx.question.createMany({
+      data: activity.questions.map((question, index) => ({
+        id: nth(questionIds, index),
+        eventId,
+        authorAttendeeId: idOf(question.author),
+        body: question.body,
+        status: question.answer === null ? "PUBLISHED" : "ANSWERED",
+        firstPublishedAt: at(question.minute, 30),
+        voteCount: question.voters.length,
+        answer: question.answer?.text ?? null,
+        answeredAt:
+          question.answer === null ? null : at(question.answer.minute),
+        createdAt: at(question.minute),
+        updatedAt:
+          question.answer === null
+            ? at(question.minute, 30)
+            : at(question.answer.minute),
+      })),
+    });
+    await tx.questionVote.createMany({
+      data: activity.questions.flatMap((question, index) =>
+        question.voters.map((voter) => ({
+          questionId: nth(questionIds, index),
+          attendeeId: idOf(voter),
+          createdAt: at(question.minute + 1),
+        })),
+      ),
+    });
+
+    const pollId = randomUUID();
+    const { poll } = activity;
+    await tx.poll.create({
+      data: {
+        id: pollId,
+        eventId,
+        question: poll.question,
+        status: "CLOSED",
+        openedAt: at(poll.openedMinute),
+        closedAt: at(poll.closedMinute),
+        createdAt: at(poll.openedMinute - 5),
+        updatedAt: at(poll.closedMinute),
+      },
+    });
+    const optionIds = poll.options.map(() => randomUUID());
+    await tx.pollOption.createMany({
+      data: poll.options.map((option, index) => ({
+        id: nth(optionIds, index),
+        pollId,
+        position: index + 1,
+        label: option.label,
+        voteCount: option.voters.length,
+      })),
+    });
+    await tx.pollVote.createMany({
+      data: poll.options.flatMap((option, index) =>
+        option.voters.map((voter) => ({
+          pollId,
+          attendeeId: idOf(voter),
+          optionId: nth(optionIds, index),
+          createdAt: at(poll.openedMinute + 1),
+        })),
+      ),
+    });
+
+    await tx.incident.create({
+      data: {
+        eventId,
+        kind: "STREAM_UNREACHABLE",
+        openedAt: at(activity.outage.openedMinute),
+        resolvedAt: at(activity.outage.resolvedMinute),
+      },
+    });
+    await tx.event.update({
+      where: { id: eventId },
+      data: {
+        chatSequence: BigInt(activity.chat.length),
+        questionsSequence: BigInt(activity.questions.length),
+      },
+    });
+    await tx.auditEntry.createMany({
+      data: activity.transitions.map((transition) => ({
+        workspaceId: DEMO_WORKSPACE.id,
+        eventId,
+        actorKind: "USER" as const,
+        actorUserId: manager,
+        action: "event.transitioned",
+        targetType: "event",
+        targetId: eventId,
+        before: { status: transition.from },
+        after: { status: transition.to },
+        createdAt: at(transition.minute),
+      })),
+    });
   }
 
   /**

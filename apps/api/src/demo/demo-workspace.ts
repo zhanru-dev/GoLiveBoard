@@ -1,6 +1,7 @@
 import type { Prisma } from "../generated/prisma/client.js";
 import { DomainError } from "../shared/domain/domain-error.js";
 import { DEMO_PEOPLE, DEMO_WORKSPACE } from "./demo-accounts.js";
+import { DEMO_SEED_ATTENDEES } from "./domain/demo-activity.js";
 
 /**
  * Anyone can sign in to the demo workspace, so what one visitor can make it
@@ -17,9 +18,9 @@ export const DEMO_ASSET_LIMIT = 50;
 
 /**
  * And at most this many attendees across its events: anyone can register,
- * from any address.
+ * from any address. Room for 200 on top of those the seed registers.
  */
-export const DEMO_ATTENDEE_LIMIT = 200;
+export const DEMO_ATTENDEE_LIMIT = 200 + DEMO_SEED_ATTENDEES;
 
 /**
  * Every demo sign-in starts a session for the same person. The newest this

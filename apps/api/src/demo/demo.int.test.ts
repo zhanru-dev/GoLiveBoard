@@ -1,7 +1,13 @@
 import { randomUUID } from "node:crypto";
 
 import type { NestExpressApplication } from "@nestjs/platform-express";
-import { AssetUpload, EventPage, ProblemDetails } from "@goliveboard/contracts";
+import {
+  AssetUpload,
+  EventPage,
+  EventReport,
+  LiveOps,
+  ProblemDetails,
+} from "@goliveboard/contracts";
 import type { Redis } from "ioredis";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
@@ -32,6 +38,7 @@ import {
   DEMO_EVENT_LIMIT,
   DEMO_SESSION_LIMIT,
 } from "./demo-workspace.js";
+import { DEMO_SEED_ATTENDEES } from "./domain/demo-activity.js";
 
 const SEED_TITLES = [
   "Autumn product launch",
@@ -189,6 +196,49 @@ describe("demo mode (FR-AUTH-5)", () => {
     expect(
       (await api.get(session, `/events/${completed?.id ?? ""}/report`)).status,
     ).toBe(200);
+  });
+
+  it("gives the completed demo event a run worth reporting", async () => {
+    await demoSignIn(app);
+    const session = await demoSession(app);
+    const [completed] = await database.query<{ id: string }>(
+      "SELECT id FROM events WHERE workspace_id = $1 AND status = 'COMPLETED'",
+      [DEMO_WORKSPACE.id],
+    );
+    const eventId = completed?.id ?? "";
+
+    const response = await api.get(session, `/events/${eventId}/report`);
+    expect(response.status, response.text).toBe(200);
+    const report = EventReport.parse(response.body);
+    expect(report.funnel.registered).toBe(DEMO_SEED_ATTENDEES);
+    expect(report.funnel.verified).toBeGreaterThan(report.funnel.attended);
+    expect(report.funnel.attended).toBeGreaterThan(100);
+    expect(report.audience.peak).toBeGreaterThan(50);
+    expect(report.audience.series.some(({ incident }) => incident)).toBe(true);
+    expect(report.chat.messages).toBeGreaterThan(20);
+    expect(report.questions.answered).toBeGreaterThan(0);
+    expect(report.questions.asked).toBeGreaterThan(report.questions.answered);
+    expect(report.polls).toHaveLength(1);
+    expect(report.polls[0]?.totalVotes).toBeGreaterThan(50);
+    expect(
+      report.incidents.map(({ resolvedAt }) => resolvedAt !== null),
+    ).toEqual([true]);
+
+    // The operations room tells the same story, in order.
+    const room = await api.get(session, `/events/${eventId}/live-ops`);
+    expect(room.status, room.text).toBe(200);
+    expect(
+      LiveOps.parse(room.body).timeline.map((moment) =>
+        moment.kind === "STATUS_CHANGED" ? moment.to : moment.kind,
+      ),
+    ).toEqual([
+      "CONFIGURING",
+      "READY",
+      "LIVE",
+      "INCIDENT_OPENED",
+      "INCIDENT_RESOLVED",
+      "COMPLETED",
+    ]);
   });
 
   it("refuses a demo sign-in from another site", async () => {

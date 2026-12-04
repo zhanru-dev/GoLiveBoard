@@ -1,3 +1,5 @@
+import { type DemoActivity, demoActivity } from "./demo-activity.js";
+
 /** The demo workspace's three people (demo-accounts.ts). */
 export type DemoPersonKey = "owner" | "manager" | "analyst";
 
@@ -29,6 +31,8 @@ export interface DemoEvent {
     readonly allowedDomains: readonly string[];
     readonly privacyNoticeVersion: string;
   } | null;
+  /** What happened while it ran: only the completed event has any. */
+  readonly activity: DemoActivity | null;
 }
 
 function task(
@@ -61,7 +65,16 @@ export function demoSeed(now: Date): readonly DemoEvent[] {
     new Date(hour.getTime() + days * DAY_MS + hours * HOUR_MS);
 
   const launchStart = at(3);
-  const conferenceStart = at(-7);
+  // A week ago, from 09:00 in New York (14:00 UTC; 10:00 in summer time):
+  // a day of talks, whenever the seed runs.
+  const conferenceStart = new Date(
+    Date.UTC(
+      hour.getUTCFullYear(),
+      hour.getUTCMonth(),
+      hour.getUTCDate() - 7,
+      14,
+    ),
+  );
   return [
     {
       title: "Autumn product launch",
@@ -97,6 +110,7 @@ export function demoSeed(now: Date): readonly DemoEvent[] {
         allowedDomains: ["northwind.example"],
         privacyNoticeVersion: "2026-11",
       },
+      activity: null,
     },
     {
       title: "Quarterly all-hands",
@@ -109,13 +123,14 @@ export function demoSeed(now: Date): readonly DemoEvent[] {
       expectedAttendance: 120,
       tasks: [],
       accessPolicy: null,
+      activity: null,
     },
     {
       title: "Customer conference",
       description: "A day of talks and workshops for our customers.",
       status: "COMPLETED",
       startsAt: conferenceStart,
-      endsAt: at(-7, 6),
+      endsAt: new Date(conferenceStart.getTime() + 6 * HOUR_MS),
       timeZone: "America/New_York",
       owner: "manager",
       expectedAttendance: 900,
@@ -138,6 +153,9 @@ export function demoSeed(now: Date): readonly DemoEvent[] {
         allowedDomains: [],
         privacyNoticeVersion: "2026-10",
       },
+      // Six hours: registrations, an audience, chat, Q&A, a poll and a
+      // short outage, so its report and operations room show a real run.
+      activity: demoActivity(6 * 60),
     },
     {
       title: "Spring partner webinar",
@@ -150,6 +168,7 @@ export function demoSeed(now: Date): readonly DemoEvent[] {
       expectedAttendance: null,
       tasks: [],
       accessPolicy: null,
+      activity: null,
     },
   ];
 }
