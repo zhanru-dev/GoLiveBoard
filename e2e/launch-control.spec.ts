@@ -61,8 +61,19 @@ test("a Manager prepares an event in Launch Control until only the stream blocks
     readiness.getByText("No access policy has been set."),
   ).toBeVisible();
 
-  await page.getByRole("button", { name: "Start configuring" }).click();
+  // The current task card leads: first, start preparing the event.
+  const now = page.getByRole("region", { name: "What to do now" });
+  const step = now
+    .getByRole("list", { name: "Preparation steps" })
+    .locator('[aria-current="step"]');
+  await expect(now).toContainText("Start preparing the event");
+  await now.getByRole("button", { name: "Start configuring" }).click();
   await expect(page.getByRole("button", { name: "Mark ready" })).toBeVisible();
+  // Then who may attend, with that form in the card.
+  await expect(step).toContainText("Decide who can attend");
+  await expect(
+    now.getByRole("heading", { name: "Access policy" }),
+  ).toBeVisible();
 
   // A critical task, completed.
   await page.getByLabel("New task").fill("Rehearse the opening");
@@ -84,6 +95,9 @@ test("a Manager prepares an event in Launch Control until only the stream blocks
   await expect(
     readiness.getByText("Access policy set: anyone can register."),
   ).toBeVisible();
+  // The card moves on to the stream.
+  await expect(step).toContainText("Confirm the video stream");
+  await expect(now.getByRole("heading", { name: "Stream" })).toBeVisible();
 
   // The holding slate goes from the browser straight to object storage.
   await page.getByLabel("Upload an image").setInputFiles({
