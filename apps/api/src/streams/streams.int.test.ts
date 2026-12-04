@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 
 import type { NestExpressApplication } from "@nestjs/platform-express";
-import { EventDetail, ProblemDetails } from "@goliveboard/contracts";
+import { EventDetail, ProblemDetails, Readiness } from "@goliveboard/contracts";
 import {
   afterAll,
   beforeAll,
@@ -91,6 +91,42 @@ describe("stream settings (FR-ST-1)", () => {
       [event.id],
     );
     expect(entry?.after).toEqual({ streamUrl: url });
+  });
+
+  it("says a requested check is under way until a check lands", async () => {
+    const owner = await api.newOwner();
+    const event = await createEvent(api, owner);
+    await api.send(owner, "post", `/events/${event.id}/transitions`, {
+      to: "CONFIGURING",
+    });
+    await api.send(owner, "put", `/events/${event.id}/access-policy`, {
+      mode: "PUBLIC",
+      allowedDomains: [],
+      privacyNoticeVersion: "v1",
+    });
+    const url = "https://public.test/live/index.m3u8";
+    const task = async () =>
+      Readiness.parse(
+        (await api.get(owner, `/events/${event.id}/readiness`)).body,
+      ).task;
+    expect((await task()).waiting).toBeNull();
+
+    await setStream(owner, event.id, url);
+
+    expect(await task()).toMatchObject({
+      kind: "CONFIRM_STREAM",
+      waiting: { what: "Checking the stream", stuck: false },
+    });
+    // What the worker writes when the check is done.
+    await database.query(
+      `INSERT INTO stream_checks (event_id, url, slot, checked_at, ok, latency_ms, failure)
+       VALUES ($1, $2, now(), now(), false, 12, 'The stream did not answer.')`,
+      [event.id, url],
+    );
+    expect(await task()).toMatchObject({
+      kind: "CONFIRM_STREAM",
+      waiting: null,
+    });
   });
 
   it.each([

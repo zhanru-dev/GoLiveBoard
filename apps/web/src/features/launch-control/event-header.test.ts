@@ -11,6 +11,7 @@ function task(kind: CurrentTaskKind): CurrentTask {
     outcome: "",
     canAct: true,
     section: null,
+    waiting: null,
   };
 }
 

@@ -68,6 +68,8 @@ Next actions are ordered by points, which is right for raising a score but not f
 
 It is built only from the readiness assessment and the lifecycle, so a move it offers is never refused, and Launch Control offers no other step forward: besides the task's own move, its "More actions" hold only corrections and exits (back to draft or configuring, cancel, archive), and going live or completing early, each confirmed. `canAct` is false for a task the viewer may not do (an Analyst preparing an event), and the task still shows.
 
+While the system works on the task, the task says so in `waiting` (what, since when, and whether it is stuck). Today that is the stream check staff asked for: saving the URL or "Check now" records `Event.streamCheckRequestedAt` (not a change to the event, so `version` stays), and until a check of the current URL lands after it, the task is "Checking the stream", stuck after a minute (the worker may be down). Launch Control then looks every 2 seconds instead of 10 and holds back "Check now". When the task changes because it is done (its step is now done, or the event made the task's move), the card says what was done and how the score moved ("Done: Decide who can attend. Readiness 35 → 55."); when the change followed the user's own action in the card, focus moves to the new task's title, otherwise it is only announced.
+
 ## 4. Entity relationship diagrams
 
 ### 4.1 Identity and tenancy

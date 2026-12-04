@@ -1,7 +1,11 @@
 import type { Blocker, ReadinessCriterion } from "@goliveboard/contracts";
 import { describe, expect, it } from "vitest";
 
-import { type CurrentTaskInput, currentTask } from "./current-task.js";
+import {
+  type CurrentTaskInput,
+  currentTask,
+  STREAM_CHECK_STUCK_AFTER_MS,
+} from "./current-task.js";
 import type { ReadinessAssessment } from "./readiness.js";
 
 const START = new Date("2026-12-10T14:00:00Z");
@@ -36,6 +40,7 @@ function input(changes: Partial<CurrentTaskInput>): CurrentTaskInput {
     now: new Date(START.getTime() - 24 * HOUR_MS),
     canEdit: true,
     readiness: readiness([]),
+    streamCheckPendingSince: null,
     ...changes,
   };
 }
@@ -169,5 +174,44 @@ describe("currentTask", () => {
 
     expect(preparing.task.canAct).toBe(false);
     expect(live.task).toMatchObject({ kind: "RUN_LIVE", canAct: true });
+  });
+
+  describe("while a stream check asked for is under way", () => {
+    const now = new Date(START.getTime() - 24 * HOUR_MS);
+    const streamTask = (
+      pendingFor: number | null,
+      blocking = ["STREAM_REACHABLE" as const],
+    ) =>
+      currentTask(
+        input({
+          now,
+          readiness: readiness(blocking),
+          streamCheckPendingSince:
+            pendingFor === null ? null : new Date(now.getTime() - pendingFor),
+        }),
+      ).task;
+
+    it("says the stream is being checked, and since when", () => {
+      expect(streamTask(5_000).waiting).toEqual({
+        what: "Checking the stream",
+        since: new Date(now.getTime() - 5_000).toISOString(),
+        stuck: false,
+      });
+      expect(streamTask(null).waiting).toBeNull();
+    });
+
+    it("says so when the check has taken far too long", () => {
+      expect(streamTask(STREAM_CHECK_STUCK_AFTER_MS).waiting?.stuck).toBe(
+        false,
+      );
+      expect(streamTask(STREAM_CHECK_STUCK_AFTER_MS + 1).waiting?.stuck).toBe(
+        true,
+      );
+    });
+
+    it("waits on nothing in any other task", () => {
+      expect(streamTask(5_000, []).kind).toBe("MARK_READY");
+      expect(streamTask(5_000, []).waiting).toBeNull();
+    });
   });
 });

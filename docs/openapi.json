@@ -7591,6 +7591,34 @@
                     "type": "null"
                   }
                 ]
+              },
+              "waiting": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "what": {
+                        "type": "string"
+                      },
+                      "since": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "stuck": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "what",
+                      "since",
+                      "stuck"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -7599,7 +7627,8 @@
               "reason",
               "outcome",
               "canAct",
-              "section"
+              "section",
+              "waiting"
             ],
             "additionalProperties": false
           },

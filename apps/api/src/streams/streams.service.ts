@@ -178,6 +178,12 @@ export class StreamsService {
       type: "stream.check_requested",
       payload,
     });
+    // So Launch Control can say a check is under way until one lands. Not
+    // a change to the event: no new version, nothing to audit.
+    await tx.event.update({
+      where: { id: eventId },
+      data: { streamCheckRequestedAt: now },
+    });
   }
 
   private async assertFetchable(url: string): Promise<void> {

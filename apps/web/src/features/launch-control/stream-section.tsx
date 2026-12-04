@@ -15,6 +15,7 @@ import { formatInZone } from "@/lib/time";
 
 import { eventKeys } from "../events/event-keys";
 import { useMe } from "../shell/me-context";
+import { useReadiness } from "./readiness-panel";
 import { Section } from "./section";
 import { LIVE_REFRESH_MS, type LaunchControl } from "./use-launch-control";
 
@@ -68,6 +69,9 @@ function StreamUrlForm({
   demoStreamUrl?: string | null;
 }>) {
   const [url, setUrl] = useState(event.streamUrl ?? demoStreamUrl ?? "");
+  // A check already under way: asking again would only queue another.
+  const waiting = useReadiness(control, event.id).data?.task.waiting;
+  const checking = waiting !== undefined && waiting !== null && !waiting.stuck;
   const [error, setError] = useState("");
   const save = useMutation({
     mutationFn: () =>
@@ -139,12 +143,12 @@ function StreamUrlForm({
           <Button
             type="button"
             variant="outline"
-            disabled={check.isPending}
+            disabled={check.isPending || checking}
             onClick={() => {
               check.mutate();
             }}
           >
-            Check now
+            {checking ? "Checking…" : "Check now"}
           </Button>
         )}
       </div>

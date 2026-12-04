@@ -1,5 +1,7 @@
 import type {
+  CurrentTaskKind,
   EventDetail,
+  PreparationStep,
   Readiness,
   RunbookTask,
 } from "@goliveboard/contracts";
@@ -61,6 +63,7 @@ const MARK_READY = {
   outcome: "Your team sees the event is ready.",
   canAct: true,
   section: null,
+  waiting: null,
 } as const;
 
 /** Every request Launch Control makes, answered with a fresh event. */
@@ -987,7 +990,7 @@ describe("LaunchControlPage", () => {
 
       const now = await card();
       expect(
-        within(now).getByText("Decide who can attend", { selector: "p" }),
+        within(now).getByText("Decide who can attend", { selector: "h3" }),
       ).toBeVisible();
       expect(
         within(now).getByText("No access policy has been set."),
@@ -1024,6 +1027,7 @@ describe("LaunchControlPage", () => {
             outcome: "Your team sees the event is ready.",
             canAct: true,
             section: null,
+            waiting: null,
           },
         }),
       );
@@ -1081,6 +1085,7 @@ describe("LaunchControlPage", () => {
             outcome: "Complete the event here when it ends.",
             canAct: true,
             section: null,
+            waiting: null,
           },
           steps: [],
         }),
@@ -1130,6 +1135,7 @@ describe("LaunchControlPage", () => {
             outcome: "Come back then to go live when the stream starts.",
             canAct: true,
             section: null,
+            waiting: null,
           },
         }),
       );
@@ -1189,6 +1195,197 @@ describe("LaunchControlPage", () => {
       expect(
         within(now).getByRole("link", { name: "Assign an owner." }),
       ).toHaveAttribute("href", "#details");
+    });
+
+    describe("after a step, and while the system works on one", () => {
+      const STREAM_TASK = {
+        kind: "CONFIRM_STREAM",
+        title: "Confirm the video stream",
+        reason: "No stream check has succeeded in the last 5 minutes.",
+        outcome: "GoLiveBoard keeps checking it by itself.",
+        canAct: true,
+        section: "STREAM",
+        waiting: null,
+      } as const;
+      const AFTER_ACCESS: Partial<
+        Record<CurrentTaskKind, PreparationStep["state"]>
+      > = { SET_ACCESS_POLICY: "DONE", CONFIRM_STREAM: "CURRENT" };
+      const afterAccess = () =>
+        aReadiness({
+          score: 55,
+          task: STREAM_TASK,
+          steps: aReadiness().steps.map((step) => ({
+            ...step,
+            state: AFTER_ACCESS[step.kind] ?? step.state,
+          })),
+        });
+
+      /** Readiness as the API answers it now; tests change it as they go. */
+      function serveReadiness(first: Readiness) {
+        let current = first;
+        server.use(
+          http.get(`*/api/v1/events/${EVENT_ID}/readiness`, () =>
+            HttpResponse.json(current),
+          ),
+        );
+        return (next: Readiness) => {
+          current = next;
+        };
+      }
+
+      it("says what the finished step did, and moves focus to the next one", async () => {
+        serveEvent();
+        const answer = serveReadiness(aReadiness());
+        server.use(
+          http.put(`*/api/v1/events/${EVENT_ID}/access-policy`, () => {
+            answer(afterAccess());
+            return HttpResponse.json({
+              mode: "PUBLIC",
+              allowedDomains: [],
+              privacyNoticeVersion: "2026-12",
+              version: 1,
+              updatedAt: "2026-11-13T09:00:00.000Z",
+            });
+          }),
+        );
+        renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+        const user = userEvent.setup();
+
+        const now = await card();
+        await user.type(
+          await within(now).findByLabelText("Privacy notice version"),
+          "2026-12",
+        );
+        await user.click(
+          within(now).getByRole("button", { name: "Set access policy" }),
+        );
+
+        const next = await within(now).findByRole("heading", {
+          name: "Confirm the video stream",
+        });
+        expect(
+          within(now).getByText(
+            "Done: Decide who can attend. Readiness 35 → 55.",
+          ),
+        ).toBeVisible();
+        await vi.waitFor(() => {
+          expect(next).toHaveFocus();
+        });
+      });
+
+      it("leaves focus where it is when the task changes while the user works elsewhere", async () => {
+        serveEvent();
+        const answer = serveReadiness(aReadiness());
+        server.use(
+          http.patch(`*/api/v1/runbook-tasks/${TASK.id}`, () => {
+            answer(afterAccess());
+            return HttpResponse.json({ ...TASK, status: "DONE", version: 5 });
+          }),
+        );
+        renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+        const user = userEvent.setup();
+
+        const done = await screen.findByRole("checkbox", {
+          name: "Rehearse the opening done",
+        });
+        await user.click(done);
+
+        const now = await card();
+        await within(now).findByRole("heading", {
+          name: "Confirm the video stream",
+        });
+        expect(document.activeElement).toBe(done);
+      });
+
+      it("does not call a task done when it changed for another reason", async () => {
+        // A ready event whose stream check went stale: back to the stream.
+        serveEvent(anEvent({ status: "READY", allowedTransitions: ["LIVE"] }));
+        const answer = serveReadiness(
+          aReadiness({
+            blockers: [],
+            steps: [],
+            task: {
+              kind: "WAIT_FOR_START",
+              title: "Ready: nothing to do until an hour before the start",
+              reason: "",
+              outcome: "",
+              canAct: true,
+              section: null,
+              waiting: null,
+            },
+          }),
+        );
+        server.use(
+          http.patch(`*/api/v1/runbook-tasks/${TASK.id}`, () => {
+            answer(aReadiness({ steps: [], task: STREAM_TASK }));
+            return HttpResponse.json({ ...TASK, status: "DONE", version: 5 });
+          }),
+        );
+        renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+        const user = userEvent.setup();
+
+        await user.click(
+          await screen.findByRole("checkbox", {
+            name: "Rehearse the opening done",
+          }),
+        );
+
+        const now = await card();
+        await within(now).findByRole("heading", {
+          name: "Confirm the video stream",
+        });
+        expect(within(now).queryByText(/^Done:/)).toBeNull();
+      });
+
+      it("says the stream is being checked, and does not queue another check meanwhile", async () => {
+        serveEvent(
+          anEvent({ streamUrl: "https://stream.example.com/live.m3u8" }),
+          aReadiness({
+            task: {
+              ...STREAM_TASK,
+              waiting: {
+                what: "Checking the stream",
+                since: "2026-11-13T08:59:50.000Z",
+                stuck: false,
+              },
+            },
+          }),
+        );
+        renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+
+        const now = await card();
+        expect(within(now).getByRole("status")).toHaveTextContent(
+          /Checking the stream… This usually takes under half a minute/,
+        );
+        expect(
+          await within(now).findByRole("button", { name: "Checking…" }),
+        ).toBeDisabled();
+      });
+
+      it("says so when a check is stuck, and lets the user ask again", async () => {
+        serveEvent(
+          anEvent({ streamUrl: "https://stream.example.com/live.m3u8" }),
+          aReadiness({
+            task: {
+              ...STREAM_TASK,
+              waiting: {
+                what: "Checking the stream",
+                since: "2026-11-13T08:57:00.000Z",
+                stuck: true,
+              },
+            },
+          }),
+        );
+        renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+
+        const now = await card();
+        expect(within(now).getByRole("status")).toHaveTextContent(
+          /taking longer than it should/,
+        );
+        expect(
+          await within(now).findByRole("button", { name: "Check now" }),
+        ).toBeEnabled();
+      });
     });
   });
 });

@@ -176,6 +176,7 @@ function Loaded({
           <TaskCard
             task={readiness.data.task}
             steps={readiness.data.steps}
+            score={readiness.data.score}
             improvements={readiness.data.nextActions}
             event={event}
             move={move}
