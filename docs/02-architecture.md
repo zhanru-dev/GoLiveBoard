@@ -210,14 +210,14 @@ All request bodies, query strings, route parameters, real-time messages and job 
 
 ### 7.4 Consistency and concurrency
 
-| Problem                                                  | Mechanism                                                                                                          |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Two people edit the same record                          | Optimistic concurrency: `version` column, `ETag` on reads, `If-Match` on writes, `412` on mismatch                 |
-| Two transitions race (e.g. "go live" twice)              | Pessimistic lock: `SELECT … FOR UPDATE` on the event row, then re-check rules inside the transaction               |
-| A client retries a create after a timeout                | `Idempotency-Key` header stored with the response for 24 hours; chat uses a client-generated message ID            |
-| A limit must hold under concurrency (3 pinned questions) | Database constraint: partial unique index on `(event_id, pin_slot)`                                                |
-| A side effect must happen exactly when a change commits  | Transactional outbox: the change and the outbox row commit together ([ADR-0007](adr/0007-transactional-outbox.md)) |
-| Real-time clients must not miss or duplicate messages    | Per-event sequence numbers and a journal table; clients resume from their last sequence                            |
+| Problem                                                  | Mechanism                                                                                                                                                                                                                   |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Two people edit the same record                          | Optimistic concurrency: `version` column, `ETag` on reads, `If-Match` on writes, `412` on mismatch                                                                                                                          |
+| Two transitions race (e.g. "go live" twice)              | Pessimistic lock: `SELECT … FOR NO KEY UPDATE` on the event row, then re-check rules inside the transaction (`FOR NO KEY UPDATE`, not `FOR UPDATE`, so rows that merely point at the event can still be inserted: ADR-0006) |
+| A client retries a create after a timeout                | `Idempotency-Key` header stored with the response for 24 hours; chat uses a client-generated message ID                                                                                                                     |
+| A limit must hold under concurrency (3 pinned questions) | Database constraint: partial unique index on `(event_id, pin_slot)`                                                                                                                                                         |
+| A side effect must happen exactly when a change commits  | Transactional outbox: the change and the outbox row commit together ([ADR-0007](adr/0007-transactional-outbox.md))                                                                                                          |
+| Real-time clients must not miss or duplicate messages    | Per-event sequence numbers and a journal table; clients resume from their last sequence                                                                                                                                     |
 
 ### 7.5 Background work
 
