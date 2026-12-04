@@ -58,6 +58,16 @@ Stream checks count only for the URL they checked: changing the stream URL makes
 
 Rule changes create a new rule version; tests pin each version's behaviour.
 
+### 3.1 The current task
+
+Next actions are ordered by points, which is right for raising a score but not for a person preparing an event. The readiness response therefore also carries one **current task** and, while the event is being prepared, the **preparation steps**, from a second pure function, `currentTask({ status, startsAt, endsAt, now, canEdit, readiness })` (`apps/api/src/launch-control/domain/current-task.ts`):
+
+- A draft's task is to start preparing it. While it is being prepared, the task is the first hard blocker in a person's order (who can attend, the stream, the holding slate, the critical checks), then marking it ready. The steps show each of these as done, current or to do.
+- A ready event is sent back to any blocker that has reappeared (a stream check gone stale, say), since going live would be refused; otherwise it waits until an hour before the start, when stream checks begin, and then the task is to go live.
+- A live event is run from the operations room until its end time, then the task is to complete it; a completed event leads to its report; archived and cancelled events ask for nothing.
+
+It is built only from the readiness assessment and the lifecycle, so it never disagrees with what a transition accepts. `canAct` is false for a task the viewer may not do (an Analyst preparing an event), and the task still shows.
+
 ## 4. Entity relationship diagrams
 
 ### 4.1 Identity and tenancy

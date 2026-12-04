@@ -309,6 +309,22 @@ describe("event transitions (FR-EV-2, FR-LC-3)", () => {
         "HOLDING_SLATE",
       ]);
       expect(readiness.nextActions[0]?.section).toBe("STREAM");
+      // The current task is the Analyst's to see, not to do.
+      expect(readiness.task).toMatchObject({
+        kind: "START_CONFIGURING",
+        canAct: false,
+      });
+      expect(readiness.steps.map(({ state }) => state)).toEqual([
+        "TO_DO",
+        "TO_DO",
+        "TO_DO",
+        "DONE",
+        "TO_DO",
+      ]);
+      const ownView = Readiness.parse(
+        (await api.get(owner, `/events/${event.id}/readiness`)).body,
+      );
+      expect(ownView.task.canAct).toBe(true);
     });
 
     it("rises as blockers are removed", async () => {
@@ -322,6 +338,11 @@ describe("event transitions (FR-EV-2, FR-LC-3)", () => {
       expect(readiness.blockers).toEqual([]);
       // Everything but an owner (5 points).
       expect(readiness.score).toBe(95);
+      expect(readiness.task).toMatchObject({
+        kind: "MARK_READY",
+        canAct: true,
+      });
+      expect(readiness.task.reason).toContain("5 points left");
     });
 
     it("hides other workspaces' events", async () => {

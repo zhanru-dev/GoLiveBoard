@@ -6,6 +6,7 @@ import { PRISMA } from "../database/prisma.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { CLOCK, type Clock } from "../shared/clock.js";
 import { DomainError } from "../shared/domain/domain-error.js";
+import { currentTask } from "./domain/current-task.js";
 import { assessReadiness } from "./domain/readiness.js";
 import { loadReadinessInput } from "./readiness-input.js";
 
@@ -20,7 +21,7 @@ export class ReadinessService {
   async assess(actor: Actor, eventId: string): Promise<Readiness> {
     const event = await this.prisma.event.findFirst({
       where: { id: eventId, workspaceId: actor.workspaceId },
-      select: { id: true },
+      select: { id: true, status: true, startsAt: true, endsAt: true },
     });
     if (event === null) {
       throw new DomainError("NOT_FOUND");
@@ -29,6 +30,17 @@ export class ReadinessService {
     const assessment = assessReadiness(
       await loadReadinessInput(this.prisma, eventId, now),
     );
-    return { ...assessment, assessedAt: now.toISOString() };
+    return {
+      ...assessment,
+      assessedAt: now.toISOString(),
+      ...currentTask({
+        status: event.status,
+        startsAt: event.startsAt,
+        endsAt: event.endsAt,
+        now,
+        canEdit: actor.role !== "ANALYST" && event.status !== "ARCHIVED",
+        readiness: assessment,
+      }),
+    };
   }
 }

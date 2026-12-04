@@ -7542,6 +7542,108 @@
               ],
               "additionalProperties": false
             }
+          },
+          "task": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "START_CONFIGURING",
+                  "SET_ACCESS_POLICY",
+                  "CONFIRM_STREAM",
+                  "UPLOAD_HOLDING_SLATE",
+                  "FINISH_CRITICAL_TASKS",
+                  "MARK_READY",
+                  "WAIT_FOR_START",
+                  "GO_LIVE",
+                  "RUN_LIVE",
+                  "COMPLETE_EVENT",
+                  "READ_REPORT",
+                  "NOTHING"
+                ]
+              },
+              "title": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "outcome": {
+                "type": "string"
+              },
+              "canAct": {
+                "type": "boolean"
+              },
+              "section": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "ACCESS_POLICY",
+                      "STREAM",
+                      "RUNBOOK",
+                      "HOLDING_SLATE",
+                      "DETAILS"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "title",
+              "reason",
+              "outcome",
+              "canAct",
+              "section"
+            ],
+            "additionalProperties": false
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "START_CONFIGURING",
+                    "SET_ACCESS_POLICY",
+                    "CONFIRM_STREAM",
+                    "UPLOAD_HOLDING_SLATE",
+                    "FINISH_CRITICAL_TASKS",
+                    "MARK_READY",
+                    "WAIT_FOR_START",
+                    "GO_LIVE",
+                    "RUN_LIVE",
+                    "COMPLETE_EVENT",
+                    "READ_REPORT",
+                    "NOTHING"
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "DONE",
+                    "CURRENT",
+                    "TO_DO"
+                  ]
+                }
+              },
+              "required": [
+                "kind",
+                "title",
+                "state"
+              ],
+              "additionalProperties": false
+            }
           }
         },
         "required": [
@@ -7550,7 +7652,9 @@
           "score",
           "criteria",
           "blockers",
-          "nextActions"
+          "nextActions",
+          "task",
+          "steps"
         ],
         "additionalProperties": false
       },
