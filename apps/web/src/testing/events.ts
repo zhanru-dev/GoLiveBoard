@@ -63,6 +63,37 @@ export function aReadiness(changes: Partial<Readiness> = {}): Readiness {
         section: "ACCESS_POLICY",
       },
     ],
+    task: {
+      kind: "SET_ACCESS_POLICY",
+      title: "Decide who can attend",
+      reason: "No access policy has been set.",
+      outcome: "The public page opens for registration.",
+      canAct: true,
+      section: "ACCESS_POLICY",
+    },
+    steps: [
+      {
+        kind: "SET_ACCESS_POLICY",
+        title: "Decide who can attend",
+        state: "CURRENT",
+      },
+      {
+        kind: "CONFIRM_STREAM",
+        title: "Confirm the video stream",
+        state: "DONE",
+      },
+      {
+        kind: "UPLOAD_HOLDING_SLATE",
+        title: "Add the image attendees see before the start",
+        state: "DONE",
+      },
+      {
+        kind: "FINISH_CRITICAL_TASKS",
+        title: "Finish the critical checks",
+        state: "DONE",
+      },
+      { kind: "MARK_READY", title: "Mark the event ready", state: "TO_DO" },
+    ],
     ...changes,
   };
 }

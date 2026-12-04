@@ -1,0 +1,256 @@
+import type {
+  CurrentTask,
+  CurrentTaskKind,
+  EventStatus,
+  PreparationStep,
+  ReadinessCriterion,
+  ReadinessSection,
+} from "@goliveboard/contracts";
+
+import type { ReadinessAssessment } from "./readiness.js";
+
+/**
+ * Going live is offered from an hour before the start: when stream checks
+ * begin (streams/domain/stream-schedule.ts), so the stream can be current.
+ */
+const GO_LIVE_FROM_MS = 60 * 60_000;
+
+interface Preparation {
+  readonly criterion: ReadinessCriterion;
+  readonly kind: CurrentTaskKind;
+  readonly section: ReadinessSection;
+  readonly title: string;
+  readonly why: string;
+  readonly outcome: string;
+}
+
+/**
+ * The hard blockers, in the order a person clears them: who may come, the
+ * stream, what attendees see first, then the team's critical checks.
+ */
+const PREPARATION: readonly Preparation[] = [
+  {
+    criterion: "ACCESS_POLICY",
+    kind: "SET_ACCESS_POLICY",
+    section: "ACCESS_POLICY",
+    title: "Decide who can attend",
+    why: "Nobody can register until you choose: anyone with the link, people at certain email domains, or invited people only.",
+    outcome: "The public page opens for registration.",
+  },
+  {
+    criterion: "STREAM_REACHABLE",
+    kind: "CONFIRM_STREAM",
+    section: "STREAM",
+    title: "Confirm the video stream",
+    why: "The event cannot go live until a check of the stream has succeeded in the last 5 minutes.",
+    outcome:
+      "From an hour before the start, GoLiveBoard checks the stream every 30 seconds by itself.",
+  },
+  {
+    criterion: "HOLDING_SLATE",
+    kind: "UPLOAD_HOLDING_SLATE",
+    section: "HOLDING_SLATE",
+    title: "Add the image attendees see before the start",
+    why: "Attendees see it on the watch page until the event goes live (the holding slate).",
+    outcome: "The watch page shows it until you go live.",
+  },
+  {
+    criterion: "CRITICAL_TASKS_DONE",
+    kind: "FINISH_CRITICAL_TASKS",
+    section: "RUNBOOK",
+    title: "Finish the critical checks",
+    why: "Critical runbook tasks must be done before the event can be marked ready.",
+    outcome: "Tick each one off as it is done.",
+  },
+];
+
+const MARK_READY_TITLE = "Mark the event ready";
+
+export interface CurrentTaskInput {
+  readonly status: EventStatus;
+  readonly startsAt: Date;
+  readonly endsAt: Date;
+  readonly now: Date;
+  /** Whether the viewer may change the event: a Manager or Owner, not archived. */
+  readonly canEdit: boolean;
+  readonly readiness: ReadinessAssessment;
+}
+
+export interface CurrentWork {
+  readonly task: CurrentTask;
+  readonly steps: PreparationStep[];
+}
+
+/**
+ * The one thing to do next with an event, and while it is being prepared,
+ * the steps and where it is in them (independent review, December 2026:
+ * Launch Control showed every section at once and left the order to the
+ * user). Built from the readiness assessment and the lifecycle, so it never
+ * disagrees with what a transition will accept.
+ */
+export function currentTask(input: CurrentTaskInput): CurrentWork {
+  const blocked = new Map(
+    input.readiness.blockers.map((blocker) => [
+      blocker.criterion,
+      blocker.evidence,
+    ]),
+  );
+  const firstBlocked = PREPARATION.find(({ criterion }) =>
+    blocked.has(criterion),
+  );
+  const task = taskFor(input, firstBlocked, blocked);
+  const preparing =
+    input.status === "DRAFT" ||
+    input.status === "CONFIGURING" ||
+    input.status === "READY";
+  if (!preparing) {
+    return { task, steps: [] };
+  }
+  const state = (done: boolean, kind: CurrentTaskKind): StepState => {
+    if (done) {
+      return "DONE";
+    }
+    return task.kind === kind ? "CURRENT" : "TO_DO";
+  };
+  const steps: PreparationStep[] = [
+    ...PREPARATION.map(({ criterion, kind, title }): PreparationStep => ({
+      kind,
+      title,
+      state: state(!blocked.has(criterion), kind),
+    })),
+    {
+      kind: "MARK_READY",
+      title: MARK_READY_TITLE,
+      state: state(input.status === "READY", "MARK_READY"),
+    },
+  ];
+  return { task, steps };
+}
+
+type StepState = PreparationStep["state"];
+
+function taskFor(
+  input: CurrentTaskInput,
+  firstBlocked: Preparation | undefined,
+  blocked: ReadonlyMap<ReadinessCriterion, string>,
+): CurrentTask {
+  const act = (
+    kind: CurrentTaskKind,
+    title: string,
+    reason: string,
+    outcome: string,
+    section: ReadinessSection | null = null,
+  ): CurrentTask => ({
+    kind,
+    title,
+    reason,
+    outcome,
+    canAct: input.canEdit,
+    section,
+  });
+  const see = (
+    kind: CurrentTaskKind,
+    title: string,
+    reason: string,
+    outcome: string,
+  ): CurrentTask => ({
+    kind,
+    title,
+    reason,
+    outcome,
+    canAct: true,
+    section: null,
+  });
+  const clear = (step: Preparation, prefix = ""): CurrentTask =>
+    act(
+      step.kind,
+      step.title,
+      `${prefix}${blocked.get(step.criterion) ?? ""} ${step.why}`.trim(),
+      step.outcome,
+      step.section,
+    );
+
+  switch (input.status) {
+    case "DRAFT":
+      return act(
+        "START_CONFIGURING",
+        "Start preparing the event",
+        "A draft is not scored yet: preparing it turns on the readiness score and shows what blocks going live.",
+        "Launch Control then hands you each step in turn.",
+      );
+    case "CONFIGURING": {
+      if (firstBlocked !== undefined) {
+        return clear(firstBlocked);
+      }
+      const left = 100 - input.readiness.score;
+      return act(
+        "MARK_READY",
+        MARK_READY_TITLE,
+        left === 0
+          ? "Every check passes."
+          : `Nothing blocks it. The ${String(left)} points left are improvements, not requirements.`,
+        "Your team sees the event is ready. Attendees see no change until you go live.",
+      );
+    }
+    case "READY": {
+      if (firstBlocked !== undefined) {
+        return clear(
+          firstBlocked,
+          "Going live is refused until this is fixed. ",
+        );
+      }
+      if (input.now.getTime() < input.startsAt.getTime() - GO_LIVE_FROM_MS) {
+        return see(
+          "WAIT_FOR_START",
+          "Ready: nothing to do until an hour before the start",
+          "Stream checks begin an hour before the event; going live is the next step after that.",
+          "Come back then to go live when the stream starts.",
+        );
+      }
+      return act(
+        "GO_LIVE",
+        "Go live when the stream starts",
+        "Until then attendees see the holding slate.",
+        "Attendees see the stream, and the operations room follows the audience and any incident.",
+      );
+    }
+    case "LIVE":
+      if (input.now.getTime() >= input.endsAt.getTime()) {
+        return act(
+          "COMPLETE_EVENT",
+          "Complete the event: it has reached its end time",
+          "Completing it closes chat and Q&A and fixes the report's audience figures.",
+          "The report becomes available.",
+        );
+      }
+      return see(
+        "RUN_LIVE",
+        "Run the event from the operations room",
+        "It shows the stream, the audience, chat and incidents as they happen.",
+        "Complete the event here when it ends.",
+      );
+    case "COMPLETED":
+      return see(
+        "READ_REPORT",
+        "Read the report",
+        "The audience over time, the registrations, the interaction and any incidents.",
+        "Download it as CSV, or archive the event when you no longer need it here.",
+      );
+    case "ARCHIVED":
+      return see(
+        "NOTHING",
+        "Nothing to do: the event is archived",
+        "Archived events cannot change. The report stays available.",
+        "",
+      );
+    case "CANCELLED":
+      return see(
+        "NOTHING",
+        "Nothing to do: the event was cancelled",
+        "A cancelled event cannot go live.",
+        "",
+      );
+    default:
+      return input.status satisfies never;
+  }
+}

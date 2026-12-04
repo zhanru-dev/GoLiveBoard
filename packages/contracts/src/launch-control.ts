@@ -164,6 +164,46 @@ export const NextAction = z.object({
 });
 export type NextAction = z.infer<typeof NextAction>;
 
+/** The one thing to do next with an event, as Launch Control hands it over. */
+export const CurrentTaskKind = z.enum([
+  "START_CONFIGURING",
+  "SET_ACCESS_POLICY",
+  "CONFIRM_STREAM",
+  "UPLOAD_HOLDING_SLATE",
+  "FINISH_CRITICAL_TASKS",
+  "MARK_READY",
+  "WAIT_FOR_START",
+  "GO_LIVE",
+  "RUN_LIVE",
+  "COMPLETE_EVENT",
+  "READ_REPORT",
+  "NOTHING",
+]);
+export type CurrentTaskKind = z.infer<typeof CurrentTaskKind>;
+
+export const CurrentTask = z.object({
+  kind: CurrentTaskKind,
+  /** In the user's words, e.g. "Confirm the video stream". */
+  title: z.string(),
+  /** Why it is next, with the evidence. */
+  reason: z.string(),
+  /** What happens once it is done. */
+  outcome: z.string(),
+  /** False when the viewer may not do it (an Analyst, say). */
+  canAct: z.boolean(),
+  /** The Launch Control section where it is done, if any. */
+  section: ReadinessSection.nullable(),
+});
+export type CurrentTask = z.infer<typeof CurrentTask>;
+
+/** One step of preparing an event, in order, while it is being prepared. */
+export const PreparationStep = z.object({
+  kind: CurrentTaskKind,
+  title: z.string(),
+  state: z.enum(["DONE", "CURRENT", "TO_DO"]),
+});
+export type PreparationStep = z.infer<typeof PreparationStep>;
+
 /** Body of `GET /events/:id/readiness` (FR-LC-2 to FR-LC-4). */
 export const Readiness = z.object({
   ruleVersion: z.int().min(1),
@@ -172,6 +212,10 @@ export const Readiness = z.object({
   criteria: z.array(CriterionResult),
   blockers: z.array(Blocker),
   nextActions: z.array(NextAction),
+  /** The next thing to do with the event, for whoever asks. */
+  task: CurrentTask,
+  /** The preparation steps and where the event is in them; empty after. */
+  steps: z.array(PreparationStep),
 });
 export type Readiness = z.infer<typeof Readiness>;
 
