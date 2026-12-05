@@ -1,8 +1,15 @@
 import type { Page } from "@playwright/test";
 
-import { expect, SIGNED_IN_MS, test } from "./fixtures.js";
+import { openEvent } from "./api.js";
+import { expect, openAllSettings, SIGNED_IN_MS, test } from "./fixtures.js";
 
 const PASSWORD = "correct horse battery staple";
+
+/**
+ * Launch Control's default page on a phone, in CSS pixels: over 6,000
+ * with every section open, about 2,300 with the task first.
+ */
+const MOST_PHONE_HEIGHT = 3000;
 const unique = () =>
   `${String(Date.now())}-${String(Math.floor(Math.random() * 1e6))}`;
 
@@ -70,11 +77,10 @@ test("a Manager prepares an event in Launch Control until only the stream blocks
   await now.getByRole("button", { name: "Start configuring" }).click();
   // Then who may attend, with that form in the card.
   await expect(step).toContainText("Decide who can attend");
-  await expect(
-    now.getByRole("heading", { name: "Access policy" }),
-  ).toBeVisible();
+  await expect(now.getByLabel("Privacy notice version")).toBeVisible();
 
-  // A critical task, completed.
+  // A critical task, completed, in the runbook under All settings.
+  await openAllSettings(page);
   await page.getByLabel("New task").fill("Rehearse the opening");
   await page.getByLabel("Critical").check();
   await page.getByRole("button", { name: "Add task" }).click();
@@ -89,16 +95,14 @@ test("a Manager prepares an event in Launch Control until only the stream blocks
   ).toBeVisible();
 
   // Who may register.
-  await page.getByLabel("Privacy notice version").fill("2026-11");
-  await page.getByRole("button", { name: "Set access policy" }).click();
+  await now.getByLabel("Privacy notice version").fill("2026-11");
+  await now.getByRole("button", { name: "Set access policy" }).click();
   await expect(
     readiness.getByText("Access policy set: anyone can register."),
   ).toBeVisible();
   // The card moves on to the stream.
   await expect(step).toContainText("Confirm the video stream");
-  await expect(
-    now.getByRole("heading", { name: "Stream", exact: true }),
-  ).toBeVisible();
+  await expect(now.getByLabel("HLS playback URL")).toBeVisible();
 
   // The holding slate goes from the browser straight to object storage.
   await page.getByLabel("Upload an image").setInputFiles({
@@ -135,4 +139,27 @@ test("a Manager prepares an event in Launch Control until only the stream blocks
   await expect(page.getByRole("cell", { name: "Configuring" })).toBeVisible();
 
   expect(violations).toEqual([]);
+});
+
+/**
+ * Independent review, December 2026: below the current task every section
+ * was open, and a phone page ran past 6,000 pixels. Now the task comes
+ * first and the settings wait under All settings.
+ */
+test("on a phone, Launch Control shows the task, not every setting", async ({
+  page,
+}) => {
+  const event = await openEvent(page.request);
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  await page.goto(`/events/${event.id}`);
+
+  await expect(
+    page.getByRole("region", { name: "What to do now" }),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Runbook" })).toHaveCount(0);
+  const height = await page.evaluate(
+    () => document.documentElement.scrollHeight,
+  );
+  expect(height).toBeLessThan(MOST_PHONE_HEIGHT);
 });

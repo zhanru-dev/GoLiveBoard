@@ -159,6 +159,10 @@ test("the golden flow works by keyboard alone, with focus always visible (NFR-6)
     page.getByText("Access policy set: anyone can register."),
   ).toBeVisible();
 
+  // The other sections are under All settings.
+  await tabTo(page, page.getByRole("button", { name: "All settings" }));
+  await page.keyboard.press("Enter");
+
   // The file picker opens from the keyboard too.
   const upload = page.getByLabel("Upload an image");
   await expect(upload).toBeAttached();

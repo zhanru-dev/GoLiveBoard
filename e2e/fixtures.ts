@@ -1,4 +1,4 @@
-import { test as base } from "@playwright/test";
+import { type Page, test as base } from "@playwright/test";
 
 import { resetRateLimits } from "./rate-limits.js";
 
@@ -26,3 +26,14 @@ export { expect } from "@playwright/test";
  * busy machine.
  */
 export const SIGNED_IN_MS = 15_000;
+
+/**
+ * Opens Launch Control's All settings, where every section is: closed by
+ * default, the page shows the current task only.
+ */
+export async function openAllSettings(page: Page) {
+  const button = page.getByRole("button", { name: "All settings" });
+  if ((await button.getAttribute("aria-expanded")) !== "true") {
+    await button.click();
+  }
+}

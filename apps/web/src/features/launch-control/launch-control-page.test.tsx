@@ -66,6 +66,13 @@ const MARK_READY = {
   waiting: null,
 } as const;
 
+/** Opens All settings, where every section is (closed by default). */
+async function openSettings() {
+  await userEvent.click(
+    await screen.findByRole("button", { name: "All settings" }),
+  );
+}
+
 /** Every request Launch Control makes, answered with a fresh event. */
 function serveEvent(
   event: EventDetail = anEvent(),
@@ -166,6 +173,7 @@ describe("LaunchControlPage", () => {
       />,
       demo,
     );
+    await openSettings();
 
     expect(
       await screen.findByRole("button", { name: "Use the demo test stream" }),
@@ -176,10 +184,11 @@ describe("LaunchControlPage", () => {
     // Without a test stream, the demo cannot set one at all.
     serveEvent();
     renderScreen(<LaunchControlPage eventId={EVENT_ID} />, demo);
+    await openSettings();
     expect(
       await screen.findByText(/Stream checks are switched off in the demo/),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /stream/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Use the demo/ })).toBeNull();
   });
 
   it("lists the blockers when going ready is refused", async () => {
@@ -259,6 +268,7 @@ describe("LaunchControlPage", () => {
       }),
     );
     renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+    await openSettings();
     const user = userEvent.setup();
 
     await user.click(
@@ -299,6 +309,7 @@ describe("LaunchControlPage", () => {
         ),
       );
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+      await openSettings();
       const user = userEvent.setup();
 
       await user.type(
@@ -349,6 +360,7 @@ describe("LaunchControlPage", () => {
         }),
       );
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+      await openSettings();
       const user = userEvent.setup();
 
       const details = await screen.findByText(/Owner: Grace Hopper/);
@@ -411,6 +423,7 @@ describe("LaunchControlPage", () => {
         ),
       );
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+      await openSettings();
       const user = userEvent.setup();
 
       await user.click(
@@ -557,6 +570,7 @@ describe("LaunchControlPage", () => {
       ),
     );
     renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+    await openSettings();
     const user = userEvent.setup();
 
     await user.upload(
@@ -578,6 +592,7 @@ describe("LaunchControlPage", () => {
   it("refuses a file that is not an accepted image before uploading", async () => {
     serveEvent();
     renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+    await openSettings();
     const user = userEvent.setup({ applyAccept: false });
 
     await user.upload(
@@ -593,6 +608,7 @@ describe("LaunchControlPage", () => {
   it("shows Analysts the event without anything they could change", async () => {
     serveEvent();
     renderScreen(<LaunchControlPage eventId={EVENT_ID} />, ANALYST);
+    await openSettings();
 
     expect(
       await screen.findByRole("heading", { name: "Product launch" }),
@@ -627,6 +643,7 @@ describe("LaunchControlPage", () => {
       }),
     );
     renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+    await openSettings();
     const user = userEvent.setup();
 
     const title = await screen.findByLabelText("Title", { exact: true });
@@ -696,6 +713,7 @@ describe("LaunchControlPage", () => {
         ),
       );
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+      await openSettings();
       expect(
         await screen.findByText(
           "No hard blockers: the event can be marked ready.",
@@ -756,6 +774,7 @@ describe("LaunchControlPage", () => {
         ),
       );
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+      await openSettings();
       const user = userEvent.setup();
 
       const audience = await screen.findByRole("region", { name: "Audience" });
@@ -789,6 +808,7 @@ describe("LaunchControlPage", () => {
         ),
       );
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, ANALYST);
+      await openSettings();
 
       const audience = await screen.findByRole("region", { name: "Audience" });
       expect(
@@ -860,6 +880,7 @@ describe("LaunchControlPage", () => {
         }),
       );
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+      await openSettings();
       const user = userEvent.setup();
 
       await user.click(
@@ -885,6 +906,7 @@ describe("LaunchControlPage", () => {
       serveEvent();
       serveLive();
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, ANALYST);
+      await openSettings();
 
       expect(
         await screen.findByText("Will it ship on time?"),
@@ -912,6 +934,7 @@ describe("LaunchControlPage", () => {
         }),
       );
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+      await openSettings();
       const user = userEvent.setup();
 
       await user.click(
@@ -937,6 +960,7 @@ describe("LaunchControlPage", () => {
         ),
       );
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+      await openSettings();
       const user = userEvent.setup();
 
       await user.click(
@@ -951,6 +975,7 @@ describe("LaunchControlPage", () => {
     it("waits until the event is being configured", async () => {
       serveEvent(anEvent({ status: "DRAFT" }));
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+      await openSettings();
 
       expect(
         await screen.findByText(/open once the event is being configured/),
@@ -965,6 +990,7 @@ describe("LaunchControlPage", () => {
     try {
       serveEvent();
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+      await openSettings();
 
       expect(
         await screen.findByText("Rehearse the opening"),
@@ -995,9 +1021,13 @@ describe("LaunchControlPage", () => {
       expect(
         within(now).getByText("No access policy has been set."),
       ).toBeVisible();
+      // Only what the task needs: the form, not the whole section.
       expect(
-        await within(now).findByRole("heading", { name: "Access policy" }),
+        await within(now).findByLabelText("Privacy notice version"),
       ).toBeVisible();
+      expect(
+        screen.queryByRole("heading", { name: "Access policy" }),
+      ).toBeNull();
       const steps = within(now).getByRole("list", {
         name: "Preparation steps",
       });
@@ -1006,13 +1036,156 @@ describe("LaunchControlPage", () => {
           .getAllByRole("listitem")
           .find((item) => item.getAttribute("aria-current") === "step"),
       ).toHaveTextContent("Decide who can attend (now)");
-      // Moved, not copied: the other sections stay below.
+      // Every section waits in All settings, closed.
+      const settings = screen.getByRole("button", { name: "All settings" });
+      expect(settings).toHaveAttribute("aria-expanded", "false");
+      expect(screen.queryByRole("heading", { name: "Runbook" })).toBeNull();
+      await userEvent.click(settings);
       expect(
-        screen.getAllByRole("heading", { name: "Access policy" }),
-      ).toHaveLength(1);
+        await screen.findByRole("heading", { name: "Runbook" }),
+      ).toBeVisible();
       expect(
-        within(now).queryByRole("heading", { name: "Runbook" }),
-      ).toBeNull();
+        screen.getByRole("heading", { name: "Access policy" }),
+      ).toBeVisible();
+    });
+
+    it("hands over only the critical checks still open", async () => {
+      serveEvent(
+        anEvent(),
+        aReadiness({
+          task: {
+            kind: "FINISH_CRITICAL_TASKS",
+            title: "Finish the critical checks",
+            reason: "1 of 2 critical tasks are open.",
+            outcome: "Tick each one off as it is done.",
+            canAct: true,
+            section: "RUNBOOK",
+            waiting: null,
+          },
+        }),
+      );
+      server.use(
+        http.get(`*/api/v1/events/${EVENT_ID}/runbook-tasks`, () =>
+          HttpResponse.json([
+            TASK,
+            {
+              ...TASK,
+              id: "0195f0a0-0000-7000-8000-0000000000f2",
+              title: "Book the caterers",
+              isCritical: false,
+              position: 2,
+            },
+            {
+              ...TASK,
+              id: "0195f0a0-0000-7000-8000-0000000000f3",
+              title: "Test the stream",
+              status: "DONE",
+              position: 3,
+            },
+          ]),
+        ),
+      );
+      renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+
+      const now = await card();
+      const open = await within(now).findByRole("list", {
+        name: "Open critical checks",
+      });
+      expect(
+        within(open)
+          .getAllByRole("listitem")
+          .map((item) => item.textContent),
+      ).toEqual(["Rehearse the opening"]);
+      await userEvent.click(
+        within(now).getByRole("button", { name: "View the full runbook" }),
+      );
+      expect(
+        await screen.findByRole("heading", { name: "Runbook" }),
+      ).toBeVisible();
+      expect(screen.getByText("Book the caterers")).toBeVisible();
+    });
+
+    it("keeps what was typed when the event moves on elsewhere, until the user lets it go", async () => {
+      serveEvent();
+      let current = aReadiness();
+      server.use(
+        http.get(`*/api/v1/events/${EVENT_ID}/readiness`, () =>
+          HttpResponse.json(current),
+        ),
+        http.patch(`*/api/v1/runbook-tasks/${TASK.id}`, () => {
+          // Meanwhile, a colleague set the access policy.
+          current = aReadiness({
+            task: {
+              kind: "CONFIRM_STREAM",
+              title: "Confirm the video stream",
+              reason: "",
+              outcome: "",
+              canAct: true,
+              section: "STREAM",
+              waiting: null,
+            },
+          });
+          return HttpResponse.json({ ...TASK, status: "DONE", version: 5 });
+        }),
+      );
+      renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+      const user = userEvent.setup();
+
+      const now = await card();
+      const notice = await within(now).findByLabelText(
+        "Privacy notice version",
+      );
+      await user.type(notice, "2026-12");
+      await openSettings();
+      await user.click(
+        await screen.findByRole("checkbox", {
+          name: "Rehearse the opening done",
+        }),
+      );
+
+      expect(
+        await within(now).findByText(
+          /the next task is now .Confirm the video stream/,
+        ),
+      ).toBeVisible();
+      expect(
+        within(now).getByRole("heading", { name: "Decide who can attend" }),
+      ).toBeVisible();
+      expect(notice).toHaveValue("2026-12");
+      await user.click(
+        within(now).getByRole("button", {
+          name: "Discard it and show the latest",
+        }),
+      );
+      expect(
+        await within(now).findByRole("heading", {
+          name: "Confirm the video stream",
+        }),
+      ).toBeVisible();
+    });
+
+    it("keeps chat and Q&A in view while the event is live", async () => {
+      serveEvent(
+        anEvent({ status: "LIVE", allowedTransitions: ["COMPLETED"] }),
+        aReadiness({
+          steps: [],
+          task: {
+            kind: "RUN_LIVE",
+            title: "Run the event from the operations room",
+            reason: "",
+            outcome: "",
+            canAct: true,
+            section: null,
+            waiting: null,
+          },
+        }),
+      );
+      renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+
+      expect(
+        await screen.findByRole("heading", { name: "Chat and Q&A" }),
+      ).toBeVisible();
+      expect(screen.queryByRole("heading", { name: "Runbook" })).toBeNull();
     });
 
     it("offers the move that does the task once, in the card", async () => {
@@ -1192,9 +1365,13 @@ describe("LaunchControlPage", () => {
       expect(
         within(now).getByRole("heading", { name: "Optional, now or later" }),
       ).toBeVisible();
+      const link = within(now).getByRole("link", { name: "Assign an owner." });
+      expect(link).toHaveAttribute("href", "#details");
+      // It opens All settings there.
+      await userEvent.click(link);
       expect(
-        within(now).getByRole("link", { name: "Assign an owner." }),
-      ).toHaveAttribute("href", "#details");
+        await screen.findByRole("heading", { name: "Details" }),
+      ).toBeVisible();
     });
 
     describe("after a step, and while the system works on one", () => {
@@ -1283,6 +1460,7 @@ describe("LaunchControlPage", () => {
           }),
         );
         renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+        await openSettings();
         const user = userEvent.setup();
 
         const done = await screen.findByRole("checkbox", {
@@ -1322,6 +1500,7 @@ describe("LaunchControlPage", () => {
           }),
         );
         renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+        await openSettings();
         const user = userEvent.setup();
 
         await user.click(

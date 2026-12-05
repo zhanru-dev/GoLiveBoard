@@ -16,6 +16,7 @@ import { formatInZone } from "@/lib/time";
 import { eventKeys } from "../events/event-keys";
 import { useMe } from "../shell/me-context";
 import { useReadiness } from "./readiness-panel";
+import { useReportDirty } from "./report-dirty";
 import { Section } from "./section";
 import { LIVE_REFRESH_MS, type LaunchControl } from "./use-launch-control";
 
@@ -32,25 +33,48 @@ export function StreamSection({
   event: EventDetail;
   demoStreamUrl?: string;
 }>) {
-  const { isDemo } = useMe().activeWorkspace;
   return (
     <Section
       id="stream"
       title="Stream"
       description="The HLS link from your streaming provider. GoLiveBoard checks it every 30 seconds; while it fails, the event cannot go live, and once live a failure opens an incident."
     >
-      {control.canEdit ? (
-        <StreamUrlForm
-          key={event.streamUrl}
-          control={control}
-          event={event}
-          demoStreamUrl={isDemo ? (demoStreamUrl ?? null) : undefined}
-        />
-      ) : (
-        <p>{event.streamUrl ?? "No stream URL has been set."}</p>
-      )}
+      <StreamUrlEditor
+        control={control}
+        event={event}
+        demoStreamUrl={demoStreamUrl}
+      />
       <RecentChecks control={control} event={event} />
     </Section>
+  );
+}
+
+/**
+ * The stream URL's form, in the section or in the current task card.
+ * `onDirtyChange` hears whether it holds an unsaved address.
+ */
+export function StreamUrlEditor({
+  control,
+  event,
+  demoStreamUrl,
+  onDirtyChange,
+}: Readonly<{
+  control: LaunchControl;
+  event: EventDetail;
+  demoStreamUrl?: string;
+  onDirtyChange?: (dirty: boolean) => void;
+}>) {
+  const { isDemo } = useMe().activeWorkspace;
+  return control.canEdit ? (
+    <StreamUrlForm
+      key={event.streamUrl}
+      control={control}
+      event={event}
+      demoStreamUrl={isDemo ? (demoStreamUrl ?? null) : undefined}
+      onDirtyChange={onDirtyChange}
+    />
+  ) : (
+    <p>{event.streamUrl ?? "No stream URL has been set."}</p>
   );
 }
 
@@ -63,12 +87,17 @@ function StreamUrlForm({
   control,
   event,
   demoStreamUrl,
+  onDirtyChange,
 }: Readonly<{
   control: LaunchControl;
   event: EventDetail;
   demoStreamUrl?: string | null;
+  onDirtyChange?: (dirty: boolean) => void;
 }>) {
   const [url, setUrl] = useState(event.streamUrl ?? demoStreamUrl ?? "");
+  // What is stored: clean at once after a save, before the event reloads.
+  const [saved, setSaved] = useState(event.streamUrl ?? demoStreamUrl ?? "");
+  useReportDirty(url !== saved, onDirtyChange);
   // A check already under way: asking again would only queue another.
   const waiting = useReadiness(control, event.id).data?.task.waiting;
   const checking = waiting !== undefined && waiting !== null && !waiting.stuck;
@@ -81,7 +110,10 @@ function StreamUrlForm({
         schema: EventDetail,
         workspaceId: control.workspaceId,
       }),
-    onSuccess: () => toast.success("Stream URL saved; checking it now"),
+    onSuccess: () => {
+      setSaved(url);
+      toast.success("Stream URL saved; checking it now");
+    },
     onError: (failure) => {
       setError(
         failure instanceof ApiError && failure.problem.errors !== undefined

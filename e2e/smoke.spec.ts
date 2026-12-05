@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 
-import { expect, SIGNED_IN_MS, test } from "./fixtures.js";
+import { expect, openAllSettings, SIGNED_IN_MS, test } from "./fixtures.js";
 
 import { E2E_TARGET, target } from "./target.js";
 
@@ -239,6 +239,7 @@ test("a demo visitor registers for a demo event and confirms from the demo inbox
   await page.goto("/sign-in");
   await page.getByRole("button", { name: "Try the demo" }).click();
   await page.getByRole("link", { name: "Autumn product launch" }).click();
+  await openAllSettings(page);
   const audience = page.getByRole("region", { name: "Audience" });
   const publicPath =
     (await audience.getByRole("link", { name: /^\/e\// }).textContent()) ?? "";
