@@ -35,6 +35,8 @@ export const SECTION_IDS: Readonly<Record<ReadinessSection, string>> = {
 /** The event's readiness, shared by the panel and the header (one request). */
 export function useReadiness(control: LaunchControl, eventId: string) {
   return useQuery({
+    // Opening a secondary editor must not restart a failed task lookup.
+    retryOnMount: false,
     queryKey: eventKeys.readiness(control.workspaceId, eventId),
     queryFn: ({ signal }) =>
       api(`/events/${eventId}/readiness`, {
@@ -70,7 +72,7 @@ export function ReadinessPanel({
   return (
     <aside
       aria-labelledby="readiness-heading"
-      className="grid gap-4 rounded-2xl border bg-card p-5 sm:p-6 lg:sticky lg:top-6"
+      className="grid gap-4 rounded-2xl border bg-card p-5 sm:p-6"
     >
       <div className="flex flex-wrap items-center">
         <h2 id="readiness-heading" className="text-lg font-semibold">

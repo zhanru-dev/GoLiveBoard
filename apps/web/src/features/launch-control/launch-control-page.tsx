@@ -81,8 +81,7 @@ function Loaded({
   const move = useMove(control, event.id);
   const [dirty, setDirty] = useState(false);
   const { shown, held, showLatest } = useHeldTask(readiness.data, dirty);
-  // Without a task to hand over (readiness failed), every setting shows.
-  const settings = useAllSettings(readiness.isError);
+  const settings = useAllSettings();
   const live = event.status === "LIVE";
 
   // Each part fails on its own: one that cannot render leaves the others
@@ -153,7 +152,7 @@ function Loaded({
   // than show the settings and then close them.
   if (readiness.isPending) {
     return (
-      <div className="grid gap-8">
+      <div className="grid gap-6">
         <EventHeader control={control} event={event} move={move} />
         <p role="status">Loading what to do next…</p>
       </div>
@@ -161,14 +160,25 @@ function Loaded({
   }
 
   return (
-    <div className="grid gap-8">
+    <div className="mx-auto grid w-full max-w-4xl gap-5">
       <EventHeader
         control={control}
         event={event}
         move={move}
-        task={shown?.task}
+        task={readiness.isError ? undefined : shown?.task}
       />
-      {shown === undefined ? null : (
+      {readiness.isError ? (
+        <div role="alert">
+          Could not load the current task.{" "}
+          <button
+            className="min-h-11 underline"
+            onClick={() => void readiness.refetch()}
+          >
+            Try again
+          </button>
+        </div>
+      ) : null}
+      {shown === undefined || (readiness.isError && !dirty) ? null : (
         <ErrorBoundary what="the current task">
           <TaskCard
             task={shown.task}
@@ -177,7 +187,8 @@ function Loaded({
             improvements={shown.nextActions}
             event={event}
             move={move}
-            canEdit={control.canEdit}
+            canEdit={control.canEdit && !readiness.isError}
+            unavailable={readiness.isError}
             held={held}
             onShowLatest={showLatest}
             onShowSetting={settings.show}
@@ -193,22 +204,57 @@ function Loaded({
           </TaskCard>
         </ErrorBoundary>
       )}
-      <div className="grid gap-8 lg:grid-cols-[1fr_20rem] lg:items-start">
+      <div className="grid gap-5">
         <div className="grid gap-8">
-          {live ? liveControls : null}
+          {live ? (
+            <details
+              id="live-tools"
+              open={settings.target === "live-interaction" || undefined}
+            >
+              <summary className="w-fit cursor-pointer py-3 font-medium">
+                Chat and Q&A
+              </summary>
+              {liveControls}
+            </details>
+          ) : null}
           <AllSettings
             open={settings.open}
             onOpenChange={settings.setOpen}
             target={settings.target}
           >
+            <nav
+              aria-label="Settings sections"
+              className="flex flex-wrap gap-x-4 text-sm font-medium text-primary"
+            >
+              {(
+                [
+                  ["readiness-heading", "Readiness"],
+                  ["runbook", "Runbook"],
+                  ["access-policy", "Registration"],
+                  ["stream", "Video"],
+                  ["holding-slate", "Waiting image"],
+                  ["audience", "Audience"],
+                  ["live-interaction", "Interaction"],
+                  ["details", "Event details"],
+                ] as const
+              ).map(([id, label]) => (
+                <a
+                  key={id}
+                  className="py-3 underline-offset-4 hover:underline"
+                  href={`#${id}`}
+                >
+                  {label}
+                </a>
+              ))}
+            </nav>
+            <ErrorBoundary what="the readiness panel">
+              <ReadinessPanel control={control} eventId={event.id} />
+            </ErrorBoundary>
             {parts.map(({ key, node }) => (
               <div key={key}>{node}</div>
             ))}
           </AllSettings>
         </div>
-        <ErrorBoundary what="the readiness panel">
-          <ReadinessPanel control={control} eventId={event.id} />
-        </ErrorBoundary>
       </div>
     </div>
   );

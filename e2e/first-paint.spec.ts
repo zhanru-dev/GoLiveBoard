@@ -16,6 +16,7 @@ test("the audit trail shows its heading while its code loads", async ({
   await expect(
     page.getByRole("heading", { level: 1, name: event.title }),
   ).toBeVisible();
+  await page.getByText("Event pages and timeline", { exact: true }).click();
   const { promise: held, resolve: release } =
     Promise.withResolvers<undefined>();
   await page.route("**/_next/static/chunks/**", async (route) => {

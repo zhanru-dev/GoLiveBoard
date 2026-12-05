@@ -92,7 +92,9 @@ export function AccessPolicyEditor({
       {policy.isSuccess ? (
         <PolicyForm
           // A new version resets the form to what is stored.
-          key={policy.data?.version ?? 0}
+          key={
+            onDirtyChange === undefined ? (policy.data?.version ?? 0) : eventId
+          }
           control={control}
           eventId={eventId}
           current={policy.data}
@@ -187,19 +189,42 @@ function PolicyForm({
   return (
     <form method="post" onSubmit={submit} noValidate className="grid gap-4">
       <FormAlert message={error} />
-      <NativeSelect
-        label="Who can register"
-        value={mode}
-        onChange={(event) => {
-          setMode(event.target.value as AccessMode);
-        }}
-      >
-        {(Object.keys(MODE_LABELS) as AccessMode[]).map((value) => (
-          <option key={value} value={value}>
-            {MODE_LABELS[value]}
-          </option>
-        ))}
-      </NativeSelect>
+      {onDirtyChange === undefined ? (
+        <NativeSelect
+          label="Who can register"
+          value={mode}
+          onChange={(event) => {
+            setMode(event.target.value as AccessMode);
+          }}
+        >
+          {(Object.keys(MODE_LABELS) as AccessMode[]).map((value) => (
+            <option key={value} value={value}>
+              {MODE_LABELS[value]}
+            </option>
+          ))}
+        </NativeSelect>
+      ) : (
+        <fieldset className="grid gap-2">
+          <legend className="mb-2 font-medium">Who can register</legend>
+          {(Object.keys(MODE_LABELS) as AccessMode[]).map((value) => (
+            <label
+              key={value}
+              className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-4 py-2 has-checked:border-primary has-checked:bg-accent"
+            >
+              <input
+                type="radio"
+                name="registration-mode"
+                value={value}
+                checked={mode === value}
+                onChange={() => {
+                  setMode(value);
+                }}
+              />
+              {MODE_LABELS[value]}
+            </label>
+          ))}
+        </fieldset>
+      )}
       {mode === "EMAIL_DOMAIN" ? (
         <FormTextarea
           label="Allowed email domains"
@@ -210,27 +235,29 @@ function PolicyForm({
           }}
         />
       ) : null}
-      <details className="text-sm">
-        <summary className="cursor-pointer text-muted-foreground">
-          Privacy notice version: {notice === "" ? "none" : notice}
-        </summary>
-        <div className="mt-3">
-          <FormField
-            label="Privacy notice version"
-            hint="The version of your privacy notice that attendees agree to when they register. Change it when the notice changes."
-            value={notice}
-            onChange={(event) => {
-              setNotice(event.target.value);
-            }}
-          />
-        </div>
-      </details>
+      {onDirtyChange === undefined ? (
+        <details className="text-sm">
+          <summary className="cursor-pointer text-muted-foreground">
+            Privacy notice version: {notice === "" ? "none" : notice}
+          </summary>
+          <div className="mt-3">
+            <FormField
+              label="Privacy notice version"
+              hint="The version of your privacy notice that attendees agree to when they register. Change it when the notice changes."
+              value={notice}
+              onChange={(event) => {
+                setNotice(event.target.value);
+              }}
+            />
+          </div>
+        </details>
+      ) : null}
       <Button
         type="submit"
         disabled={save.isPending}
         className="justify-self-start"
       >
-        {current === null ? "Set access policy" : "Save access policy"}
+        {onDirtyChange ? "Save registration rules" : "Save access policy"}
       </Button>
     </form>
   );

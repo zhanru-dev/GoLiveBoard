@@ -67,7 +67,7 @@ export function StreamUrlEditor({
   const { isDemo } = useMe().activeWorkspace;
   return control.canEdit ? (
     <StreamUrlForm
-      key={event.streamUrl}
+      key={onDirtyChange === undefined ? event.streamUrl : event.id}
       control={control}
       event={event}
       demoStreamUrl={isDemo ? (demoStreamUrl ?? null) : undefined}
@@ -165,7 +165,10 @@ function StreamUrlForm({
       )}
       <div className="flex gap-2">
         {demoStreamUrl === null ? null : (
-          <Button type="submit" disabled={save.isPending}>
+          <Button
+            type="submit"
+            disabled={save.isPending || check.isPending || checking}
+          >
             {demoStreamUrl === undefined
               ? "Save stream URL"
               : "Use the demo test stream"}
@@ -175,7 +178,7 @@ function StreamUrlForm({
           <Button
             type="button"
             variant="outline"
-            disabled={check.isPending || checking}
+            disabled={save.isPending || check.isPending || checking}
             onClick={() => {
               check.mutate();
             }}

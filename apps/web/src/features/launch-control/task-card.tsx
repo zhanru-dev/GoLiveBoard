@@ -20,6 +20,7 @@ import {
   useState,
 } from "react";
 
+import { formatInZone } from "@/lib/time";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -70,6 +71,7 @@ export function TaskCard({
   event,
   move,
   canEdit,
+  unavailable = false,
   held,
   onShowLatest,
   onShowSetting,
@@ -89,6 +91,7 @@ export function TaskCard({
    * form holds unsaved input.
    */
   held?: CurrentTask;
+  unavailable?: boolean;
   /** Drops the unsaved input and shows the latest task. */
   onShowLatest?: () => void;
   /** Opens All settings at a section. */
@@ -100,12 +103,27 @@ export function TaskCard({
   const to = offeredMove(task, event, canEdit);
   const card = useRef<HTMLElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
-  useFocusOnChange(task.kind, card, title);
+  const engagedRef = useRef(false);
+  useFocusOnChange(task.kind, card, title, engagedRef);
   return (
     <section
       ref={card}
+      onClickCapture={(event) => {
+        if (
+          event.target instanceof Element &&
+          event.target.closest('button,input[type="checkbox"]')
+        )
+          engagedRef.current = true;
+      }}
+      onChangeCapture={(event) => {
+        if (
+          event.target instanceof HTMLInputElement &&
+          event.target.type === "file"
+        )
+          engagedRef.current = true;
+      }}
       aria-labelledby="current-task-heading"
-      className="grid gap-5 rounded-2xl border-2 border-primary/40 bg-card p-5 sm:p-6"
+      className="grid min-w-0 gap-4 rounded-xl border bg-card p-4 shadow-sm sm:gap-5 sm:p-8 [&_button]:min-h-11 [&_input:not([type=checkbox]):not([type=radio])]:min-h-11"
     >
       {held === undefined ? null : (
         <Held held={held} onShowLatest={onShowLatest} />
@@ -118,15 +136,29 @@ export function TaskCard({
         >
           What to do now
         </h2>
+        {steps.length === 0 ? null : <Plan steps={steps} />}
         <h3
           ref={title}
           tabIndex={-1}
-          className="rounded-md text-xl font-semibold tracking-tight outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="rounded-md text-2xl leading-tight font-semibold tracking-tight sm:text-3xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           {task.title}
         </h3>
-        <p className="max-w-prose text-sm leading-relaxed">{task.reason}</p>
-        {task.outcome === "" ? null : (
+        {task.waiting === null ? (
+          <p className="max-w-prose text-sm leading-relaxed">{task.reason}</p>
+        ) : (
+          <Waiting waiting={task.waiting} />
+        )}
+        {task.kind === "WAIT_FOR_START" ? (
+          <p className="font-semibold">
+            Return{" "}
+            {formatInZone(
+              new Date(Date.parse(event.startsAt) - 60 * 60_000).toISOString(),
+              event.timeZone,
+            )}
+          </p>
+        ) : null}
+        {task.outcome === "" || task.waiting !== null ? null : (
           <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
             <strong className="font-medium">Then:</strong> {task.outcome}
           </p>
@@ -136,7 +168,6 @@ export function TaskCard({
           {announcement}
         </p>
       </div>
-      {task.waiting === null ? null : <Waiting waiting={task.waiting} />}
       <Action task={task} event={event} move={move} to={to} />
       {task.kind === "MARK_READY" && improvements.length > 0 ? (
         <Improvements
@@ -144,8 +175,12 @@ export function TaskCard({
           onShowSetting={onShowSetting}
         />
       ) : null}
-      {children}
-      {steps.length === 0 ? null : <Steps steps={steps} />}
+      <fieldset
+        disabled={unavailable || held !== undefined}
+        className="min-w-0"
+      >
+        {children}
+      </fieldset>
     </section>
   );
 }
@@ -196,7 +231,7 @@ function Action({
     <div>
       <Link
         href={`/events/${event.id}/${link.page}`}
-        className={buttonVariants()}
+        className={cn(buttonVariants(), "min-h-11")}
       >
         {link.label}
       </Link>
@@ -256,6 +291,21 @@ const STATE_WORDS: Readonly<Record<PreparationStep["state"], string>> = {
   CURRENT: "now",
   TO_DO: "to do",
 };
+
+function Plan({ steps }: Readonly<{ steps: readonly PreparationStep[] }>) {
+  const index = steps.findIndex((step) => step.state === "CURRENT");
+  return (
+    <details className="rounded-lg bg-muted px-3 text-sm">
+      <summary className="cursor-pointer py-3 font-medium">
+        View plan ·{" "}
+        {index < 0
+          ? `${String(steps.filter((s) => s.state === "DONE").length)} of ${String(steps.length)} complete`
+          : `Step ${String(index + 1)} of ${String(steps.length)}`}
+      </summary>
+      <Steps steps={steps} />
+    </details>
+  );
+}
 
 function Steps({ steps }: Readonly<{ steps: readonly PreparationStep[] }>) {
   return (
@@ -437,6 +487,7 @@ function useFocusOnChange(
   kind: CurrentTaskKind,
   card: RefObject<HTMLElement | null>,
   title: RefObject<HTMLHeadingElement | null>,
+  engagedRef: RefObject<boolean>,
 ) {
   const shown = useRef(kind);
   // Where focus last was: a control that goes away (or is disabled while
@@ -462,12 +513,13 @@ function useFocusOnChange(
     const active = document.activeElement;
     const lost = active === null || active === document.body;
     if (
-      card.current?.contains(active) === true ||
-      (lost && lastInCard.current)
+      engagedRef.current &&
+      (card.current?.contains(active) === true || (lost && lastInCard.current))
     ) {
       title.current?.focus();
     }
-  }, [kind, card, title]);
+    engagedRef.current = false;
+  }, [kind, card, title, engagedRef]);
 }
 
 /** Says what the system is doing for the task, for as long as it does. */

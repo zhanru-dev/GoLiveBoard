@@ -103,24 +103,31 @@ export function EventHeader({
 }>) {
   const moves = control.canEdit ? otherMoves(event, task) : [];
   return (
-    <header className="grid gap-4">
-      <Link
-        href="/events"
-        className="text-sm text-muted-foreground hover:underline"
-      >
-        ← All events
-      </Link>
+    <header className="grid gap-1 border-b pb-4">
+      <div className="flex items-center justify-between gap-2">
+        <Link
+          href="/events"
+          className="inline-flex min-h-11 w-fit items-center text-sm text-muted-foreground hover:underline"
+        >
+          ← All events
+        </Link>
+        {moves.length === 0 ? null : <MoreActions moves={moves} move={move} />}
+      </div>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">{event.title}</h1>
         <EventStatusBadge status={event.status} />
-        {moves.length === 0 ? null : <MoreActions moves={moves} move={move} />}
       </div>
       <p className="text-muted-foreground">
         {formatInZone(event.startsAt, event.timeZone)} –{" "}
         {formatInZone(event.endsAt, event.timeZone)}
       </p>
-      <EventTabs event={event} current="launch-control" />
-      <EventLifecycle status={event.status} />
+      <details className="text-sm">
+        <summary className="w-fit cursor-pointer py-3 font-medium text-primary">
+          Event pages and timeline
+        </summary>
+        <EventTabs event={event} current="launch-control" />
+        <EventLifecycle status={event.status} />
+      </details>
       {move.refusal === undefined ? null : (
         <Alert variant="destructive" role="alert">
           <AlertTitle>{move.refusal.message}</AlertTitle>

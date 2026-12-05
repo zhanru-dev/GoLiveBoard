@@ -124,6 +124,10 @@ describe("LaunchControlPage", () => {
     serveEvent();
     renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
 
+    expect(
+      screen.queryByRole("complementary", { name: "Readiness" }),
+    ).toBeNull();
+    await openSettings();
     const panel = await screen.findByRole("complementary", {
       name: "Readiness",
     });
@@ -145,6 +149,7 @@ describe("LaunchControlPage", () => {
       <LaunchControlPage eventId={EVENT_ID} />,
       OWNER,
     );
+    await userEvent.click(await screen.findByText("Event pages and timeline"));
     const pages = await screen.findByRole("navigation", {
       name: "Event pages",
     });
@@ -156,6 +161,7 @@ describe("LaunchControlPage", () => {
 
     serveEvent(anEvent({ status: "COMPLETED", allowedTransitions: [] }));
     renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+    await userEvent.click(await screen.findByText("Event pages and timeline"));
     expect(await screen.findByRole("link", { name: "Report" })).toHaveAttribute(
       "href",
       `/events/${EVENT_ID}/report`,
@@ -512,19 +518,29 @@ describe("LaunchControlPage", () => {
     const user = userEvent.setup();
 
     // A first policy starts at version 1 of the notice; this one is newer.
-    const first = await screen.findByLabelText("Privacy notice version");
+    await openSettings();
+    const editor = within(
+      await screen.findByRole("region", { name: "Access policy" }),
+    );
+    const first = editor.getByLabelText("Privacy notice version");
     expect(first).toHaveValue("1");
     await user.clear(first);
     await user.type(first, "2026-11");
-    await user.click(screen.getByRole("button", { name: "Set access policy" }));
+    await user.click(
+      editor.getByRole("button", { name: "Save access policy" }),
+    );
     // After the refresh the form shows the stored policy, version 1.
-    await screen.findByRole("button", { name: "Save access policy" });
+    await vi.waitFor(() => {
+      expect(screen.getByLabelText("Privacy notice version")).not.toBe(first);
+    });
     const notice = screen.getByLabelText("Privacy notice version");
     expect(notice).toHaveValue("2026-11");
     await user.clear(notice);
     await user.type(notice, "2026-12");
     await user.click(
-      screen.getByRole("button", { name: "Save access policy" }),
+      editor.getByRole("button", {
+        name: "Save access policy",
+      }),
     );
 
     await vi.waitFor(() => {
@@ -1026,11 +1042,12 @@ describe("LaunchControlPage", () => {
       ).toBeVisible();
       // Only what the task needs: the form, not the whole section.
       expect(
-        await within(now).findByRole("combobox", { name: "Who can register" }),
+        await within(now).findByRole("radio", { name: "Anyone can register" }),
       ).toBeVisible();
       expect(
         screen.queryByRole("heading", { name: "Access policy" }),
       ).toBeNull();
+      await userEvent.click(within(now).getByText(/View plan/));
       const steps = within(now).getByRole("list", {
         name: "Preparation steps",
       });
@@ -1135,11 +1152,13 @@ describe("LaunchControlPage", () => {
       const user = userEvent.setup();
 
       const now = await card();
-      const notice = await within(now).findByLabelText(
-        "Privacy notice version",
+      await user.click(
+        await within(now).findByRole("radio", {
+          name: "Only these email domains",
+        }),
       );
-      await user.clear(notice);
-      await user.type(notice, "2026-12");
+      const draft = within(now).getByLabelText("Allowed email domains");
+      await user.type(draft, "northwind.example");
       await openSettings();
       await user.click(
         await screen.findByRole("checkbox", {
@@ -1155,7 +1174,8 @@ describe("LaunchControlPage", () => {
       expect(
         within(now).getByRole("heading", { name: "Decide who can attend" }),
       ).toBeVisible();
-      expect(notice).toHaveValue("2026-12");
+      expect(draft).toHaveValue("northwind.example");
+      expect(draft).toBeDisabled();
       await user.click(
         within(now).getByRole("button", {
           name: "Discard it and show the latest",
@@ -1168,7 +1188,7 @@ describe("LaunchControlPage", () => {
       ).toBeVisible();
     });
 
-    it("keeps chat and Q&A in view while the event is live", async () => {
+    it("opens live chat and Q&A without entering settings", async () => {
       serveEvent(
         anEvent({ status: "LIVE", allowedTransitions: ["COMPLETED"] }),
         aReadiness({
@@ -1186,6 +1206,9 @@ describe("LaunchControlPage", () => {
       );
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
 
+      await userEvent.click(
+        await screen.findByText("Chat and Q&A", { selector: "summary" }),
+      );
       expect(
         await screen.findByRole("heading", { name: "Chat and Q&A" }),
       ).toBeVisible();
@@ -1510,7 +1533,9 @@ describe("LaunchControlPage", () => {
         // The notice version has a default: choosing who can attend is enough.
         const now = await card();
         await user.click(
-          await within(now).findByRole("button", { name: "Set access policy" }),
+          await within(now).findByRole("button", {
+            name: "Save registration rules",
+          }),
         );
 
         const next = await within(now).findByRole("heading", {

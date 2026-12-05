@@ -150,12 +150,14 @@ test("the golden flow works by keyboard alone, with focus always visible (NFR-6)
   await expect(
     now.getByRole("heading", { name: "Decide who can attend" }),
   ).toBeFocused();
-  const setPolicy = now.getByRole("button", { name: "Set access policy" });
+  const setPolicy = now.getByRole("button", {
+    name: "Save registration rules",
+  });
   await expect(setPolicy).toBeVisible();
   await tabTo(page, setPolicy);
   await page.keyboard.press("Enter");
   await expect(
-    page.getByText("Access policy set: anyone can register."),
+    now.getByRole("heading", { name: "Confirm the video stream" }),
   ).toBeVisible();
 
   // The other sections are under All settings.

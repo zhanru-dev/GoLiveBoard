@@ -15,6 +15,10 @@ test("the operations room follows a status change within seconds, through the pr
   const event = await openEvent(page.request);
   await page.goto(`/events/${event.id}`);
   await page
+    .getByText("Event pages and timeline", { exact: true })
+    .first()
+    .click();
+  await page
     .getByRole("navigation", { name: "Event pages" })
     .getByRole("link", { name: "Operations room" })
     .click();
@@ -43,6 +47,10 @@ test("the audit trail shows an event's actions from its Launch Control", async (
   const event = await openEvent(page.request);
   await page.goto(`/events/${event.id}`);
 
+  await page
+    .getByText("Event pages and timeline", { exact: true })
+    .first()
+    .click();
   await page
     .getByRole("navigation", { name: "Event pages" })
     .getByRole("link", { name: "Audit trail" })
@@ -103,6 +111,10 @@ test("a demo visitor reads the completed event's report and downloads it", async
   await page.goto("/sign-in");
   await page.getByRole("button", { name: "Try the demo" }).click();
   await page.getByRole("link", { name: "Customer conference" }).click();
+  await page
+    .getByText("Event pages and timeline", { exact: true })
+    .first()
+    .click();
   await page
     .getByRole("navigation", { name: "Event pages" })
     .getByRole("link", { name: "Report" })

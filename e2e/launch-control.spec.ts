@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { openEvent } from "./api.js";
+import { call, openEvent } from "./api.js";
 import { expect, openAllSettings, SIGNED_IN_MS, test } from "./fixtures.js";
 
 const PASSWORD = "correct horse battery staple";
@@ -10,6 +10,82 @@ const PASSWORD = "correct horse battery staple";
  * with every section open, about 2,300 with the task first.
  */
 const MOST_PHONE_HEIGHT = 3000;
+
+test("retrying a failed task lookup restores the current action", async ({
+  page,
+}) => {
+  const event = await openEvent(page.request);
+  const path = `**/api/v1/events/${event.id}/readiness`;
+  await page.route(path, (route) =>
+    route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: JSON.stringify({
+        title: "Temporarily unavailable",
+        status: 503,
+        code: "UNAVAILABLE",
+      }),
+    }),
+  );
+  await page.goto(`/events/${event.id}`);
+  const retry = page.getByRole("button", { name: "Try again" });
+  await expect(retry).toBeVisible();
+  await expect(page.getByRole("button", { name: "Mark ready" })).toHaveCount(0);
+  await page.unroute(path);
+  await retry.click();
+  await expect(
+    page.getByRole("heading", { name: "Confirm the video stream" }),
+  ).toBeVisible();
+});
+
+test("a colleague can finish registration rules while my draft stays readable", async ({
+  page,
+  context,
+}) => {
+  await openEvent(page.request);
+  const result = await call(page.request, "post", "/events", {
+    title: "Two-tab briefing",
+    description: "Draft protection",
+    timeZone: "Europe/London",
+    startsAt: "2027-03-01T18:00:00Z",
+    endsAt: "2027-03-01T19:00:00Z",
+  });
+  const event = (await result.json()) as { id: string };
+  await call(page.request, "post", `/events/${event.id}/transitions`, {
+    to: "CONFIGURING",
+  });
+  const path = `/events/${event.id}`;
+  await page.goto(path);
+  await page.getByRole("radio", { name: "Only these email domains" }).check();
+  const field = page.getByLabel("Allowed email domains");
+  await field.fill("northwind.example");
+  const colleague = await context.newPage();
+  await colleague.goto(path);
+  await colleague.getByRole("radio", { name: "Invitation only" }).check();
+  await colleague
+    .getByRole("button", { name: "Save registration rules" })
+    .click();
+  await expect(
+    colleague.getByRole("heading", { name: "Confirm the video stream" }),
+  ).toBeVisible();
+  await page.bringToFront();
+  const discard = page.getByRole("button", {
+    name: "Discard it and show the latest",
+  });
+  await expect(discard).toBeVisible({ timeout: 20_000 });
+  await expect(field).toHaveValue("northwind.example");
+  await expect(
+    page.getByRole("button", { name: "Save registration rules" }),
+  ).toBeDisabled();
+  await discard.click();
+  await expect(
+    page.getByRole("heading", { name: "Confirm the video stream" }),
+  ).toBeVisible();
+  const policy = await page.request.get(
+    `/api/v1/events/${event.id}/access-policy`,
+  );
+  expect(await policy.json()).toMatchObject({ mode: "INVITE_ONLY" });
+});
 const unique = () =>
   `${String(Date.now())}-${String(Math.floor(Math.random() * 1e6))}`;
 
@@ -63,6 +139,10 @@ test("a Manager prepares an event in Launch Control until only the stream blocks
   await expect(
     page.getByRole("heading", { name: "Autumn product launch" }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("complementary", { name: "Readiness" }),
+  ).toHaveCount(0);
+  await openAllSettings(page);
   const readiness = page.getByRole("complementary", { name: "Readiness" });
   await expect(
     readiness.getByText("No access policy has been set."),
@@ -76,8 +156,11 @@ test("a Manager prepares an event in Launch Control until only the stream blocks
   await expect(now).toContainText("Start preparing the event");
   await now.getByRole("button", { name: "Start configuring" }).click();
   // Then who may attend, with that form in the card.
+  await now.getByText(/View plan/).click();
   await expect(step).toContainText("Decide who can attend");
-  await expect(now.getByLabel("Who can register")).toBeVisible();
+  await expect(
+    now.getByRole("radio", { name: "Anyone can register" }),
+  ).toBeVisible();
 
   // A critical task, completed, in the runbook under All settings.
   await openAllSettings(page);
@@ -96,7 +179,7 @@ test("a Manager prepares an event in Launch Control until only the stream blocks
 
   // Who may register.
   // The privacy notice version has a default: choosing is enough.
-  await now.getByRole("button", { name: "Set access policy" }).click();
+  await now.getByRole("button", { name: "Save registration rules" }).click();
   await expect(
     readiness.getByText("Access policy set: anyone can register."),
   ).toBeVisible();
@@ -161,5 +244,13 @@ test("on a phone, Launch Control shows the task, not every setting", async ({
   const height = await page.evaluate(
     () => document.documentElement.scrollHeight,
   );
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    390,
+  );
+  await expect(
+    page
+      .getByRole("region", { name: "What to do now" })
+      .getByLabel("HLS playback URL"),
+  ).toBeInViewport();
   expect(height).toBeLessThan(MOST_PHONE_HEIGHT);
 });
