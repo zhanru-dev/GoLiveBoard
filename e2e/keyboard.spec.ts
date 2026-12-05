@@ -150,10 +150,9 @@ test("the golden flow works by keyboard alone, with focus always visible (NFR-6)
   await expect(
     now.getByRole("heading", { name: "Decide who can attend" }),
   ).toBeFocused();
-  const noticeVersion = now.getByLabel("Privacy notice version");
-  await expect(noticeVersion).toBeVisible();
-  await typeInto(page, noticeVersion, "2026-11");
-  await tabTo(page, page.getByRole("button", { name: "Set access policy" }));
+  const setPolicy = now.getByRole("button", { name: "Set access policy" });
+  await expect(setPolicy).toBeVisible();
+  await tabTo(page, setPolicy);
   await page.keyboard.press("Enter");
   await expect(
     page.getByText("Access policy set: anyone can register."),
@@ -200,7 +199,7 @@ test("the golden flow works by keyboard alone, with focus always visible (NFR-6)
   await typeInto(visitor, visitor.getByLabel("Name"), "Grace Hopper");
   await typeInto(visitor, visitor.getByLabel("Email address"), email);
   // The privacy notice opens and closes from the keyboard.
-  const notice = visitor.getByText("Privacy notice (version 2026-11)");
+  const notice = visitor.getByText("Privacy notice (version 1)");
   await tabTo(visitor, notice);
   await visitor.keyboard.press("Enter");
   await expect(

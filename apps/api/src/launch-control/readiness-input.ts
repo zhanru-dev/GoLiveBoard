@@ -14,7 +14,12 @@ export async function loadReadinessInput(
 ): Promise<ReadinessInput> {
   const event = await client.event.findUniqueOrThrow({
     where: { id: eventId },
-    select: { ownerUserId: true, description: true, streamUrl: true },
+    select: {
+      ownerUserId: true,
+      description: true,
+      streamUrl: true,
+      criticalChecksWaivedAt: true,
+    },
   });
   const [accessPolicy, tasks, latestStreamCheck, holdingSlate] =
     await Promise.all([
@@ -55,5 +60,6 @@ export async function loadReadinessInput(
     holdingSlateReady: holdingSlate !== null,
     hasOwner: event.ownerUserId !== null,
     hasDescription: event.description.trim() !== "",
+    criticalChecksWaived: event.criticalChecksWaivedAt !== null,
   };
 }

@@ -192,6 +192,10 @@ model Event {
   /// now"): until a check lands after it, Launch Control says it is
   /// checking. Not a change to the event, so it leaves `version` alone.
   streamCheckRequestedAt DateTime?   @map("stream_check_requested_at") @db.Timestamptz(3)
+  /// When the team confirmed the event needs no critical checks (readiness
+  /// rule version 2: an empty set of critical checks no longer passes
+  /// unconfirmed). Moot once a critical task exists.
+  criticalChecksWaivedAt DateTime?   @map("critical_checks_waived_at") @db.Timestamptz(3)
   /// Incremented by every change; clients send it back in If-Match.
   version                Int         @default(1)
   /// The last sequence number given out on each real-time channel. Taking

@@ -85,6 +85,16 @@ export class EventLaunchControlController {
     return task;
   }
 
+  @Post("critical-checks-waiver")
+  @RequireRole("MANAGER")
+  @HttpCode(204)
+  waiveCriticalChecks(
+    @CurrentActor() actor: Actor,
+    @Param("eventId", ParseUUIDPipe) eventId: string,
+  ): Promise<void> {
+    return this.runbook.waiveCriticalChecks(actor, eventId);
+  }
+
   @Get("access-policy")
   async getAccessPolicy(
     @CurrentActor() actor: Actor,

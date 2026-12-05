@@ -20,6 +20,8 @@ import {
   useState,
 } from "react";
 
+import { toast } from "sonner";
+
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
 
@@ -129,11 +131,7 @@ export function TaskCard({
             <strong className="font-medium">Then:</strong> {task.outcome}
           </p>
         )}
-        {task.canAct ? null : (
-          <p className="text-sm text-muted-foreground">
-            This is for a Manager or Owner of the workspace to do.
-          </p>
-        )}
+        {task.canAct ? null : <HandOff task={task} event={event} />}
         <p aria-live="polite" className="sr-only">
           {announcement}
         </p>
@@ -377,6 +375,45 @@ function Held({
           Discard it and show the latest
         </Button>
       )}
+    </div>
+  );
+}
+
+/**
+ * A task the viewer may not do: who to ask, and the task in words to send
+ * them (independent review, December 2026: an Analyst was told only that
+ * it was not theirs).
+ */
+function HandOff({
+  task,
+  event,
+}: Readonly<{ task: CurrentTask; event: EventDetail }>) {
+  const owner = event.owner?.name;
+  return (
+    <div className="grid gap-2 text-sm text-muted-foreground">
+      <p>
+        This is for a Manager or Owner of the workspace to do.{" "}
+        {owner === undefined
+          ? "Nobody owns this event yet: ask a Manager or Owner."
+          : `${owner} owns this event.`}
+      </p>
+      <Button
+        variant="outline"
+        size="sm"
+        className="justify-self-start"
+        onClick={() => {
+          void navigator.clipboard
+            .writeText(
+              `${event.title}: ${task.title}. ${task.reason} ${window.location.href}`,
+            )
+            .then(
+              () => toast.success("The task is copied, ready to send."),
+              () => toast.error("Could not copy the task."),
+            );
+        }}
+      >
+        Copy the task to send
+      </Button>
     </div>
   );
 }

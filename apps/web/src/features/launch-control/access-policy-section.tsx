@@ -24,6 +24,13 @@ const MODE_LABELS: Readonly<Record<AccessMode, string>> = {
   INVITE_ONLY: "Invitation only",
 };
 
+/**
+ * The version a first policy starts with (independent review, December
+ * 2026: asked for one up front, people did not know what to enter). It can
+ * be changed, under the form, when the notice changes.
+ */
+export const DEFAULT_PRIVACY_NOTICE_VERSION = "1";
+
 /** FR-AD-2: who may register. Missing policy is a hard blocker. */
 export function AccessPolicySection({
   control,
@@ -111,14 +118,16 @@ function PolicyForm({
   const [domains, setDomains] = useState(
     current?.allowedDomains.join("\n") ?? "",
   );
-  const [notice, setNotice] = useState(current?.privacyNoticeVersion ?? "");
+  const [notice, setNotice] = useState(
+    current?.privacyNoticeVersion ?? DEFAULT_PRIVACY_NOTICE_VERSION,
+  );
   const [error, setError] = useState("");
   // What is stored: the policy loaded, or what was just saved (the form
   // is clean at once, before the policy is loaded again).
   const [saved, setSaved] = useState({
     mode: current?.mode ?? "PUBLIC",
     domains: current?.allowedDomains.join("\n") ?? "",
-    notice: current?.privacyNoticeVersion ?? "",
+    notice: current?.privacyNoticeVersion ?? DEFAULT_PRIVACY_NOTICE_VERSION,
   });
   useReportDirty(
     mode !== saved.mode || domains !== saved.domains || notice !== saved.notice,
@@ -201,14 +210,21 @@ function PolicyForm({
           }}
         />
       ) : null}
-      <FormField
-        label="Privacy notice version"
-        hint="The version attendees agree to when they register."
-        value={notice}
-        onChange={(event) => {
-          setNotice(event.target.value);
-        }}
-      />
+      <details className="text-sm">
+        <summary className="cursor-pointer text-muted-foreground">
+          Privacy notice version: {notice === "" ? "none" : notice}
+        </summary>
+        <div className="mt-3">
+          <FormField
+            label="Privacy notice version"
+            hint="The version of your privacy notice that attendees agree to when they register. Change it when the notice changes."
+            value={notice}
+            onChange={(event) => {
+              setNotice(event.target.value);
+            }}
+          />
+        </div>
+      </details>
       <Button
         type="submit"
         disabled={save.isPending}

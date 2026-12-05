@@ -58,6 +58,8 @@ Stream checks count only for the URL they checked: changing the stream URL makes
 
 Rule changes create a new rule version; tests pin each version's behaviour.
 
+**Rule version 2** (December 2026, the current one) changes one thing: an event with no critical tasks no longer passes "Critical runbook tasks done" by default. It is a hard blocker ("No critical checks have been added.") until the team adds critical checks, or a Manager confirms the event needs none (`POST /events/:id/critical-checks-waiver`, recorded in `Event.criticalChecksWaivedAt` and the audit trail, once). An independent review had found that a brand-new event with an empty runbook showed "critical checks done" and could be marked ready, though nobody had thought about it. Assessments store their rule version, so ones made under version 1 still read as they were judged. The same review led to two defaults: whoever creates an event owns it unless the request names someone else (or asks for nobody with `ownerUserId: null`), and a first access policy starts at privacy notice version "1".
+
 ### 3.1 The current task
 
 Next actions are ordered by points, which is right for raising a score but not for a person preparing an event. The readiness response therefore also carries one **current task** and, while the event is being prepared, the **preparation steps**, from a second pure function, `currentTask({ status, startsAt, endsAt, now, canEdit, readiness })` (`apps/api/src/launch-control/domain/current-task.ts`):

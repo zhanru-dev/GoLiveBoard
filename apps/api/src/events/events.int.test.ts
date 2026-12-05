@@ -98,9 +98,11 @@ describe("events (FR-EV-1, FR-EV-4)", () => {
         endsAt: "2026-12-01T19:30:00.000Z",
         status: "DRAFT",
         version: 1,
-        owner: null,
         expectedAttendance: null,
       });
+      // Whoever creates an event owns it, unless the request says otherwise.
+      const me = await api.me(owner);
+      expect(event.owner?.userId).toBe(me.user.id);
       expect(event.slug).toMatch(/^product-launch-[a-z2-9]{10}$/);
       expect(response.headers.location).toBe(`/api/v1/events/${event.id}`);
       expect(response.headers.etag).toBe('"1"');
