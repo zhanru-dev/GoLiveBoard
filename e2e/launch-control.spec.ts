@@ -77,7 +77,7 @@ test("a Manager prepares an event in Launch Control until only the stream blocks
   await now.getByRole("button", { name: "Start configuring" }).click();
   // Then who may attend, with that form in the card.
   await expect(step).toContainText("Decide who can attend");
-  await expect(now.getByLabel("Privacy notice version")).toBeVisible();
+  await expect(now.getByLabel("Who can register")).toBeVisible();
 
   // A critical task, completed, in the runbook under All settings.
   await openAllSettings(page);
@@ -95,7 +95,7 @@ test("a Manager prepares an event in Launch Control until only the stream blocks
   ).toBeVisible();
 
   // Who may register.
-  await now.getByLabel("Privacy notice version").fill("2026-11");
+  // The privacy notice version has a default: choosing is enough.
   await now.getByRole("button", { name: "Set access policy" }).click();
   await expect(
     readiness.getByText("Access policy set: anyone can register."),

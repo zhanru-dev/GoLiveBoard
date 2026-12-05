@@ -125,7 +125,7 @@ export class EventsService {
     input: CreateEventRequest,
     idempotencyKey: string | undefined,
   ): Promise<CreatedEvent> {
-    if (input.ownerUserId !== null) {
+    if (input.ownerUserId !== undefined && input.ownerUserId !== null) {
       await assertWorkspaceMember(
         this.prisma,
         actor.workspaceId,
@@ -229,7 +229,10 @@ export class EventsService {
         startsAt: new Date(input.startsAt),
         endsAt: new Date(input.endsAt),
         timeZone: input.timeZone,
-        ownerUserId: input.ownerUserId,
+        // Someone answers for every new event: whoever created it, unless
+        // the request names another member or asks for nobody (null).
+        ownerUserId:
+          input.ownerUserId === undefined ? actor.userId : input.ownerUserId,
         expectedAttendance: input.expectedAttendance,
         createdAt: now,
         updatedAt: now,

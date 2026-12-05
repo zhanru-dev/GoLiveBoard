@@ -508,6 +508,17 @@ export const ROUTES: readonly RouteSpec[] = [
     response: RunbookTask,
   },
   {
+    method: "post",
+    path: "/events/{eventId}/critical-checks-waiver",
+    operationId: "waiveCriticalChecks",
+    tag: "Launch Control",
+    summary:
+      "Confirm the event needs no critical checks (readiness rule version 2)",
+    access: MANAGER,
+    params: ids("eventId"),
+    status: 204,
+  },
+  {
     method: "patch",
     path: "/runbook-tasks/{taskId}",
     operationId: "updateRunbookTask",

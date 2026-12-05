@@ -152,6 +152,11 @@ describe("event transitions (FR-EV-2, FR-LC-3)", () => {
         criterion: "STREAM_REACHABLE",
         evidence: "No stream URL has been set.",
       },
+      // Rule version 2: no critical checks blocks until confirmed.
+      {
+        criterion: "CRITICAL_TASKS_DONE",
+        evidence: "No critical checks have been added.",
+      },
       {
         criterion: "HOLDING_SLATE",
         evidence: "No holding slate has been uploaded.",
@@ -175,7 +180,7 @@ describe("event transitions (FR-EV-2, FR-LC-3)", () => {
     );
     expect(entry?.after).toEqual({
       status: "LIVE",
-      readiness: { ruleVersion: 1, score: 95 },
+      readiness: { ruleVersion: 2, score: 100 },
     });
     expect((await outboxFor(event.id)).map((m) => m.payload.to)).toEqual([
       "CONFIGURING",
@@ -298,14 +303,16 @@ describe("event transitions (FR-EV-2, FR-LC-3)", () => {
       expect(response.status).toBe(200);
       const readiness = Readiness.parse(response.body);
       expect(readiness).toMatchObject({
-        ruleVersion: 1,
+        ruleVersion: 2,
         assessedAt: clock.now().toISOString(),
-        // No critical tasks to finish (25) and a description (5).
-        score: 30,
+        // An owner (the creator) and a description; no critical checks
+        // yet, and that blocks in rule version 2.
+        score: 10,
       });
       expect(readiness.blockers.map((b) => b.criterion)).toEqual([
         "ACCESS_POLICY",
         "STREAM_REACHABLE",
+        "CRITICAL_TASKS_DONE",
         "HOLDING_SLATE",
       ]);
       expect(readiness.nextActions[0]?.section).toBe("STREAM");
@@ -318,7 +325,7 @@ describe("event transitions (FR-EV-2, FR-LC-3)", () => {
         "TO_DO",
         "TO_DO",
         "TO_DO",
-        "DONE",
+        "TO_DO",
         "TO_DO",
       ]);
       const ownView = Readiness.parse(
@@ -336,13 +343,45 @@ describe("event transitions (FR-EV-2, FR-LC-3)", () => {
       );
 
       expect(readiness.blockers).toEqual([]);
-      // Everything but an owner (5 points).
-      expect(readiness.score).toBe(95);
+      expect(readiness.score).toBe(100);
       expect(readiness.task).toMatchObject({
         kind: "MARK_READY",
         canAct: true,
+        reason: "Every check passes.",
       });
-      expect(readiness.task.reason).toContain("5 points left");
+    });
+
+    it("lets a Manager confirm an event needs no critical checks, once", async () => {
+      const owner = await api.newOwner();
+      const analyst = await memberOf(api, mailer, owner, "ANALYST");
+      const event = await createEvent(api, owner);
+      const critical = async () =>
+        Readiness.parse(
+          (await api.get(owner, `/events/${event.id}/readiness`)).body,
+        ).criteria.find(({ criterion }) => criterion === "CRITICAL_TASKS_DONE");
+      const waive = (session: TestSession) =>
+        api.send(session, "post", `/events/${event.id}/critical-checks-waiver`);
+      expect(await critical()).toMatchObject({ score: 0, blocking: true });
+
+      expect((await waive(analyst)).status).toBe(403);
+      expect((await waive(owner)).status).toBe(204);
+      expect((await waive(owner)).status).toBe(204);
+
+      expect(await critical()).toMatchObject({
+        score: 25,
+        blocking: false,
+        evidence: "The team confirmed this event needs no critical checks.",
+      });
+      const audit = await database.query<{ action: string }>(
+        "SELECT action FROM audit_entries WHERE target_id = $1 AND action = 'event.critical_checks_waived'",
+        [event.id],
+      );
+      expect(audit).toHaveLength(1);
+      const [row] = await database.query<{ version: number }>(
+        "SELECT version FROM events WHERE id = $1",
+        [event.id],
+      );
+      expect(row?.version).toBe(2);
     });
 
     it("hides other workspaces' events", async () => {

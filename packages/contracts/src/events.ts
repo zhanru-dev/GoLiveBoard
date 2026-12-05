@@ -96,7 +96,8 @@ export const CreateEventRequest = z
     startsAt: Instant,
     endsAt: Instant,
     timeZone: TimeZone,
-    ownerUserId: z.uuid().nullable().default(null),
+    /** Left out, the creator owns the event; null, nobody does yet. */
+    ownerUserId: z.uuid().nullable().optional(),
     expectedAttendance: ExpectedAttendance.nullable().default(null),
   })
   .refine((event) => Date.parse(event.endsAt) > Date.parse(event.startsAt), {

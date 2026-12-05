@@ -38,6 +38,7 @@ function aReadinessInput() {
     holdingSlateReady: true,
     hasOwner: true,
     hasDescription: true,
+    criticalChecksWaived: false,
   };
   const builder = {
     with(changes: Partial<ReadinessInput>) {
@@ -64,8 +65,11 @@ function aReadinessInput() {
   return builder;
 }
 
+/** Version 1, pinned: what events assessed under it were judged by. */
+const assessV1 = (input: ReadinessInput) => assessReadiness(input, 1);
+
 function criterion(input: ReadinessInput, name: ReadinessCriterion) {
-  const result = assessReadiness(input).criteria.find(
+  const result = assessV1(input).criteria.find(
     (candidate) => candidate.criterion === name,
   );
   if (result === undefined) {
@@ -76,7 +80,7 @@ function criterion(input: ReadinessInput, name: ReadinessCriterion) {
 
 describe("assessReadiness, rule version 1", () => {
   it("scores a fully prepared event 100 with no blockers or actions", () => {
-    const assessment = assessReadiness(aReadinessInput().build());
+    const assessment = assessV1(aReadinessInput().build());
 
     expect(assessment).toMatchObject({
       ruleVersion: 1,
@@ -95,12 +99,11 @@ describe("assessReadiness, rule version 1", () => {
   });
 
   it("has maximum scores that add up to 100", () => {
-    const { criteria } = assessReadiness(aReadinessInput().build());
+    const { criteria } = assessV1(aReadinessInput().build());
     expect(criteria.reduce((sum, c) => sum + c.maxScore, 0)).toBe(100);
   });
 
-  it("uses rule version 1 by default and refuses unknown versions", () => {
-    expect(CURRENT_RULE_VERSION).toBe(1);
+  it("refuses unknown versions", () => {
     expect(() => assessReadiness(aReadinessInput().build(), 99)).toThrow(
       "Unknown readiness rule version 99",
     );
@@ -108,7 +111,7 @@ describe("assessReadiness, rule version 1", () => {
 
   it("gives the same result for the same input", () => {
     const input = aReadinessInput().withoutAccessPolicy().build();
-    expect(assessReadiness(input)).toEqual(assessReadiness(input));
+    expect(assessV1(input)).toEqual(assessV1(input));
   });
 
   describe("ACCESS_POLICY (20 points, hard blocker)", () => {
@@ -309,7 +312,7 @@ describe("assessReadiness, rule version 1", () => {
       .build();
 
     it("lists every hard blocker with its evidence", () => {
-      expect(assessReadiness(empty).blockers).toEqual([
+      expect(assessV1(empty).blockers).toEqual([
         {
           criterion: "ACCESS_POLICY",
           evidence: "No access policy has been set.",
@@ -327,11 +330,11 @@ describe("assessReadiness, rule version 1", () => {
           evidence: "No holding slate has been uploaded.",
         },
       ]);
-      expect(assessReadiness(empty).score).toBe(0);
+      expect(assessV1(empty).score).toBe(0);
     });
 
     it("orders actions: blockers first, then by points gained, then rule order", () => {
-      expect(assessReadiness(empty).nextActions).toEqual([
+      expect(assessV1(empty).nextActions).toEqual([
         {
           criterion: "STREAM_REACHABLE",
           action: "Set the stream URL.",
@@ -378,7 +381,7 @@ describe("assessReadiness, rule version 1", () => {
     });
 
     it("suggests the missing half of owner and description", () => {
-      const actions = assessReadiness(
+      const actions = assessV1(
         aReadinessInput()
           .with({ hasOwner: true, hasDescription: false })
           .build(),
@@ -390,7 +393,7 @@ describe("assessReadiness, rule version 1", () => {
 
     it("suggests adding tasks to an empty runbook", () => {
       expect(
-        assessReadiness(aReadinessInput().withTasks().build()).nextActions,
+        assessV1(aReadinessInput().withTasks().build()).nextActions,
       ).toEqual([
         expect.objectContaining({
           action: "Add this event's tasks to the runbook.",
@@ -403,9 +406,55 @@ describe("assessReadiness, rule version 1", () => {
       const stale = aReadinessInput()
         .withStreamCheck({ checkedAt: ago(10 * MINUTE) })
         .build();
-      expect(assessReadiness(stale).nextActions[0]?.action).toBe(
+      expect(assessV1(stale).nextActions[0]?.action).toBe(
         "Check the stream now.",
       );
+    });
+  });
+});
+
+describe("assessReadiness, rule version 2", () => {
+  const critical = (input: ReadinessInput) =>
+    assessReadiness(input).criteria.find(
+      (candidate) => candidate.criterion === "CRITICAL_TASKS_DONE",
+    );
+
+  it("is the version used by default", () => {
+    expect(CURRENT_RULE_VERSION).toBe(2);
+    expect(assessReadiness(aReadinessInput().build()).ruleVersion).toBe(2);
+  });
+
+  it("judges an event with critical tasks as version 1 does, waived or not", () => {
+    for (const criticalChecksWaived of [false, true]) {
+      const input = aReadinessInput()
+        .withTasks(task("TODO", true), task("DONE"))
+        .with({ criticalChecksWaived })
+        .build();
+      expect(assessReadiness(input).criteria).toEqual(assessV1(input).criteria);
+    }
+  });
+
+  it("blocks an event with no critical tasks until the team confirms it needs none", () => {
+    const input = aReadinessInput().withTasks(task("DONE")).build();
+
+    expect(critical(input)).toEqual({
+      criterion: "CRITICAL_TASKS_DONE",
+      score: 0,
+      maxScore: 25,
+      blocking: true,
+      evidence: "No critical checks have been added.",
+    });
+    expect(assessReadiness(input).nextActions[0]).toEqual({
+      criterion: "CRITICAL_TASKS_DONE",
+      action: "Add the critical checks, or confirm the event needs none.",
+      gain: 25,
+      unblocks: true,
+      section: "RUNBOOK",
+    });
+    expect(critical({ ...input, criticalChecksWaived: true })).toMatchObject({
+      score: 25,
+      blocking: false,
+      evidence: "The team confirmed this event needs no critical checks.",
     });
   });
 });

@@ -41,6 +41,8 @@ vi.mock("./readiness-panel", async (importOriginal) => {
   };
 });
 
+const GRACE_ID = "0195f0a0-0000-7000-8000-0000000000a9";
+
 const TASK = {
   id: "0195f0a0-0000-7000-8000-0000000000f1",
   eventId: EVENT_ID,
@@ -509,10 +511,11 @@ describe("LaunchControlPage", () => {
     renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
     const user = userEvent.setup();
 
-    await user.type(
-      await screen.findByLabelText("Privacy notice version"),
-      "2026-11",
-    );
+    // A first policy starts at version 1 of the notice; this one is newer.
+    const first = await screen.findByLabelText("Privacy notice version");
+    expect(first).toHaveValue("1");
+    await user.clear(first);
+    await user.type(first, "2026-11");
     await user.click(screen.getByRole("button", { name: "Set access policy" }));
     // After the refresh the form shows the stored policy, version 1.
     await screen.findByRole("button", { name: "Save access policy" });
@@ -1023,7 +1026,7 @@ describe("LaunchControlPage", () => {
       ).toBeVisible();
       // Only what the task needs: the form, not the whole section.
       expect(
-        await within(now).findByLabelText("Privacy notice version"),
+        await within(now).findByRole("combobox", { name: "Who can register" }),
       ).toBeVisible();
       expect(
         screen.queryByRole("heading", { name: "Access policy" }),
@@ -1135,6 +1138,7 @@ describe("LaunchControlPage", () => {
       const notice = await within(now).findByLabelText(
         "Privacy notice version",
       );
+      await user.clear(notice);
       await user.type(notice, "2026-12");
       await openSettings();
       await user.click(
@@ -1231,20 +1235,95 @@ describe("LaunchControlPage", () => {
       });
     });
 
-    it("shows an Analyst the task, but not as theirs to do", async () => {
+    it("shows an Analyst the task, who owns it, and the task in words to send", async () => {
       serveEvent(
-        anEvent(),
+        anEvent({ owner: { userId: GRACE_ID, name: "Grace Hopper" } }),
         aReadiness({
           task: { ...aReadiness().task, kind: "MARK_READY", canAct: false },
         }),
       );
+      const writeText = vi.fn(() => Promise.resolve());
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: { writeText },
+      });
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, ANALYST);
 
       const now = await card();
       expect(
-        within(now).getByText(/for a Manager or Owner of the workspace to do/),
+        within(now).getByText(
+          /for a Manager or Owner of the workspace to do\. Grace Hopper owns this event\./,
+        ),
       ).toBeVisible();
       expect(screen.queryByRole("button", { name: "Mark ready" })).toBeNull();
+      await userEvent.click(
+        within(now).getByRole("button", { name: "Copy the task to send" }),
+      );
+      expect(writeText).toHaveBeenCalledWith(
+        expect.stringMatching(
+          /^Product launch: Decide who can attend\. No access policy has been set\. http/,
+        ),
+      );
+    });
+
+    it("offers the usual critical checks, or a confirmation that none are needed", async () => {
+      serveEvent(
+        anEvent(),
+        aReadiness({
+          task: {
+            kind: "FINISH_CRITICAL_TASKS",
+            title: "Finish the critical checks",
+            reason: "No critical checks have been added.",
+            outcome: "Tick each one off as it is done.",
+            canAct: true,
+            section: "RUNBOOK",
+            waiting: null,
+          },
+        }),
+      );
+      const created: unknown[] = [];
+      let waived = 0;
+      server.use(
+        http.get(`*/api/v1/events/${EVENT_ID}/runbook-tasks`, () =>
+          HttpResponse.json([{ ...TASK, isCritical: false }]),
+        ),
+        http.post(
+          `*/api/v1/events/${EVENT_ID}/runbook-tasks`,
+          async ({ request }) => {
+            created.push(await request.json());
+            return HttpResponse.json(TASK, { status: 201 });
+          },
+        ),
+        http.post(`*/api/v1/events/${EVENT_ID}/critical-checks-waiver`, () => {
+          waived += 1;
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+      const user = userEvent.setup();
+
+      const now = await card();
+      expect(
+        await within(now).findByText(/Add the usual ones, then edit them/),
+      ).toBeVisible();
+      await user.click(
+        within(now).getByRole("button", { name: "Add the usual checks" }),
+      );
+      await vi.waitFor(() => {
+        expect(created).toEqual([
+          { title: "Test the speakers' microphones", isCritical: true },
+          { title: "Rehearse the opening", isCritical: true },
+          { title: "Confirm every speaker has joined", isCritical: true },
+        ]);
+      });
+      await user.click(
+        within(now).getByRole("button", {
+          name: "This event needs no critical checks",
+        }),
+      );
+      await vi.waitFor(() => {
+        expect(waived).toBe(1);
+      });
     });
 
     it("leads a live event to the operations room", async () => {
@@ -1428,13 +1507,10 @@ describe("LaunchControlPage", () => {
         renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
         const user = userEvent.setup();
 
+        // The notice version has a default: choosing who can attend is enough.
         const now = await card();
-        await user.type(
-          await within(now).findByLabelText("Privacy notice version"),
-          "2026-12",
-        );
         await user.click(
-          within(now).getByRole("button", { name: "Set access policy" }),
+          await within(now).findByRole("button", { name: "Set access policy" }),
         );
 
         const next = await within(now).findByRole("heading", {
@@ -1469,10 +1545,16 @@ describe("LaunchControlPage", () => {
         await user.click(done);
 
         const now = await card();
-        await within(now).findByRole("heading", {
+        const next = await within(now).findByRole("heading", {
           name: "Confirm the video stream",
         });
-        expect(document.activeElement).toBe(done);
+        // The box is disabled while it saves, which drops focus to the page;
+        // that is no reason to pull the user into the card.
+        expect(next).not.toHaveFocus();
+        expect(
+          document.activeElement === done ||
+            document.activeElement === document.body,
+        ).toBe(true);
       });
 
       it("does not call a task done when it changed for another reason", async () => {

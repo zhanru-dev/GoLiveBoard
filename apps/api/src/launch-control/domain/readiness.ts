@@ -11,7 +11,7 @@ import type {
 import { timeAgo } from "./relative-time.js";
 
 /** The rule version new assessments use; stored with each assessment. */
-export const CURRENT_RULE_VERSION = 1;
+export const CURRENT_RULE_VERSION = 2;
 
 /** A stream check older than this no longer proves the stream works. */
 export const STREAM_CHECK_FRESH_MS = 5 * 60 * 1000;
@@ -39,6 +39,8 @@ export interface ReadinessInput {
   readonly holdingSlateReady: boolean;
   readonly hasOwner: boolean;
   readonly hasDescription: boolean;
+  /** The team confirmed the event needs no critical checks (version 2). */
+  readonly criticalChecksWaived: boolean;
 }
 
 export interface ReadinessAssessment {
@@ -180,6 +182,40 @@ const criticalTasksRule: Rule = ({ tasks }) => {
   );
 };
 
+/**
+ * Version 2: as version 1, except that no critical tasks passes only once
+ * the team has confirmed the event needs none (independent review,
+ * December 2026: an empty runbook showed "critical checks done" and let a
+ * brand-new event be marked ready, though nobody had thought about it).
+ */
+const criticalTasksRuleV2: Rule = (input) => {
+  const critical = input.tasks.filter((task) => task.isCritical);
+  if (critical.length > 0) {
+    return criticalTasksRule(input);
+  }
+  if (input.criticalChecksWaived) {
+    return outcome(
+      "CRITICAL_TASKS_DONE",
+      25,
+      25,
+      "The team confirmed this event needs no critical checks.",
+    );
+  }
+  return outcome(
+    "CRITICAL_TASKS_DONE",
+    25,
+    0,
+    "No critical checks have been added.",
+    {
+      blocking: true,
+      fix: {
+        action: "Add the critical checks, or confirm the event needs none.",
+        section: "RUNBOOK",
+      },
+    },
+  );
+};
+
 /** 10 points; hard blocker when missing. */
 const holdingSlateRule: Rule = ({ holdingSlateReady }) =>
   holdingSlateReady
@@ -252,8 +288,13 @@ const RULES_V1: readonly Rule[] = [
   ownerAndDescriptionRule,
 ];
 
+const RULES_V2: readonly Rule[] = RULES_V1.map((rule) =>
+  rule === criticalTasksRule ? criticalTasksRuleV2 : rule,
+);
+
 const RULES_BY_VERSION: ReadonlyMap<number, readonly Rule[]> = new Map([
   [1, RULES_V1],
+  [2, RULES_V2],
 ]);
 
 /**

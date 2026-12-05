@@ -66,7 +66,7 @@ const PREPARATION: readonly Preparation[] = [
     kind: "FINISH_CRITICAL_TASKS",
     section: "RUNBOOK",
     title: "Finish the critical checks",
-    why: "Critical runbook tasks must be done before the event can be marked ready.",
+    why: "The event can be marked ready once its critical checks are done, or once the team confirms it needs none.",
     outcome: "Tick each one off as it is done.",
   },
 ];

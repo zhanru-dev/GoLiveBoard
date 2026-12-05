@@ -45,6 +45,40 @@ export class RunbookService {
     return (await this.orderedTasks(this.prisma, eventId)).map(toRunbookTask);
   }
 
+  /**
+   * Records that the team confirmed the event needs no critical checks
+   * (readiness rule version 2). Moot once a critical task exists; asking
+   * again changes nothing.
+   */
+  async waiveCriticalChecks(actor: Actor, eventId: string): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      await lockWritableEvent(tx, actor.workspaceId, eventId);
+      const event = await tx.event.findUniqueOrThrow({
+        where: { id: eventId },
+        select: { criticalChecksWaivedAt: true },
+      });
+      if (event.criticalChecksWaivedAt !== null) {
+        return;
+      }
+      const now = this.clock.now();
+      await tx.event.update({
+        where: { id: eventId },
+        data: {
+          criticalChecksWaivedAt: now,
+          version: { increment: 1 },
+          updatedAt: now,
+        },
+      });
+      await recordAudit(tx, actor, {
+        action: "event.critical_checks_waived",
+        targetType: "event",
+        targetId: eventId,
+        eventId,
+        after: { criticalChecksWaivedAt: now.toISOString() },
+      });
+    });
+  }
+
   /** Adds a task at the end of the runbook. */
   async create(
     actor: Actor,

@@ -1345,6 +1345,44 @@
         }
       }
     },
+    "/events/{eventId}/critical-checks-waiver": {
+      "post": {
+        "operationId": "waiveCriticalChecks",
+        "tags": [
+          "Launch Control"
+        ],
+        "summary": "Confirm the event needs no critical checks (readiness rule version 2)",
+        "description": "Managers and Owners.",
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "x-required-role": "MANAGER",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/runbook-tasks/{taskId}": {
       "patch": {
         "operationId": "updateRunbookTask",
@@ -5251,7 +5289,6 @@
             "maxLength": 64
           },
           "ownerUserId": {
-            "default": null,
             "anyOf": [
               {
                 "type": "string",
