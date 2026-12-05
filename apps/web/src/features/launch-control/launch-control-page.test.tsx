@@ -1304,9 +1304,7 @@ describe("LaunchControlPage", () => {
 
       const now = await card();
       expect(
-        await within(now).findByText(
-          /No critical checks have been added\. Add/,
-        ),
+        await within(now).findByText(/Add the usual ones, then edit them/),
       ).toBeVisible();
       await user.click(
         within(now).getByRole("button", { name: "Add the usual checks" }),

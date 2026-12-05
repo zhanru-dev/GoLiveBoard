@@ -197,8 +197,8 @@ function NoCriticalChecks({
   return (
     <div className="grid gap-3">
       <p className="text-sm">
-        No critical checks have been added. Add the usual ones, then edit them
-        in the runbook, or confirm this event needs none.
+        Add the usual ones, then edit them in the runbook, or confirm this event
+        needs none:
       </p>
       <ul className="list-disc pl-5 text-sm text-muted-foreground">
         {USUAL_CHECKS.map((title) => (
