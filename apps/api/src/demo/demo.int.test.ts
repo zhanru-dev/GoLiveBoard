@@ -39,6 +39,7 @@ import {
   DEMO_SESSION_LIMIT,
 } from "./demo-workspace.js";
 import { DEMO_SEED_ATTENDEES } from "./domain/demo-activity.js";
+import { DEMO_SEED_VERSION } from "./domain/demo-seed.js";
 
 const SEED_TITLES = [
   "Autumn product launch",
@@ -166,6 +167,12 @@ describe("demo mode (FR-AUTH-5)", () => {
     });
     expect(me.memberships).toHaveLength(1);
     expect(await eventTitles(api, session)).toEqual(SEED_TITLES);
+    // Seeded from this build's seed, so a deploy does not reset it again.
+    const [workspace] = await database.query<{ demo_seed_version: number }>(
+      "SELECT demo_seed_version FROM workspaces WHERE id = $1",
+      [DEMO_WORKSPACE.id],
+    );
+    expect(workspace?.demo_seed_version).toBe(DEMO_SEED_VERSION);
   });
 
   it("seeds reports for the demo's past events, which completed", async () => {
@@ -371,6 +378,50 @@ describe("demo mode (FR-AUTH-5)", () => {
     );
     // Another workspace keeps its data.
     expect(await eventTitles(api, owner)).toEqual([realEvent.title]);
+  });
+
+  const visitorEvent = (title: string) => ({
+    title,
+    startsAt: "2027-01-10T18:00:00Z",
+    endsAt: "2027-01-10T19:00:00Z",
+    timeZone: "Europe/London",
+  });
+
+  it("lets a visitor start the demo over: every change goes, in the demo only", async () => {
+    const visitor = await demoSession(app);
+    expect(
+      (await api.send(visitor, "post", "/events", visitorEvent("Tried it")))
+        .status,
+    ).toBe(201);
+
+    expect((await api.send(visitor, "post", "/demo/reset")).status).toBe(204);
+
+    expect(await eventTitles(api, visitor)).toEqual(SEED_TITLES);
+    // Another workspace has no such route.
+    const owner = await api.newOwner();
+    expect((await api.send(owner, "post", "/demo/reset")).status).toBe(404);
+  });
+
+  it("resets the demo once for a newer seed, however often it is asked", async () => {
+    const visitor = await demoSession(app);
+    await api.send(visitor, "post", "/events", visitorEvent("Old seed"));
+    await database.query(
+      "UPDATE workspaces SET demo_seed_version = 1 WHERE id = $1",
+      [DEMO_WORKSPACE.id],
+    );
+    const seeder = app.get(DemoSeeder);
+
+    expect(await seeder.resetIfSeedChanged()).toBeGreaterThan(0);
+
+    expect(await eventTitles(api, visitor)).toEqual(SEED_TITLES);
+    const [row] = await database.query<{ demo_seed_version: number }>(
+      "SELECT demo_seed_version FROM workspaces WHERE id = $1",
+      [DEMO_WORKSPACE.id],
+    );
+    expect(row?.demo_seed_version).toBe(DEMO_SEED_VERSION);
+    await api.send(visitor, "post", "/events", visitorEvent("After it"));
+    expect(await seeder.resetIfSeedChanged()).toBeUndefined();
+    expect(await eventTitles(api, visitor)).toContain("After it");
   });
 
   it("finishes a reset after a visitor's edit that holds the event, and leaves only the seed", async () => {

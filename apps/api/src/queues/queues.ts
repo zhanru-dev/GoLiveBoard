@@ -20,6 +20,11 @@ export const MAINTENANCE_JOBS = {
   /** Restores the demo workspace to its seed (FR-AUTH-5). */
   demoReset: "demo-reset",
   /**
+   * Queued as each worker starts in demo mode: resets the demo workspace if
+   * its seed is older than the build's, once (DEMO_SEED_VERSION).
+   */
+  demoSeedRefresh: "demo-seed-refresh",
+  /**
    * Every 5 minutes: empties the storage prefixes recorded in
    * `pending_file_purges` whose upload links have expired.
    */

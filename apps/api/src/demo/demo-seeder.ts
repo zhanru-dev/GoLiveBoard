@@ -20,7 +20,11 @@ import { ObjectStorage } from "../storage/object-storage.js";
 import { DEMO_PEOPLE, DEMO_WORKSPACE } from "./demo-accounts.js";
 import { lockDemoWorkspace } from "./demo-workspace.js";
 import type { DemoActivity } from "./domain/demo-activity.js";
-import { type DemoEvent, demoSeed } from "./domain/demo-seed.js";
+import {
+  DEMO_SEED_VERSION,
+  type DemoEvent,
+  demoSeed,
+} from "./domain/demo-seed.js";
 
 /**
  * A deleted event's files are deleted again once every upload link handed
@@ -102,10 +106,39 @@ export class DemoSeeder {
    * @returns how many events were replaced
    */
   async reset(): Promise<number> {
+    return (await this.resetUnless(false)) ?? 0;
+  }
+
+  /**
+   * Resets the demo workspace if it was seeded from an older seed than this
+   * build's (DEMO_SEED_VERSION), once however many workers ask. A demo not
+   * created yet is left to the first sign-in.
+   *
+   * @returns how many events were replaced, or undefined if it was current
+   */
+  async resetIfSeedChanged(): Promise<number | undefined> {
+    return this.resetUnless(true);
+  }
+
+  private async resetUnless(current: boolean): Promise<number | undefined> {
     const passwordHash = await this.unusablePasswordHash();
     const deletedEventIds = await this.prisma.$transaction(
       async (tx) => {
         await lockDemoWorkspace(tx);
+        if (current) {
+          // Under the lock: of two workers asking at once, one resets.
+          const workspace = await tx.workspace.findUnique({
+            where: { id: DEMO_WORKSPACE.id },
+            select: { demoSeedVersion: true },
+          });
+          // No demo yet: the first visitor's sign-in seeds it (ensure).
+          if (
+            workspace === null ||
+            workspace.demoSeedVersion === DEMO_SEED_VERSION
+          ) {
+            return undefined;
+          }
+        }
         // Runbooks, policies, checks, incidents and assets go with their
         // events (ON DELETE CASCADE).
         const deleted = await tx.$queryRaw<{ id: string }[]>`
@@ -135,6 +168,9 @@ export class DemoSeeder {
       },
       { timeout: TRANSACTION_TIMEOUT_MS },
     );
+    if (deletedEventIds === undefined) {
+      return undefined;
+    }
     for (const prefix of deletedEventIds.flatMap(filePrefixesOf)) {
       await this.removeAllQuietly(prefix);
     }
@@ -156,8 +192,13 @@ export class DemoSeeder {
         id: DEMO_WORKSPACE.id,
         name: DEMO_WORKSPACE.name,
         isDemo: true,
+        demoSeedVersion: DEMO_SEED_VERSION,
       },
-      update: { name: DEMO_WORKSPACE.name, isDemo: true },
+      update: {
+        name: DEMO_WORKSPACE.name,
+        isDemo: true,
+        demoSeedVersion: DEMO_SEED_VERSION,
+      },
     });
     const people = Object.values(DEMO_PEOPLE);
     for (const person of people) {

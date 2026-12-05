@@ -45,6 +45,7 @@ import {
   RETENTION_SCHEDULER_ID,
 } from "./maintenance.consumer.js";
 import { DemoSeeder, PURGE_DELAY_MS } from "../demo/demo-seeder.js";
+import { DEMO_SEED_VERSION } from "../demo/domain/demo-seed.js";
 
 /** A PNG signature followed by filler. */
 const png = () =>
@@ -207,6 +208,33 @@ describe("the nightly demo reset (FR-AUTH-5)", () => {
       .get(MaintenanceConsumer)
       .process({ name: MAINTENANCE_JOBS.demoReset });
 
+    expect(await demoWorkspaces()).toBe(1);
+  });
+
+  it("resets a demo seeded by an older build as soon as workers start, once", async () => {
+    // A demo seeded by an older build.
+    const setup = await startWorker(true, false);
+    await setup.get(DemoSeeder).reset();
+    await database.query(
+      "UPDATE workspaces SET demo_seed_version = 1 WHERE id = $1",
+      [DEMO_WORKSPACE.id],
+    );
+    const seedVersion = async () =>
+      (
+        await database.query<{ demo_seed_version: number }>(
+          "SELECT demo_seed_version FROM workspaces WHERE id = $1",
+          [DEMO_WORKSPACE.id],
+        )
+      )[0]?.demo_seed_version;
+
+    // Several workers of the new build start together.
+    const env = { QUEUE_PREFIX: `test-${randomBytes(4).toString("hex")}` };
+    await Promise.all([
+      startWorker(true, true, { env }),
+      startWorker(true, true, { env }),
+    ]);
+
+    await expect.poll(seedVersion, { timeout: 15_000 }).toBe(DEMO_SEED_VERSION);
     expect(await demoWorkspaces()).toBe(1);
   });
 

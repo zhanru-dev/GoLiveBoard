@@ -38,7 +38,7 @@ The certificate comes from a local authority your browser does not trust yet, so
 
 **A quick tour: the demo workspace.**
 
-1. Choose **Try the demo** on the sign-in page. You are now the Manager of a shared workspace with sample events, reset every night.
+1. Choose **Try the demo** on the sign-in page. You are now the Manager of a shared workspace with sample events, reset every night; if someone has taken the guided event further than you want, **Start the demo again** in the demo guide puts it back.
 2. Open "Autumn product launch" in Launch Control. The readiness score and its blockers show what stands between the event and going live.
 3. Open the event's public page (its link is under Audience) in another browser profile, and register with any address at `northwind.example`, the domain its access policy admits. No real email is sent: once you have registered, the page links to the **demo inbox**, where the confirmation link is.
 4. Back in Launch Control, follow **What to do now**: it hands over one task at a time with only what that task needs (choose who can register, **Use the demo test stream**, upload any JPEG, PNG or WebP image as the holding slate, tick the open critical check), then **Mark ready**. Going live is the card's step from an hour before the start; before then it is under **More actions → Go live early**. Every other setting is under **All settings**. (Visitors cannot enter a stream URL of their own, because stream checks fetch whatever address is entered: docs/06, section 10.)

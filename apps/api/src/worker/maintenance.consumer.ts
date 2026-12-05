@@ -25,6 +25,7 @@ import {
 import { ReminderSender } from "../attendees/reminder-sender.js";
 import { RetentionJob } from "../attendees/retention-job.js";
 import { DemoSeeder } from "../demo/demo-seeder.js";
+import { DEMO_SEED_VERSION } from "../demo/domain/demo-seed.js";
 
 export const DEMO_RESET_SCHEDULER_ID = "demo-reset";
 export const FILE_PURGE_SCHEDULER_ID = "file-purge";
@@ -108,6 +109,17 @@ export class MaintenanceConsumer
         DEMO_RESET_SCHEDULE,
         { name: MAINTENANCE_JOBS.demoReset },
       );
+      // One job per seed version, however many workers start: a new seed
+      // shows as soon as the deploy is out, not after the next 03:00.
+      await queue?.add(
+        MAINTENANCE_JOBS.demoSeedRefresh,
+        {},
+        {
+          jobId: `${MAINTENANCE_JOBS.demoSeedRefresh}-${String(DEMO_SEED_VERSION)}`,
+          removeOnComplete: true,
+          removeOnFail: 100,
+        },
+      );
     } else {
       await queue?.removeJobScheduler(DEMO_RESET_SCHEDULER_ID);
     }
@@ -156,6 +168,19 @@ export class MaintenanceConsumer
         }
         const removedEvents = await this.seeder.reset();
         this.logger.info({ removedEvents }, "Demo workspace reset");
+        return;
+      }
+      case MAINTENANCE_JOBS.demoSeedRefresh: {
+        if (!this.config.demo.enabled) {
+          return;
+        }
+        const removedEvents = await this.seeder.resetIfSeedChanged();
+        if (removedEvents !== undefined) {
+          this.logger.info(
+            { removedEvents, seedVersion: DEMO_SEED_VERSION },
+            "Demo workspace reset for a new seed",
+          );
+        }
         return;
       }
       case MAINTENANCE_JOBS.filePurge: {

@@ -59,6 +59,9 @@ model Workspace {
   /// Days that attendee personal data is kept after an event ends.
   retentionDays               Int      @default(90) @map("retention_days")
   isDemo                      Boolean  @default(false) @map("is_demo")
+  /// The demo seed's version this workspace was last seeded from (the demo
+  /// workspace only): a deploy with a newer seed resets the demo once.
+  demoSeedVersion             Int?     @map("demo_seed_version")
   /**
    * FR-RC-2 / docs/04 section 6.2: whether `attendee.registered` webhooks
    * carry the attendee's name and address. Off by default.

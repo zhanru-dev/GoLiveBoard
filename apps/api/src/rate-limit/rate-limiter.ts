@@ -72,6 +72,22 @@ export const RATE_LIMITS = {
   },
   /** Each demo sign-in starts a session; a person needs a handful at most. */
   demoSignInPerIp: { name: "demo-sign-in:ip", limit: 20, windowMs: HOUR_MS },
+  /**
+   * Starting the shared demo over is everyone's reset: a few from one
+   * address, and a dozen an hour in all, are enough to try it again.
+   */
+  demoResetsPerIp: {
+    name: "demo-reset:ip",
+    limit: 3,
+    windowMs: HOUR_MS,
+    failClosed: true,
+  },
+  demoResetsPerWorkspace: {
+    name: "demo-reset:workspace",
+    limit: 12,
+    windowMs: HOUR_MS,
+    failClosed: true,
+  },
   /** Registrations for events, from one address (FR-AD-3). */
   registrationsPerIp: {
     name: "registration:ip",

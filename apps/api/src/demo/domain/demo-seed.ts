@@ -1,6 +1,16 @@
 import { type DemoActivity, demoActivity } from "./demo-activity.js";
 
 /** The demo workspace's three people (demo-accounts.ts). */
+
+/**
+ * The seed's version. Raise it whenever the seed changes what a visitor
+ * sees: the first worker of a deploy then resets the demo workspace once,
+ * so the new seed shows at once instead of after the next nightly reset
+ * (independent review, December 2026: a richer seed waited a night).
+ * 2: the conference that ran last week has a whole run (demo-activity.ts).
+ */
+export const DEMO_SEED_VERSION = 2;
+
 export type DemoPersonKey = "owner" | "manager" | "analyst";
 
 const HOUR_MS = 60 * 60 * 1000;
