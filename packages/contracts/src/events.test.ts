@@ -20,9 +20,15 @@ describe("CreateEventRequest", () => {
       ...valid,
       title: "Product launch",
       description: "",
-      ownerUserId: null,
       expectedAttendance: null,
     });
+  });
+
+  it("leaves the owner out unless given, so the creator owns the event", () => {
+    expect(CreateEventRequest.parse(valid)).not.toHaveProperty("ownerUserId");
+    expect(
+      CreateEventRequest.parse({ ...valid, ownerUserId: null }).ownerUserId,
+    ).toBeNull();
   });
 
   it.each([
