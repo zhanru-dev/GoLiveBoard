@@ -71,3 +71,35 @@ test("a visitor can try the demo, when it is on", async ({ page }) => {
   });
   await expect(page.getByText("Autumn product launch")).toBeVisible();
 });
+
+/**
+ * The demo shows what GoLiveBoard records: its event from last week has a
+ * report with an audience (independent review, December 2026: a richer
+ * seed had been deployed, and the live report still showed zeros until the
+ * next nightly reset). A deploy with a new seed resets the demo once, in
+ * the background, so this waits for it.
+ */
+test("the demo's event from last week has a report worth reading", async ({
+  request,
+  baseURL,
+}) => {
+  const signIn = await request.post("/api/v1/auth/demo", {
+    headers: { origin: new URL(baseURL ?? "").origin },
+  });
+  expect(signIn.status()).toBe(204);
+
+  const audience = async () => {
+    const events = (await (
+      await request.get("/api/v1/events?limit=100")
+    ).json()) as { items: { id: string; status: string }[] };
+    const completed = events.items.find(({ status }) => status === "COMPLETED");
+    if (completed === undefined) {
+      return 0;
+    }
+    const report = (await (
+      await request.get(`/api/v1/events/${completed.id}/report`)
+    ).json()) as { funnel: { registered: number; attended: number } };
+    return Math.min(report.funnel.registered, report.funnel.attended);
+  };
+  await expect.poll(audience, { timeout: 60_000 }).toBeGreaterThan(0);
+});

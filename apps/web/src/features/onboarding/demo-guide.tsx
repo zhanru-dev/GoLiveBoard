@@ -1,12 +1,27 @@
 "use client";
 
 import { EventPage } from "@goliveboard/contracts";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useSyncExternalStore } from "react";
+import { toast } from "sonner";
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { errorMessage } from "@/lib/errors";
 
 import { useMe } from "../shell/me-context";
 import { demoGuideSteps, type DemoStep } from "./demo-guide-steps";
@@ -104,8 +119,74 @@ export function DemoGuide() {
             <GuideStep key={step.id} step={step} number={index + 1} />
           ))}
         </ol>
+        <StartAgain workspaceId={workspaceId} />
       </details>
     </aside>
+  );
+}
+
+/** What the guide ticks from this browser's visits, cleared to start again. */
+const GUIDE_VISITS = [
+  "launch-control",
+  "task-done",
+  "triage",
+  "report",
+] as const;
+
+/**
+ * Starts the shared demo over (independent review, December 2026: once a
+ * visitor had taken the guided event live, the next could not prepare it
+ * until the nightly reset). It is everyone's demo, so it asks first.
+ */
+function StartAgain({ workspaceId }: Readonly<{ workspaceId: string }>) {
+  const queryClient = useQueryClient();
+  const router = useRouter();
+  const reset = useMutation({
+    mutationFn: () => api("/demo/reset", { method: "POST", workspaceId }),
+    onSuccess: async () => {
+      for (const visit of GUIDE_VISITS) {
+        forget(workspaceId, visit);
+      }
+      forget(PUBLIC, "registered");
+      await queryClient.invalidateQueries();
+      router.push("/events");
+      toast.success("The demo is back as it was. Start with step 1.");
+    },
+    onError: (failure) => toast.error(errorMessage(failure)),
+  });
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button
+          variant="link"
+          size="sm"
+          className="mt-2 px-0"
+          disabled={reset.isPending}
+        >
+          Start the demo again
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Start the demo again?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Every change made in the demo, by anyone, is undone, and its events
+            are back as they were. The demo is shared: others using it right now
+            see it start again too.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Keep it</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={() => {
+              reset.mutate();
+            }}
+          >
+            Start again
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 

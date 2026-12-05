@@ -1,8 +1,10 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OWNER, renderScreen } from "@/testing/render";
+import { router } from "@/testing/setup";
 import { server } from "@/testing/server";
 
 import { DemoGuide } from "./demo-guide";
@@ -114,5 +116,54 @@ describe("DemoGuide", () => {
       await screen.findByText("0 of 5");
       expect(guide()).toHaveAttribute("open");
     });
+  });
+});
+
+describe("starting the demo again", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    server.use(
+      http.get("*/api/v1/events", () =>
+        HttpResponse.json({ items: [], nextCursor: null }),
+      ),
+    );
+  });
+
+  it("asks first, then resets the shared demo and the guide's ticks", async () => {
+    let resets = 0;
+    server.use(
+      http.post("*/api/v1/demo/reset", () => {
+        resets += 1;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    remember(DEMO.activeWorkspace.workspaceId, "demo-guide-opened");
+    remember(DEMO.activeWorkspace.workspaceId, "task-done");
+    remember(PUBLIC, "registered");
+    renderScreen(<DemoGuide />, DEMO);
+    const user = userEvent.setup();
+
+    await user.click(
+      await screen.findByRole("button", { name: "Start the demo again" }),
+    );
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent(/others using it right now/);
+    expect(resets).toBe(0);
+    await user.click(
+      within(dialog).getByRole("button", { name: "Start again" }),
+    );
+
+    await waitFor(() => {
+      expect(router.push).toHaveBeenCalledWith("/events");
+    });
+    expect(resets).toBe(1);
+    expect(
+      window.localStorage.getItem(
+        `goliveboard:${DEMO.activeWorkspace.workspaceId}:task-done`,
+      ),
+    ).toBeNull();
+    expect(
+      window.localStorage.getItem("goliveboard:public:registered"),
+    ).toBeNull();
   });
 });

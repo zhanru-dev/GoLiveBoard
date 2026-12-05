@@ -236,6 +236,16 @@ export const ROUTES: readonly RouteSpec[] = [
   },
   {
     method: "post",
+    path: "/demo/reset",
+    operationId: "resetDemo",
+    tag: "Auth",
+    summary:
+      "Put the shared demo workspace back as seeded, for everyone (demo mode only; 3 an hour per address, 12 in all)",
+    access: MANAGER,
+    status: 204,
+  },
+  {
+    method: "post",
     path: "/auth/refresh",
     operationId: "refreshSession",
     tag: "Auth",

@@ -240,6 +240,35 @@
         }
       }
     },
+    "/demo/reset": {
+      "post": {
+        "operationId": "resetDemo",
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Put the shared demo workspace back as seeded, for everyone (demo mode only; 3 an hour per address, 12 in all)",
+        "description": "Managers and Owners.",
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "x-required-role": "MANAGER",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/auth/refresh": {
       "post": {
         "operationId": "refreshSession",
