@@ -1545,10 +1545,16 @@ describe("LaunchControlPage", () => {
         await user.click(done);
 
         const now = await card();
-        await within(now).findByRole("heading", {
+        const next = await within(now).findByRole("heading", {
           name: "Confirm the video stream",
         });
-        expect(document.activeElement).toBe(done);
+        // The box is disabled while it saves, which drops focus to the page;
+        // that is no reason to pull the user into the card.
+        expect(next).not.toHaveFocus();
+        expect(
+          document.activeElement === done ||
+            document.activeElement === document.body,
+        ).toBe(true);
       });
 
       it("does not call a task done when it changed for another reason", async () => {

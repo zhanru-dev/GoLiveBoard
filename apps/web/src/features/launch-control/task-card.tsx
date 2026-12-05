@@ -439,16 +439,31 @@ function useFocusOnChange(
   title: RefObject<HTMLHeadingElement | null>,
 ) {
   const shown = useRef(kind);
+  // Where focus last was: a control that goes away (or is disabled while
+  // it saves) leaves focus on the page itself, which says nothing about
+  // whether the user was working in the card or elsewhere.
+  const lastInCard = useRef(false);
+  useEffect(() => {
+    const follow = (event: FocusEvent) => {
+      lastInCard.current =
+        event.target instanceof Node &&
+        card.current?.contains(event.target) === true;
+    };
+    document.addEventListener("focusin", follow);
+    return () => {
+      document.removeEventListener("focusin", follow);
+    };
+  }, [card]);
   useEffect(() => {
     if (shown.current === kind) {
       return;
     }
     shown.current = kind;
     const active = document.activeElement;
+    const lost = active === null || active === document.body;
     if (
-      active === null ||
-      active === document.body ||
-      card.current?.contains(active) === true
+      card.current?.contains(active) === true ||
+      (lost && lastInCard.current)
     ) {
       title.current?.focus();
     }
