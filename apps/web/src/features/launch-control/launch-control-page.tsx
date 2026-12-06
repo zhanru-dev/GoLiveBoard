@@ -82,6 +82,12 @@ function Loaded({
   const [dirty, setDirty] = useState(false);
   const { shown, held, showLatest } = useHeldTask(readiness.data, dirty);
   const settings = useAllSettings();
+  const draft = event.status === "DRAFT";
+  const assessment = (
+    <ErrorBoundary what="the readiness panel">
+      <ReadinessPanel control={control} eventId={event.id} overview={draft} />
+    </ErrorBoundary>
+  );
   const live = event.status === "LIVE";
 
   // Each part fails on its own: one that cannot render leaves the others
@@ -178,32 +184,39 @@ function Loaded({
           </button>
         </div>
       ) : null}
-      {shown === undefined || (readiness.isError && !dirty) ? null : (
-        <ErrorBoundary what="the current task">
-          <TaskCard
-            task={shown.task}
-            steps={shown.steps}
-            score={shown.score}
-            improvements={shown.nextActions}
-            event={event}
-            move={move}
-            canEdit={control.canEdit && !readiness.isError}
-            unavailable={readiness.isError}
-            held={held}
-            onShowLatest={showLatest}
-            onShowSetting={settings.show}
-          >
-            <TaskAction
+      <div
+        className={
+          draft ? "grid min-w-0 items-start gap-4 lg:grid-cols-2" : "contents"
+        }
+      >
+        {draft && !readiness.isError ? assessment : null}
+        {shown === undefined || (readiness.isError && !dirty) ? null : (
+          <ErrorBoundary what="the current task">
+            <TaskCard
               task={shown.task}
-              control={control}
+              steps={shown.steps}
+              score={shown.score}
+              improvements={shown.nextActions}
               event={event}
-              demoStreamUrl={demoStreamUrl}
-              onDirtyChange={setDirty}
+              move={move}
+              canEdit={control.canEdit && !readiness.isError}
+              unavailable={readiness.isError}
+              held={held}
+              onShowLatest={showLatest}
               onShowSetting={settings.show}
-            />
-          </TaskCard>
-        </ErrorBoundary>
-      )}
+            >
+              <TaskAction
+                task={shown.task}
+                control={control}
+                event={event}
+                demoStreamUrl={demoStreamUrl}
+                onDirtyChange={setDirty}
+                onShowSetting={settings.show}
+              />
+            </TaskCard>
+          </ErrorBoundary>
+        )}
+      </div>
       <div className="grid gap-5">
         <div className="grid gap-8">
           {live ? (
@@ -247,9 +260,7 @@ function Loaded({
                 </a>
               ))}
             </nav>
-            <ErrorBoundary what="the readiness panel">
-              <ReadinessPanel control={control} eventId={event.id} />
-            </ErrorBoundary>
+            {draft ? null : assessment}
             {parts.map(({ key, node }) => (
               <div key={key}>{node}</div>
             ))}

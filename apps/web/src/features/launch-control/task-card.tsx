@@ -105,7 +105,10 @@ export function TaskCard({
     task.kind === "CONFIRM_STREAM" && event.streamUrl === null && task.canAct;
   const waitingForStart = task.kind === "WAIT_FOR_START";
   let guidance = task.reason;
-  if (waitingForStart) {
+  const starting = task.kind === "START_CONFIGURING";
+  if (starting) {
+    guidance = "Start configuring to see your first preparation task.";
+  } else if (waitingForStart) {
     guidance =
       "Preparation is complete. A Manager or Owner can start the broadcast when the time comes.";
   } else if (firstVideoCheck) {
@@ -147,8 +150,8 @@ export function TaskCard({
           What to do now
         </h2>
         <div className="flex flex-wrap items-start gap-x-4 text-sm sm:gap-x-6">
-          {steps.length === 0 ? null : <Plan steps={steps} />}
-          {held === undefined && !unavailable ? (
+          {steps.length > 0 && !starting ? <Plan steps={steps} /> : null}
+          {event.status !== "DRAFT" && held === undefined && !unavailable ? (
             <a
               href="#readiness-heading"
               className="inline-flex min-h-11 items-center gap-1 font-medium text-primary underline decoration-primary/40 underline-offset-4"
@@ -187,17 +190,21 @@ export function TaskCard({
         {task.outcome === "" ||
         task.waiting !== null ||
         firstVideoCheck ||
+        starting ||
         waitingForStart ? null : (
           <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
             <strong className="font-medium">Then:</strong> {task.outcome}
           </p>
         )}
-        {task.canAct ? null : <HandOff task={task} event={event} />}
+        {task.canAct ? null : (
+          <HandOff task={task} event={event} guidance={guidance} />
+        )}
         <p aria-live="polite" className="sr-only">
           {announcement}
         </p>
       </div>
       <Action task={task} event={event} move={move} to={to} />
+      {starting && steps.length > 0 ? <Plan steps={steps} /> : null}
       {task.kind === "MARK_READY" && improvements.length > 0 ? (
         <Improvements
           improvements={improvements}
@@ -466,7 +473,8 @@ function Held({
 function HandOff({
   task,
   event,
-}: Readonly<{ task: CurrentTask; event: EventDetail }>) {
+  guidance,
+}: Readonly<{ task: CurrentTask; event: EventDetail; guidance: string }>) {
   const owner = event.owner?.name;
   return (
     <div className="grid gap-2 text-sm text-muted-foreground">
@@ -483,7 +491,7 @@ function HandOff({
         onClick={() => {
           void navigator.clipboard
             .writeText(
-              `${event.title}: ${task.title}. ${task.reason} ${window.location.href}`,
+              `${event.title}: ${task.title}. ${guidance} ${window.location.href}`,
             )
             .then(
               () => toast.success("The task is copied, ready to send."),

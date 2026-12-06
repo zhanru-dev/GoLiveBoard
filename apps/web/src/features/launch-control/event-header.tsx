@@ -104,8 +104,27 @@ export function EventHeader({
   const [pagesOpen, setPagesOpen] = useState(false);
   const pagesId = useId();
   const moves = control.canEdit ? otherMoves(event, task) : [];
+  const draft = event.status === "DRAFT";
+  const pagesToggle = (
+    <button
+      type="button"
+      aria-expanded={pagesOpen}
+      aria-controls={pagesId}
+      aria-label="Event pages and timeline"
+      className="flex min-h-11 w-fit items-center gap-1.5 text-sm font-medium text-primary lg:hidden"
+      onClick={() => {
+        setPagesOpen(!pagesOpen);
+      }}
+    >
+      {draft ? "Pages" : "Event pages and timeline"}
+      <ChevronDown
+        aria-hidden="true"
+        className={cn("size-4", pagesOpen && "rotate-180")}
+      />
+    </button>
+  );
   return (
-    <header className="grid gap-1 border-b pb-4">
+    <header className={cn("grid gap-1 border-b pb-4", draft && "max-lg:pb-2")}>
       <div className="flex items-center justify-between gap-2">
         <Link
           href="/events"
@@ -113,6 +132,7 @@ export function EventHeader({
         >
           ← All events
         </Link>
+        {draft ? pagesToggle : null}
         {moves.length === 0 ? null : <MoreActions moves={moves} move={move} />}
       </div>
       <div className="flex flex-wrap items-center gap-3">
@@ -123,21 +143,7 @@ export function EventHeader({
         {formatInZone(event.startsAt, event.timeZone)} –{" "}
         {formatInZone(event.endsAt, event.timeZone)}
       </p>
-      <button
-        type="button"
-        aria-expanded={pagesOpen}
-        aria-controls={pagesId}
-        className="flex min-h-11 w-fit items-center gap-1.5 text-sm font-medium text-primary lg:hidden"
-        onClick={() => {
-          setPagesOpen(!pagesOpen);
-        }}
-      >
-        Event pages and timeline
-        <ChevronDown
-          aria-hidden="true"
-          className={cn("size-4", pagesOpen && "rotate-180")}
-        />
-      </button>
+      {draft ? null : pagesToggle}
       <div id={pagesId} className={cn("lg:block", !pagesOpen && "hidden")}>
         <EventTabs event={event} current="launch-control" />
         <details className="text-sm">

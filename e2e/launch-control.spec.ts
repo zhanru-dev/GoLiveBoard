@@ -197,11 +197,34 @@ test("a Manager prepares an event in Launch Control until only the stream blocks
   await expect(
     page.getByRole("heading", { name: "Autumn product launch" }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("complementary", { name: "Readiness" }),
-  ).toHaveCount(0);
-  await openAllSettings(page);
   const readiness = page.getByRole("complementary", { name: "Readiness" });
+  await expect(readiness).toBeInViewport({ ratio: 1 });
+  await expect(readiness.getByRole("listitem")).toHaveCount(6);
+  const settings = page.getByRole("button", { name: "All settings" });
+  await expect(settings).toHaveAttribute("aria-expanded", "false");
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 320, height: 640 },
+  ]) {
+    await page.setViewportSize(viewport);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    await expect(readiness).toBeInViewport({ ratio: 1 });
+    if (viewport.width === 390) {
+      await expect(
+        page.getByRole("button", { name: "Start configuring" }),
+      ).toBeInViewport({ ratio: 1 });
+    }
+  }
+  await readiness
+    .getByRole("button", { name: /^Show scoring details$/i })
+    .click();
+  await expect(
+    readiness.getByText("No access policy has been set."),
+  ).toBeVisible();
+  await readiness
+    .getByRole("button", { name: /^Hide scoring details$/i })
+    .click();
+  await page.setViewportSize({ width: 1280, height: 800 });
   await expect(
     readiness.getByText("No access policy has been set."),
   ).toBeVisible();

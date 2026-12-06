@@ -120,6 +120,26 @@ function serveEvent(
 }
 
 describe("LaunchControlPage", () => {
+  it("puts one scored assessment on the draft page before any settings are opened", async () => {
+    serveEvent(anEvent({ status: "DRAFT" }));
+    renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+
+    const panel = await screen.findByRole("complementary", {
+      name: "Readiness",
+    });
+    expect(within(panel).getByText("35")).toBeInTheDocument();
+    expect(
+      within(panel).getByRole("list", { name: "Criteria" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "All settings" }),
+    ).toHaveAttribute("aria-expanded", "false");
+    await openSettings();
+    expect(
+      screen.getAllByRole("complementary", { name: "Readiness" }),
+    ).toHaveLength(1);
+  });
+
   it("shows the readiness score and its evidence, but no next actions of its own", async () => {
     serveEvent();
     renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
