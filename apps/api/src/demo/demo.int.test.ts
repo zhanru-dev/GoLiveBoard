@@ -387,19 +387,56 @@ describe("demo mode (FR-AUTH-5)", () => {
     timeZone: "Europe/London",
   });
 
-  it("lets a visitor start the demo over: every change goes, in the demo only", async () => {
+  it("lets a visitor ask to start the demo over: the worker does it, every change goes, in the demo only", async () => {
     const visitor = await demoSession(app);
     expect(
       (await api.send(visitor, "post", "/events", visitorEvent("Tried it")))
         .status,
     ).toBe(201);
 
-    expect((await api.send(visitor, "post", "/demo/reset")).status).toBe(204);
+    const asked = await api.send(visitor, "post", "/demo/reset");
 
+    expect(asked.status).toBe(202);
+    const { requestedAt } = asked.body as { requestedAt: string };
+    // Not in the request: the worker has it to do (owner's walkthrough,
+    // December 2026: in the request it once hit the query timeout).
+    expect(await eventTitles(api, visitor)).toContain("Tried it");
+    const messages = await database.query<{ payload: unknown }>(
+      "SELECT payload FROM outbox_messages WHERE workspace_id = $1 AND type = 'demo.reset_requested'",
+      [DEMO_WORKSPACE.id],
+    );
+    expect(messages.map(({ payload }) => payload)).toEqual([{ requestedAt }]);
+    // What the worker's job does.
+    expect(
+      await app.get(DemoSeeder).resetRequested(new Date(requestedAt)),
+    ).toBeGreaterThan(0);
     expect(await eventTitles(api, visitor)).toEqual(SEED_TITLES);
-    // Another workspace has no such route.
+    // The visitor sees that it has.
+    const status = await api.get(visitor, "/demo/reset");
+    expect(status.status).toBe(200);
+    expect(
+      Date.parse((status.body as { resetAt: string }).resetAt),
+    ).toBeGreaterThanOrEqual(Date.parse(requestedAt));
+    // Another workspace has no such routes.
     const owner = await api.newOwner();
     expect((await api.send(owner, "post", "/demo/reset")).status).toBe(404);
+    expect((await api.get(owner, "/demo/reset")).status).toBe(404);
+  });
+
+  it("starts the demo again once for visitors who asked together", async () => {
+    const visitor = await demoSession(app);
+    const first = await api.send(visitor, "post", "/demo/reset");
+    const second = await api.send(visitor, "post", "/demo/reset");
+    const seeder = app.get(DemoSeeder);
+    const requested = (response: typeof first) =>
+      new Date((response.body as { requestedAt: string }).requestedAt);
+
+    expect(await seeder.resetRequested(requested(first))).toBeGreaterThan(0);
+    // Made once the demo had started again: the second job leaves it.
+    await api.send(visitor, "post", "/events", visitorEvent("After it"));
+    expect(await seeder.resetRequested(requested(second))).toBeUndefined();
+
+    expect(await eventTitles(api, visitor)).toContain("After it");
   });
 
   it("resets the demo once for a newer seed, however often it is asked", async () => {

@@ -62,6 +62,9 @@ model Workspace {
   /// The demo seed's version this workspace was last seeded from (the demo
   /// workspace only): a deploy with a newer seed resets the demo once.
   demoSeedVersion             Int?     @map("demo_seed_version")
+  /// When the demo workspace last finished starting again, by the database's
+  /// clock: a visitor's request is done once this is at or after it.
+  demoResetAt                 DateTime? @map("demo_reset_at") @db.Timestamptz(3)
   /**
    * FR-RC-2 / docs/04 section 6.2: whether `attendee.registered` webhooks
    * carry the attendee's name and address. Off by default.

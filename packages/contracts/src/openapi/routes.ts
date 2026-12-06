@@ -27,6 +27,8 @@ import {
   CreateRunbookTaskRequest,
   CreateWebhookEndpointRequest,
   DemoInbox,
+  DemoResetRequested,
+  DemoResetStatus,
   EventDetail,
   EventPage,
   EventReport,
@@ -240,9 +242,23 @@ export const ROUTES: readonly RouteSpec[] = [
     operationId: "resetDemo",
     tag: "Auth",
     summary:
-      "Put the shared demo workspace back as seeded, for everyone (demo mode only; 3 an hour per address, 12 in all)",
+      "Ask for the shared demo workspace to be put back as seeded, for everyone (demo mode only; 3 an hour per address, 12 in all)",
+    description:
+      "The worker resets it in the background, unless a reset finishes after this request first; it has once `GET /demo/reset` gives a `resetAt` at or after `requestedAt`.",
     access: MANAGER,
-    status: 204,
+    status: 202,
+    response: DemoResetRequested,
+  },
+  {
+    method: "get",
+    path: "/demo/reset",
+    operationId: "getDemoResetStatus",
+    tag: "Auth",
+    summary:
+      "When the shared demo workspace last finished starting again (demo mode only)",
+    access: ANALYST,
+    status: 200,
+    response: DemoResetStatus,
   },
   {
     method: "post",

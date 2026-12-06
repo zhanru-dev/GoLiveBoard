@@ -81,11 +81,14 @@ export {
   TransitionRequest,
   UpdateRunbookTaskRequest,
 } from "./launch-control.js";
+export { DemoResetRequested, DemoResetStatus } from "./demo.js";
 export { HealthCheckResult, HealthReport, LivenessReport } from "./health.js";
 export {
   AttendeeVerifiedPayload,
   CheckStreamJob,
   DemoEventsDeletedPayload,
+  DemoResetJob,
+  DemoResetRequestedPayload,
   EventTransitionedPayload,
   OutboxMessageType,
   StreamCheckRequestedPayload,

@@ -246,8 +246,8 @@
         "tags": [
           "Auth"
         ],
-        "summary": "Put the shared demo workspace back as seeded, for everyone (demo mode only; 3 an hour per address, 12 in all)",
-        "description": "Managers and Owners.",
+        "summary": "Ask for the shared demo workspace to be put back as seeded, for everyone (demo mode only; 3 an hour per address, 12 in all)",
+        "description": "The worker resets it in the background, unless a reset finishes after this request first; it has once `GET /demo/reset` gives a `resetAt` at or after `requestedAt`.\n\nManagers and Owners.",
         "security": [
           {
             "staffSession": []
@@ -260,8 +260,49 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": "Done"
+          "202": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoResetRequested"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "get": {
+        "operationId": "getDemoResetStatus",
+        "tags": [
+          "Auth"
+        ],
+        "summary": "When the shared demo workspace last finished starting again (demo mode only)",
+        "description": "Any member of the workspace.",
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "x-required-role": "ANALYST",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoResetStatus"
+                }
+              }
+            }
           },
           "default": {
             "$ref": "#/components/responses/Problem"
@@ -5525,6 +5566,39 @@
         },
         "required": [
           "messages"
+        ],
+        "additionalProperties": false
+      },
+      "DemoResetRequested": {
+        "type": "object",
+        "properties": {
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "requestedAt"
+        ],
+        "additionalProperties": false
+      },
+      "DemoResetStatus": {
+        "type": "object",
+        "properties": {
+          "resetAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "resetAt"
         ],
         "additionalProperties": false
       },

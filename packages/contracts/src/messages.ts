@@ -12,6 +12,7 @@ export const OutboxMessageType = z.enum([
   "triage.requested",
   "stream.check_requested",
   "demo.events_deleted",
+  "demo.reset_requested",
 ]);
 export type OutboxMessageType = z.infer<typeof OutboxMessageType>;
 
@@ -63,6 +64,27 @@ export const DemoEventsDeletedPayload = z.object({
   eventIds: z.array(z.uuid()).max(10_000),
 });
 export type DemoEventsDeletedPayload = z.infer<typeof DemoEventsDeletedPayload>;
+
+/**
+ * A visitor asked to start the shared demo again (`POST /demo/reset`). The
+ * worker resets it, unless a reset finished after `requestedAt`: of several
+ * visitors asking at once, the demo starts again once. Both times are read
+ * from the database's clock.
+ */
+export const DemoResetRequestedPayload = z.object({
+  requestedAt: z.iso.datetime(),
+});
+export type DemoResetRequestedPayload = z.infer<
+  typeof DemoResetRequestedPayload
+>;
+
+/**
+ * Data of a `demo-reset` job on the maintenance queue: empty from the
+ * nightly schedule, which always resets; a visitor's request carries when
+ * it was made.
+ */
+export const DemoResetJob = DemoResetRequestedPayload.partial();
+export type DemoResetJob = z.infer<typeof DemoResetJob>;
 
 /**
  * Data of a `check` job on the stream-checks queue. `slot` is the time the

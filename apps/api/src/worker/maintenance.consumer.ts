@@ -4,7 +4,7 @@ import {
   type OnApplicationBootstrap,
   type OnApplicationShutdown,
 } from "@nestjs/common";
-import { DemoEventsDeletedPayload } from "@goliveboard/contracts";
+import { DemoEventsDeletedPayload, DemoResetJob } from "@goliveboard/contracts";
 import { type Job, type Queue, Worker } from "bullmq";
 import { InjectPinoLogger, PinoLogger } from "nestjs-pino";
 
@@ -166,8 +166,22 @@ export class MaintenanceConsumer
         if (!this.config.demo.enabled) {
           return;
         }
-        const removedEvents = await this.seeder.reset();
-        this.logger.info({ removedEvents }, "Demo workspace reset");
+        const { requestedAt } = DemoResetJob.parse(job.data ?? {});
+        // The nightly schedule's job carries nothing: it always resets.
+        if (requestedAt === undefined) {
+          const removedEvents = await this.seeder.reset();
+          this.logger.info({ removedEvents }, "Demo workspace reset");
+          return;
+        }
+        const removedEvents = await this.seeder.resetRequested(
+          new Date(requestedAt),
+        );
+        this.logger.info(
+          { removedEvents, requestedAt },
+          removedEvents === undefined
+            ? "Demo reset request already met by a later reset"
+            : "Demo workspace reset on request",
+        );
         return;
       }
       case MAINTENANCE_JOBS.demoSeedRefresh: {

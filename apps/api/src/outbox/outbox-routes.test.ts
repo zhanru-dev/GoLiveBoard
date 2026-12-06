@@ -36,6 +36,22 @@ describe("routeOutboxMessage", () => {
     });
   });
 
+  it("turns a visitor's request to start the demo again into a reset job that carries when it was made", () => {
+    const requestedAt = "2026-12-06T18:00:00.000Z";
+    expect(
+      routeOutboxMessage({
+        id,
+        type: "demo.reset_requested",
+        payload: { requestedAt },
+      }),
+    ).toEqual({
+      queue: "maintenance",
+      name: "demo-reset",
+      data: { requestedAt },
+      jobId: `outbox-${id}`,
+    });
+  });
+
   it.each(["event.transitioned", "attendee.verified"])(
     "turns %s into a webhook fan-out keyed by the message",
     (type) => {

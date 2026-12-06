@@ -17,7 +17,10 @@ export const STREAM_CHECK_JOBS = {
 export const MAINTENANCE_QUEUE = "maintenance";
 
 export const MAINTENANCE_JOBS = {
-  /** Restores the demo workspace to its seed (FR-AUTH-5). */
+  /**
+   * Restores the demo workspace to its seed (FR-AUTH-5): nightly, and for a
+   * visitor's request (`demo.reset_requested`, DemoResetJob).
+   */
   demoReset: "demo-reset",
   /**
    * Queued as each worker starts in demo mode: resets the demo workspace if
