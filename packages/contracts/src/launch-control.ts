@@ -208,11 +208,25 @@ export const CurrentTask = z.object({
 });
 export type CurrentTask = z.infer<typeof CurrentTask>;
 
+/** A step that must be done before another one can be. */
+export const StepNeed = z.object({
+  kind: CurrentTaskKind,
+  title: z.string(),
+});
+export type StepNeed = z.infer<typeof StepNeed>;
+
 /** One step of preparing an event, in order, while it is being prepared. */
 export const PreparationStep = z.object({
   kind: CurrentTaskKind,
   title: z.string(),
   state: z.enum(["DONE", "CURRENT", "TO_DO"]),
+  /**
+   * The Launch Control section where the step is done, so it can be opened
+   * and changed at any time; null for a move (marking the event ready).
+   */
+  section: ReadinessSection.nullable(),
+  /** What must be done first, in order; empty unless the step is locked. */
+  needs: z.array(StepNeed),
 });
 export type PreparationStep = z.infer<typeof PreparationStep>;
 

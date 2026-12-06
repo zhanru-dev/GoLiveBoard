@@ -281,12 +281,9 @@ test("a Manager prepares an event in Launch Control until only the stream blocks
 
   // The current task card leads: first, start preparing the event.
   const now = page.getByRole("region", { name: "What to do now" });
-  const step = now
-    .getByRole("list", { name: "Preparation steps" })
-    .locator('[aria-current="step"]');
+  const steps = page.getByRole("navigation", { name: "Preparation steps" });
+  const step = steps.locator('[aria-current="step"]');
   await expect(now).toContainText("Start preparing the event");
-  // A plan opened in the draft stays open when the first task arrives.
-  await now.getByText(/View plan/).click();
   await now.getByRole("button", { name: "Start configuring" }).click();
   // Then who may attend, with that form in the card.
   await expect(step).toContainText("Decide who can attend");
@@ -340,6 +337,28 @@ test("a Manager prepares an event in Launch Control until only the stream blocks
     readiness.getByText("1 hard blocker must be resolved", { exact: false }),
   ).toBeVisible();
   await expect(step).toContainText("Confirm the video stream");
+
+  // Every step is a click away (the owner's walkthrough, December 2026): a
+  // finished one opens in the editor, with the way back at its top.
+  await steps.getByRole("button", { name: /^Decide who can attend/ }).click();
+  const access = page.getByRole("region", { name: "Decide who can attend" });
+  await expect(
+    access.getByRole("radio", { name: "Anyone can register" }),
+  ).toBeChecked();
+  await expect(now).toBeHidden();
+  await access
+    .getByRole("button", {
+      name: "Back to the current step: Confirm the video stream",
+    })
+    .click();
+  await expect(
+    now.getByRole("heading", { name: "Confirm the video stream" }),
+  ).toBeFocused();
+  // A locked step says in the list what it needs, and leaves the editor be.
+  await steps.getByRole("button", { name: /^Mark the event ready/ }).click();
+  await expect(steps).toContainText("Confirm the video stream (current step)");
+  await expect(now.getByLabel("Video playback link")).toBeVisible();
+
   await page.getByRole("button", { name: "More actions" }).click();
   await expect(
     page.getByRole("group", { name: "Other changes of status" }),
