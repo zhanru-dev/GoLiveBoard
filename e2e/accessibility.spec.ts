@@ -16,7 +16,7 @@ test("the report filter has its enabled contrast as soon as dates arrive", async
   page,
 }) => {
   await openEvent(page.request);
-  const dates = Promise.withResolvers<void>();
+  const dates = Promise.withResolvers<undefined>();
   await page.route("**/api/v1/reports/overview", async (route) => {
     await dates.promise;
     await route.continue();
@@ -36,10 +36,10 @@ test("the report filter has its enabled contrast as soon as dates arrive", async
         }),
       };
     });
-    dates.resolve();
+    dates.resolve(undefined);
     expect(await opacity.evaluate((sample) => sample.enabled)).toBe("1");
   } finally {
-    dates.resolve();
+    dates.resolve(undefined);
   }
 });
 
