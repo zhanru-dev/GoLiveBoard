@@ -7730,12 +7730,64 @@
                     "CURRENT",
                     "TO_DO"
                   ]
+                },
+                "section": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "ACCESS_POLICY",
+                        "STREAM",
+                        "RUNBOOK",
+                        "HOLDING_SLATE",
+                        "DETAILS"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "needs": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "START_CONFIGURING",
+                          "SET_ACCESS_POLICY",
+                          "CONFIRM_STREAM",
+                          "UPLOAD_HOLDING_SLATE",
+                          "FINISH_CRITICAL_TASKS",
+                          "MARK_READY",
+                          "WAIT_FOR_START",
+                          "GO_LIVE",
+                          "RUN_LIVE",
+                          "COMPLETE_EVENT",
+                          "READ_REPORT",
+                          "NOTHING"
+                        ]
+                      },
+                      "title": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "title"
+                    ],
+                    "additionalProperties": false
+                  }
                 }
               },
               "required": [
                 "kind",
                 "title",
-                "state"
+                "state",
+                "section",
+                "needs"
               ],
               "additionalProperties": false
             }

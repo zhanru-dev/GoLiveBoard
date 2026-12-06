@@ -75,6 +75,7 @@ export {
   ReadinessCriterion,
   ReadinessSection,
   RunbookTask,
+  StepNeed,
   TaskStatus,
   TaskWaiting,
   TransitionRequest,

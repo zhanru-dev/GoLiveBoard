@@ -5,6 +5,7 @@ import type {
   PreparationStep,
   ReadinessCriterion,
   ReadinessSection,
+  StepNeed,
 } from "@goliveboard/contracts";
 
 import type { ReadinessAssessment } from "./readiness.js";
@@ -72,6 +73,7 @@ const PREPARATION: readonly Preparation[] = [
 ];
 
 const MARK_READY_TITLE = "Mark the event ready";
+const START_TITLE = "Start preparing the event";
 
 export interface CurrentTaskInput {
   readonly status: EventStatus;
@@ -123,18 +125,45 @@ export function currentTask(input: CurrentTaskInput): CurrentWork {
     return task.kind === kind ? "CURRENT" : "TO_DO";
   };
   const steps: PreparationStep[] = [
-    ...PREPARATION.map(({ criterion, kind, title }): PreparationStep => ({
-      kind,
-      title,
-      state: state(!blocked.has(criterion), kind),
-    })),
+    // The preparation steps do not depend on each other: any of them can be
+    // opened and changed at any time, so none is locked.
+    ...PREPARATION.map(
+      ({ criterion, kind, title, section }): PreparationStep => ({
+        kind,
+        title,
+        state: state(!blocked.has(criterion), kind),
+        section,
+        needs: [],
+      }),
+    ),
     {
       kind: "MARK_READY",
       title: MARK_READY_TITLE,
       state: state(input.status === "READY", "MARK_READY"),
+      section: null,
+      needs: markReadyNeeds(input.status, blocked),
     },
   ];
   return { task, steps };
+}
+
+/**
+ * What marking the event ready waits for: a draft is prepared first, and
+ * every blocker cleared. A ready event has done it already.
+ */
+function markReadyNeeds(
+  status: EventStatus,
+  blocked: ReadonlyMap<ReadinessCriterion, string>,
+): StepNeed[] {
+  if (status !== "DRAFT" && status !== "CONFIGURING") {
+    return [];
+  }
+  const clear = PREPARATION.filter(({ criterion }) =>
+    blocked.has(criterion),
+  ).map(({ kind, title }): StepNeed => ({ kind, title }));
+  return status === "DRAFT"
+    ? [{ kind: "START_CONFIGURING", title: START_TITLE }, ...clear]
+    : clear;
 }
 
 type StepState = PreparationStep["state"];
@@ -203,7 +232,7 @@ function taskFor(
     case "DRAFT":
       return act(
         "START_CONFIGURING",
-        "Start preparing the event",
+        START_TITLE,
         "A draft is not scored yet: preparing it turns on the readiness score and shows what blocks going live.",
         "Launch Control then hands you each step in turn.",
       );

@@ -32,6 +32,9 @@ import { CONFIRM } from "./event-header";
 import { SECTION_IDS } from "./readiness-panel";
 import type { Move } from "./use-move";
 
+/** The id of the current task's title, to move focus back to it. */
+export const CURRENT_TASK_TITLE_ID = "current-task-title";
+
 /** The tasks done by moving the event on, and where they move it. */
 const MOVES: Partial<Readonly<Record<CurrentTaskKind, EventStatus>>> = {
   START_CONFIGURING: "CONFIGURING",
@@ -59,9 +62,9 @@ function offeredMove(
 }
 
 /**
- * The one thing to do now, with why and what follows, and while the event
- * is being prepared, the steps and where it is in them (docs/03, section
- * 3.1). A task done in a section brings that section into the card.
+ * The one thing to do now, with why and what follows (docs/03, section
+ * 3.1). A task done in a section brings that section's form into the card.
+ * The steps are beside it (step-list.tsx).
  */
 export function TaskCard({
   task,
@@ -128,6 +131,7 @@ export function TaskCard({
   const taskTitle = (
     <h3
       ref={title}
+      id={CURRENT_TASK_TITLE_ID}
       tabIndex={-1}
       className="rounded-md text-2xl leading-tight font-semibold tracking-tight sm:text-3xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
     >
@@ -187,7 +191,6 @@ export function TaskCard({
         )}
         {starting && <Action task={task} event={event} move={move} to={to} />}
         <div className="flex flex-wrap items-start gap-x-4 text-sm sm:gap-x-6">
-          {steps.length === 0 ? null : <Plan steps={steps} />}
           {event.status !== "DRAFT" && held === undefined && !unavailable ? (
             <a
               href="#readiness-heading"
@@ -350,67 +353,6 @@ function Improvements({
         ))}
       </ul>
     </div>
-  );
-}
-
-const STATE_WORDS: Readonly<Record<PreparationStep["state"], string>> = {
-  DONE: "done",
-  CURRENT: "now",
-  TO_DO: "to do",
-};
-
-function Plan({ steps }: Readonly<{ steps: readonly PreparationStep[] }>) {
-  const index = steps.findIndex((step) => step.state === "CURRENT");
-  return (
-    <details className="min-w-0 text-sm">
-      <summary className="w-fit cursor-pointer py-3 font-medium">
-        View plan ·{" "}
-        {index < 0
-          ? `${String(steps.filter((s) => s.state === "DONE").length)} of ${String(steps.length)} complete`
-          : `Step ${String(index + 1)} of ${String(steps.length)}`}
-      </summary>
-      <Steps steps={steps} />
-    </details>
-  );
-}
-
-function Steps({ steps }: Readonly<{ steps: readonly PreparationStep[] }>) {
-  return (
-    <ol
-      aria-label="Preparation steps"
-      className="grid gap-2 border-t pt-4 text-sm"
-    >
-      {steps.map((step, index) => (
-        <li
-          key={step.kind}
-          aria-current={step.state === "CURRENT" ? "step" : undefined}
-          className={cn(
-            "flex items-center gap-2",
-            step.state === "DONE" && "text-success",
-            step.state === "CURRENT" && "font-semibold",
-            step.state === "TO_DO" && "text-subtle-foreground",
-          )}
-        >
-          <span
-            aria-hidden="true"
-            className={cn(
-              "figures flex size-5 shrink-0 items-center justify-center rounded-full text-xs",
-              step.state === "DONE" && "bg-success-soft",
-              step.state === "CURRENT" && "bg-foreground text-background",
-              step.state === "TO_DO" && "bg-secondary",
-            )}
-          >
-            {step.state === "DONE" ? (
-              <Check className="size-3" strokeWidth={3} />
-            ) : (
-              index + 1
-            )}
-          </span>
-          {step.title}
-          <span className="sr-only"> ({STATE_WORDS[step.state]})</span>
-        </li>
-      ))}
-    </ol>
   );
 }
 

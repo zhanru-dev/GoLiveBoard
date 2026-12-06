@@ -1088,6 +1088,222 @@ describe("LaunchControlPage", () => {
     }
   });
 
+  describe("the steps beside the task (owner's walkthrough, December 2026)", () => {
+    const stepList = () =>
+      screen.findByRole("navigation", { name: "Preparation steps" });
+    const STATES: Partial<Record<CurrentTaskKind, PreparationStep["state"]>> = {
+      SET_ACCESS_POLICY: "TO_DO",
+      CONFIRM_STREAM: "CURRENT",
+    };
+    /** The stream is current; who may attend is still to do. */
+    const streamNow = (accessDone = false) =>
+      aReadiness({
+        task: {
+          kind: "CONFIRM_STREAM",
+          title: "Confirm the video stream",
+          reason: "No stream check has succeeded in the last 5 minutes.",
+          outcome: "GoLiveBoard keeps checking it by itself.",
+          canAct: true,
+          section: "STREAM",
+          waiting: null,
+        },
+        steps: aReadiness().steps.map((step) => {
+          if (step.kind === "MARK_READY") {
+            return {
+              ...step,
+              needs: [
+                ...(accessDone
+                  ? []
+                  : [
+                      {
+                        kind: "SET_ACCESS_POLICY" as const,
+                        title: "Decide who can attend",
+                      },
+                    ]),
+                { kind: "CONFIRM_STREAM", title: "Confirm the video stream" },
+              ],
+            };
+          }
+          const state =
+            accessDone && step.kind === "SET_ACCESS_POLICY"
+              ? "DONE"
+              : (STATES[step.kind] ?? step.state);
+          return { ...step, state };
+        }),
+      });
+
+    it("opens a finished step in the editor, and comes back to the current one as it was left", async () => {
+      serveEvent();
+      renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+      const now = await screen.findByRole("region", { name: "What to do now" });
+      await userEvent.click(
+        await within(now).findByRole("radio", { name: "Invitation only" }),
+      );
+
+      await userEvent.click(
+        within(await stepList()).getByRole("button", {
+          name: /^Confirm the video stream/,
+        }),
+      );
+
+      const stream = screen.getByRole("region", {
+        name: "Confirm the video stream",
+      });
+      expect(
+        within(stream).getByRole("heading", {
+          name: "Confirm the video stream",
+        }),
+      ).toHaveFocus();
+      const link = await within(stream).findByLabelText("Video playback link");
+      expect(link).toBeVisible();
+      // Done before it was opened: nothing to announce.
+      expect(within(stream).queryByText(/^Done: /)).toBeNull();
+      expect(
+        screen.queryByRole("region", { name: "What to do now" }),
+      ).toBeNull();
+      await userEvent.clear(link);
+      await userEvent.type(link, "https://video.example.org/live.m3u8");
+
+      await userEvent.click(
+        within(stream).getByRole("button", {
+          name: "Back to the current step: Decide who can attend",
+        }),
+      );
+      const back = screen.getByRole("region", { name: "What to do now" });
+      expect(
+        within(back).getByRole("heading", { name: "Decide who can attend" }),
+      ).toHaveFocus();
+      // What was chosen before is still there.
+      expect(
+        within(back).getByRole("radio", { name: "Invitation only" }),
+      ).toBeChecked();
+      expect(
+        screen.queryByRole("region", { name: "Confirm the video stream" }),
+      ).toBeNull();
+      // So is what was typed in the step opened before.
+      await userEvent.click(
+        within(await stepList()).getByRole("button", {
+          name: /^Confirm the video stream/,
+        }),
+      );
+      expect(screen.getByLabelText("Video playback link")).toHaveValue(
+        "https://video.example.org/live.m3u8",
+      );
+    });
+
+    it("says in the list what a locked step needs, and leaves the current step in the editor", async () => {
+      serveEvent();
+      renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+      const list = await stepList();
+      const ready = within(list).getByRole("button", {
+        name: "Mark the event ready: to do, locked",
+      });
+      expect(ready).toHaveAttribute("aria-expanded", "false");
+      expect(
+        within(list).getByText("This needs one thing first:"),
+      ).not.toBeVisible();
+
+      await userEvent.click(ready);
+
+      expect(ready).toHaveAttribute("aria-expanded", "true");
+      expect(
+        within(list).getByText("This needs one thing first:").closest("div"),
+      ).toHaveTextContent("Decide who can attend (current step)");
+      const now = screen.getByRole("region", { name: "What to do now" });
+      expect(
+        within(now).getByRole("heading", { name: "Decide who can attend" }),
+      ).toBeVisible();
+      // The need that is the current step goes back to it.
+      await userEvent.click(
+        within(list).getByRole("button", { name: "Decide who can attend" }),
+      );
+      expect(
+        within(now).getByRole("heading", { name: "Decide who can attend" }),
+      ).toHaveFocus();
+    });
+
+    it("opens what a locked step needs, and once it is done there, offers the current step", async () => {
+      const readiness = streamNow();
+      serveEvent(anEvent(), readiness);
+      let answer = readiness;
+      server.use(
+        http.get(`*/api/v1/events/${EVENT_ID}/readiness`, () =>
+          HttpResponse.json(answer),
+        ),
+        http.put(`*/api/v1/events/${EVENT_ID}/access-policy`, () => {
+          answer = streamNow(true);
+          return HttpResponse.json({
+            mode: "PUBLIC",
+            allowedDomains: [],
+            privacyNoticeVersion: "2026-12",
+            version: 1,
+            updatedAt: "2026-11-13T09:00:00.000Z",
+          });
+        }),
+      );
+      renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+      const list = await stepList();
+      await userEvent.click(
+        within(list).getByRole("button", { name: /^Mark the event ready/ }),
+      );
+      expect(
+        within(list).getByText("This needs 2 things first:").closest("div"),
+      ).toHaveTextContent(
+        "Decide who can attendConfirm the video stream (current step)",
+      );
+
+      await userEvent.click(
+        within(list).getByRole("button", { name: "Decide who can attend" }),
+      );
+
+      const access = screen.getByRole("region", {
+        name: "Decide who can attend",
+      });
+      expect(
+        within(access).getByRole("button", {
+          name: "Back to the current step: Confirm the video stream",
+        }),
+      ).toBeVisible();
+      await userEvent.click(
+        await within(access).findByRole("button", {
+          name: "Save registration rules",
+        }),
+      );
+      expect(
+        await within(access).findByText("Done: Decide who can attend."),
+      ).toBeVisible();
+      await userEvent.click(
+        within(access).getByRole("button", {
+          name: "Continue with: Confirm the video stream",
+        }),
+      );
+      expect(
+        within(
+          screen.getByRole("region", { name: "What to do now" }),
+        ).getByRole("heading", { name: "Confirm the video stream" }),
+      ).toHaveFocus();
+    });
+
+    it("folds into one line that says where the event is, and folds again once a step is chosen", async () => {
+      serveEvent();
+      renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+      const fold = within(await stepList()).getByRole("button", {
+        name: "Step 1 of 5: Decide who can attend",
+      });
+      expect(fold).toHaveAttribute("aria-expanded", "false");
+
+      await userEvent.click(fold);
+      expect(fold).toHaveAttribute("aria-expanded", "true");
+      await userEvent.click(
+        within(await stepList()).getByRole("button", {
+          name: /^Confirm the video stream/,
+        }),
+      );
+
+      expect(fold).toHaveAttribute("aria-expanded", "false");
+    });
+  });
+
   describe("the current task card", () => {
     const card = () => screen.findByRole("region", { name: "What to do now" });
 
@@ -1109,15 +1325,15 @@ describe("LaunchControlPage", () => {
       expect(
         screen.queryByRole("heading", { name: "Access policy" }),
       ).toBeNull();
-      await userEvent.click(within(now).getByText(/View plan/));
-      const steps = within(now).getByRole("list", {
+      // The steps are beside the card, the current one marked and shown.
+      const steps = screen.getByRole("navigation", {
         name: "Preparation steps",
       });
       expect(
         within(steps)
           .getAllByRole("listitem")
           .find((item) => item.getAttribute("aria-current") === "step"),
-      ).toHaveTextContent("Decide who can attend (now)");
+      ).toHaveTextContent(/Decide who can attend.*: now, shown/);
       // Every section waits in All settings, closed.
       const settings = screen.getByRole("button", { name: "All settings" });
       expect(settings).toHaveAttribute("aria-expanded", "false");

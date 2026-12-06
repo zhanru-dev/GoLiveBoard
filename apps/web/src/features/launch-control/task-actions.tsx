@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  type CurrentTask,
+  type CurrentTaskKind,
   type EventDetail,
   RunbookTask,
 } from "@goliveboard/contracts";
@@ -25,14 +25,15 @@ import type { LaunchControl } from "./use-launch-control";
  * in All settings, apart from this.
  */
 export function TaskAction({
-  task,
+  kind,
   control,
   event,
   demoStreamUrl,
   onDirtyChange,
   onShowSetting,
 }: Readonly<{
-  task: CurrentTask;
+  /** The task, or a step opened from the step list (step-list.tsx). */
+  kind: CurrentTaskKind;
   control: LaunchControl;
   event: EventDetail;
   demoStreamUrl?: string;
@@ -41,7 +42,7 @@ export function TaskAction({
   /** Opens All settings at a section. */
   onShowSetting: (section: string) => void;
 }>) {
-  switch (task.kind) {
+  switch (kind) {
     case "SET_ACCESS_POLICY":
       return (
         <AccessPolicyEditor
@@ -86,7 +87,7 @@ export function TaskAction({
     case "NOTHING":
       return null;
     default:
-      return task.kind satisfies never;
+      return kind satisfies never;
   }
 }
 
@@ -111,6 +112,9 @@ function CriticalChecks({
       {none ? <NoCriticalChecks control={control} event={event} /> : null}
       {tasks.isPending ? <p role="status">Loading the runbook…</p> : null}
       {tasks.isError ? <p role="alert">Could not load the runbook.</p> : null}
+      {tasks.isSuccess && !none && open.length === 0 ? (
+        <p className="text-sm">Every critical check is done.</p>
+      ) : null}
       {open.length === 0 ? null : (
         <ul aria-label="Open critical checks" className="grid gap-2">
           {open.map((task) => (
