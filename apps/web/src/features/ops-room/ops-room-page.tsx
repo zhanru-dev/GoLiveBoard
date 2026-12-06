@@ -20,6 +20,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { timeInZone } from "@/lib/time";
+import { useStreamPolicy } from "@/lib/navigation";
 
 import { MinuteChart } from "../charts/minute-chart";
 import { EventTabs } from "../events/event-tabs";
@@ -56,6 +57,7 @@ export function OpsRoomPage({ eventId }: Readonly<{ eventId: string }>) {
   const { room, connection, retry } = useLiveOps(eventId);
   // The event as Launch Control has it: its stream, and what the viewer may do.
   const control = useLaunchControl(eventId);
+  useStreamPolicy();
   const { workspaceId } = useMe().activeWorkspace;
   // For the getting-started checklist: this browser has seen an ops room.
   useEffect(() => {

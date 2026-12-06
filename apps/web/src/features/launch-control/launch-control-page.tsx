@@ -17,6 +17,7 @@ import {
 } from "react";
 
 import { ApiError } from "@/lib/api";
+import { goTo } from "@/lib/navigation";
 
 import { remember } from "../onboarding/visits";
 
@@ -415,7 +416,7 @@ function useLiveInteractionInOpsRoom(event: EventDetail) {
       event.status === "LIVE" &&
       window.location.hash === "#live-interaction"
     ) {
-      router.replace(`/events/${event.id}/live`);
+      goTo(router, `/events/${event.id}/live`, { replace: true });
     }
   }, [event.status, event.id, router]);
 }

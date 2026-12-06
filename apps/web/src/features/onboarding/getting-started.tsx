@@ -7,6 +7,7 @@ import Link from "next/link";
 import { z } from "zod";
 
 import { api } from "@/lib/api";
+import { PageLink } from "@/components/page-link";
 
 import { useMe } from "../shell/me-context";
 import { gettingStartedSteps, type Step } from "./steps";
@@ -198,8 +199,8 @@ function StepLink({
       <span className="sr-only"> (opens in a new tab)</span>
     </a>
   ) : (
-    <Link href={step.href} onClick={onOpen} className={className}>
+    <PageLink href={step.href} onClick={onOpen} className={className}>
       {step.action}
-    </Link>
+    </PageLink>
   );
 }

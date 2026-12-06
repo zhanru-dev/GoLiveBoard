@@ -20,10 +20,16 @@ import {
 import { OWNER, renderScreen } from "@/testing/render";
 import { FakeRealtimeConnection, fakeRealtimeModule } from "@/testing/live";
 import { server } from "@/testing/server";
+import { loadDocument } from "@/lib/document";
 import { router } from "@/testing/setup";
 
 import { LaunchControlPage } from "./launch-control-page";
 import type * as ReadinessPanelModule from "./readiness-panel";
+
+vi.mock("@/lib/document", () => ({
+  loadDocument: vi.fn(),
+  reloadDocument: vi.fn(),
+}));
 
 vi.mock("@/features/live/realtime-connection", () => fakeRealtimeModule());
 
@@ -1491,7 +1497,7 @@ describe("LaunchControlPage", () => {
       expect(
         screen.queryByText("Chat and Q&A", { selector: "summary" }),
       ).toBeNull();
-      expect(router.replace).not.toHaveBeenCalled();
+      expect(loadDocument).not.toHaveBeenCalled();
 
       // Looked for among the settings, they are there too.
       await openSettings();
@@ -1512,8 +1518,9 @@ describe("LaunchControlPage", () => {
         renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
 
         await vi.waitFor(() => {
-          expect(router.replace).toHaveBeenCalledWith(
+          expect(loadDocument).toHaveBeenCalledWith(
             `/events/${EVENT_ID}/live`,
+            { replace: true },
           );
         });
       } finally {
@@ -1563,6 +1570,7 @@ describe("LaunchControlPage", () => {
         expect(moves).toEqual([{ to: "READY" }]);
       });
       expect(router.push).not.toHaveBeenCalled();
+      expect(loadDocument).not.toHaveBeenCalled();
     });
 
     it("shows an Analyst the task, who owns it, and the task in words to send", async () => {
@@ -1749,9 +1757,12 @@ describe("LaunchControlPage", () => {
       await vi.waitFor(() => {
         expect(moves).toEqual([{ to: "LIVE" }]);
       });
-      // Live, the event is run from its operations room.
+      // Live, the event is run from its operations room, loaded as a
+      // document so its policy lets the stream play.
       await vi.waitFor(() => {
-        expect(router.push).toHaveBeenCalledWith(`/events/${EVENT_ID}/live`);
+        expect(loadDocument).toHaveBeenCalledWith(`/events/${EVENT_ID}/live`, {
+          replace: false,
+        });
       });
     });
 

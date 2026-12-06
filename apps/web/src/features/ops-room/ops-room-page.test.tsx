@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { reloadDocument } from "@/lib/document";
 import { FakeEventSource } from "@/testing/event-source";
 import { aReadiness, anEvent } from "@/testing/events";
 import { fakeRealtimeModule } from "@/testing/live";
@@ -33,6 +34,10 @@ const EVENT_ID = ROOM.event.id;
 const STREAM = "https://video.example.org/live.m3u8";
 
 vi.mock("@/features/live/realtime-connection", () => fakeRealtimeModule());
+vi.mock("@/lib/document", () => ({
+  loadDocument: vi.fn(),
+  reloadDocument: vi.fn(),
+}));
 // The picture: the player itself is tested in live/player.test.tsx.
 vi.mock("../live/player", () => ({
   Player: ({
@@ -396,6 +401,23 @@ describe("OpsRoomPage", () => {
       expect(
         screen.queryByRole("button", { name: "Complete event" }),
       ).toBeNull();
+    });
+
+    it("loads itself again if reached from a page whose policy blocks the stream (the real-live run, December 2026)", () => {
+      const loaded = vi
+        .spyOn(performance, "getEntriesByType")
+        .mockReturnValue([
+          {
+            name: "https://goliveboard.example/events",
+          } as PerformanceNavigationTiming,
+        ]);
+      try {
+        show();
+
+        expect(reloadDocument).toHaveBeenCalledTimes(1);
+      } finally {
+        loaded.mockRestore();
+      }
     });
 
     it("says how long the event has been live, every second", () => {

@@ -9,6 +9,7 @@ import { z } from "zod";
 
 import { api, ApiError } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
+import { goTo } from "@/lib/navigation";
 
 import type { LaunchControl } from "./use-launch-control";
 
@@ -65,7 +66,7 @@ export function useMove(control: LaunchControl, eventId: string) {
       toast.success(`The event is now ${updated.status.toLowerCase()}.`);
       const next = pageAfterMove(eventId, updated.status);
       if (next !== undefined && next !== pathname) {
-        router.push(next);
+        goTo(router, next);
       }
     },
     onError: (error) => {

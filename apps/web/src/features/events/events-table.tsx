@@ -2,9 +2,9 @@
 
 import { EventPage, type EventStatus } from "@goliveboard/contracts";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
+import { PageLink } from "@/components/page-link";
 import {
   Table,
   TableBody,
@@ -80,12 +80,12 @@ export function EventsTable({
           {items.map((event) => (
             <TableRow key={event.id}>
               <TableCell>
-                <Link
+                <PageLink
                   href={eventHref(event)}
                   className="font-medium underline-offset-4 hover:underline"
                 >
                   {event.title}
-                </Link>
+                </PageLink>
               </TableCell>
               <TableCell>
                 <EventStatusBadge status={event.status} />

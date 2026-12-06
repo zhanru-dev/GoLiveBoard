@@ -46,7 +46,20 @@ test("the operations room puts chat, questions and polls beside what attendees s
 }) => {
   const event = await openEvent(page.request);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`/events/${event.id}/live`);
+  await page.goto(`/events/${event.id}`);
+  await page
+    .getByRole("navigation", { name: "Event pages" })
+    .getByRole("link", { name: "Operations room" })
+    .click();
+  await page.waitForURL(`**/events/${event.id}/live`);
+  // Loaded as a document, so its own policy lets the stream play: one
+  // reached in place keeps Launch Control's (the real-live run, December
+  // 2026).
+  expect(
+    await page.evaluate(
+      () => performance.getEntriesByType("navigation")[0]?.name,
+    ),
+  ).toMatch(new RegExp(`/events/${event.id}/live$`));
 
   const picture = page.getByRole("region", { name: "What attendees see" });
   const desk = page.getByRole("complementary", {
