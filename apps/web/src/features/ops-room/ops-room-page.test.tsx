@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { reloadDocument } from "@/lib/document";
 import { FakeEventSource } from "@/testing/event-source";
-import { aReadiness, anEvent } from "@/testing/events";
+import { aReadiness, anEvent, problem } from "@/testing/events";
 import { fakeRealtimeModule } from "@/testing/live";
 import { INCIDENT, ROOM } from "@/testing/ops-room";
 import { OWNER, renderScreen } from "@/testing/render";
@@ -42,16 +42,18 @@ vi.mock("@/lib/document", () => ({
 vi.mock("../live/player", () => ({
   Player: ({
     status,
+    onHold,
     streamUrl,
     title,
   }: {
     status: string;
+    onHold?: boolean;
     streamUrl: string | null;
     title: string;
   }) => (
     <div
       role="img"
-      aria-label={`${title}: ${status}, ${streamUrl ?? "none"}`}
+      aria-label={`${title}: ${status}${onHold === true ? " on hold" : ""}, ${streamUrl ?? "none"}`}
     />
   ),
 }));
@@ -423,6 +425,10 @@ describe("OpsRoomPage", () => {
       expect(
         screen.queryByRole("button", { name: "Complete event" }),
       ).toBeNull();
+      // Nor the holding slate's switch (FR-RN-9).
+      expect(
+        screen.queryByRole("button", { name: "Show the holding slate" }),
+      ).toBeNull();
     });
 
     it("loads itself again if reached from a page whose policy blocks the stream (the real-live run, December 2026)", () => {
@@ -438,6 +444,176 @@ describe("OpsRoomPage", () => {
       } finally {
         loaded.mockRestore();
       }
+    });
+
+    describe("the holding slate in place of the stream (FR-RN-9)", () => {
+      const HELD = { ...ROOM, event: { ...ROOM.event, onHold: true } };
+
+      function serveHold(answer?: () => Response) {
+        const asked: unknown[] = [];
+        server.use(
+          http.put(`*/api/v1/events/${EVENT_ID}/hold`, async ({ request }) => {
+            const body = (await request.json()) as { onHold: boolean };
+            asked.push(body);
+            return (
+              answer?.() ??
+              HttpResponse.json({
+                onHold: body.onHold,
+                since: body.onHold ? "2026-12-01T17:30:00.000Z" : null,
+              })
+            );
+          }),
+        );
+        return asked;
+      }
+
+      it("puts it up after asking, and the stream back in one click", async () => {
+        const asked = serveHold();
+        const source = show();
+        const user = userEvent.setup();
+
+        await user.click(
+          await screen.findByRole("button", { name: "Show the holding slate" }),
+        );
+        const dialog = await screen.findByRole("alertdialog");
+        expect(dialog).toHaveTextContent(/keeps sending the stream/);
+        expect(asked).toEqual([]);
+        await user.click(
+          within(dialog).getByRole("button", {
+            name: "Show the holding slate",
+          }),
+        );
+
+        // Said at once, before the room's stream brings it.
+        expect(
+          await screen.findByText(
+            "Attendees see the holding slate, not the stream.",
+          ),
+        ).toBeVisible();
+        await vi.waitFor(() => {
+          expect(asked).toEqual([{ onHold: true }]);
+        });
+        act(() => {
+          source.emit("snapshot", HELD);
+        });
+        expect(
+          screen.getByRole("img", { name: `Launch: LIVE on hold, ${STREAM}` }),
+        ).toBeInTheDocument();
+
+        await user.click(
+          screen.getByRole("button", { name: "Show the stream again" }),
+        );
+
+        await vi.waitFor(() => {
+          expect(asked).toEqual([{ onHold: true }, { onHold: false }]);
+        });
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+      });
+
+      it("puts the switch back when the change is refused", async () => {
+        serveHold(() =>
+          HttpResponse.json(
+            problem(409, "EVENT_NOT_LIVE", {
+              title: "The event is not live",
+              detail:
+                "The holding slate can replace the stream only while the event is live.",
+            }),
+            { status: 409 },
+          ),
+        );
+        show();
+        const user = userEvent.setup();
+
+        await user.click(
+          await screen.findByRole("button", { name: "Show the holding slate" }),
+        );
+        await user.click(
+          within(await screen.findByRole("alertdialog")).getByRole("button", {
+            name: "Show the holding slate",
+          }),
+        );
+
+        expect(
+          await screen.findByText(
+            "The holding slate can replace the stream only while the event is live.",
+          ),
+        ).toBeVisible();
+        expect(
+          await screen.findByRole("button", { name: "Show the holding slate" }),
+        ).toBeEnabled();
+        expect(
+          screen.queryByText(
+            "Attendees see the holding slate, not the stream.",
+          ),
+        ).toBeNull();
+      });
+
+      it("shows an Analyst that it is up, with no switch", async () => {
+        renderScreen(<OpsRoomPage eventId={EVENT_ID} />, {
+          ...OWNER,
+          activeWorkspace: { ...OWNER.activeWorkspace, role: "ANALYST" },
+        });
+        act(() => {
+          FakeEventSource.last().open();
+          FakeEventSource.last().emit("snapshot", HELD);
+        });
+
+        expect(
+          await screen.findByText(
+            "Attendees see the holding slate, not the stream.",
+          ),
+        ).toBeVisible();
+        await screen.findByRole("tablist", {
+          name: "Chat, questions and polls",
+        });
+        expect(
+          screen.queryByRole("button", { name: "Show the stream again" }),
+        ).toBeNull();
+        expect(
+          screen.queryByRole("button", { name: "Show the holding slate" }),
+        ).toBeNull();
+      });
+
+      it("puts its moments in the timeline", () => {
+        const source = show();
+
+        act(() => {
+          source.emit("snapshot", {
+            ...ROOM,
+            timeline: [
+              ...ROOM.timeline,
+              { kind: "HOLD_STARTED", at: "2026-12-01T17:30:00.000Z" },
+              { kind: "HOLD_ENDED", at: "2026-12-01T17:32:00.000Z" },
+            ],
+          });
+        });
+
+        const timeline = screen
+          .getByRole("heading", { name: "Timeline" })
+          .parentElement?.querySelector("ol");
+        expect(timeline).toHaveTextContent(
+          "17:30 Holding slate shown to attendees",
+        );
+        expect(timeline).toHaveTextContent("17:32 Stream shown again");
+      });
+
+      it("offers no switch before the event is live", async () => {
+        const source = show();
+
+        act(() => {
+          source.emit("snapshot", {
+            ...ROOM,
+            event: { ...ROOM.event, status: "READY" },
+          });
+        });
+
+        await screen.findByRole("tablist", {
+          name: "Chat, questions and polls",
+        });
+        expect(
+          screen.queryByRole("button", { name: "Show the holding slate" }),
+        ).toBeNull();
+      });
     });
 
     it("says how long the event has been live, every second", () => {

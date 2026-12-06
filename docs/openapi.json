@@ -3881,6 +3881,61 @@
         }
       }
     },
+    "/events/{eventId}/hold": {
+      "put": {
+        "operationId": "putHold",
+        "tags": [
+          "Live"
+        ],
+        "summary": "Show the holding slate instead of the live stream, or the stream again",
+        "description": "Managers and Owners.",
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "x-required-role": "MANAGER",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutHoldRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldState"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/events/{eventId}/live-ops/stream": {
       "get": {
         "operationId": "streamLiveOps",
@@ -6204,6 +6259,30 @@
         ],
         "additionalProperties": false
       },
+      "HoldState": {
+        "type": "object",
+        "properties": {
+          "onHold": {
+            "type": "boolean"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "onHold",
+          "since"
+        ],
+        "additionalProperties": false
+      },
       "Incident": {
         "type": "object",
         "properties": {
@@ -6370,6 +6449,9 @@
               },
               "timeZone": {
                 "type": "string"
+              },
+              "onHold": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -6379,7 +6461,8 @@
               "status",
               "startsAt",
               "endsAt",
-              "timeZone"
+              "timeZone",
+              "onHold"
             ],
             "additionalProperties": false
           },
@@ -6594,6 +6677,27 @@
                     "at",
                     "incidentId",
                     "incidentKind"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "HOLD_STARTED",
+                        "HOLD_ENDED"
+                      ]
+                    },
+                    "at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "at"
                   ],
                   "additionalProperties": false
                 }
@@ -7096,6 +7200,7 @@
               "EVENT_ARCHIVED",
               "ILLEGAL_TRANSITION",
               "EVENT_HAS_BLOCKERS",
+              "EVENT_NOT_LIVE",
               "STREAM_NOT_SET",
               "UPLOAD_NOT_FOUND",
               "ASSET_REJECTED",
@@ -7286,6 +7391,17 @@
         "required": [
           "mode",
           "privacyNoticeVersion"
+        ]
+      },
+      "PutHoldRequest": {
+        "type": "object",
+        "properties": {
+          "onHold": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "onHold"
         ]
       },
       "Question": {
@@ -8692,6 +8808,9 @@
               "CANCELLED"
             ]
           },
+          "onHold": {
+            "type": "boolean"
+          },
           "streamUrl": {
             "type": [
               "string",
@@ -8728,6 +8847,7 @@
           "slug",
           "title",
           "status",
+          "onHold",
           "streamUrl",
           "slate"
         ],

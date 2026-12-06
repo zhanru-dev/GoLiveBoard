@@ -235,6 +235,7 @@ export class LiveOpsStreams implements BeforeApplicationShutdown {
 function toldOf(snapshot: LiveOps): Told {
   return toldAfter({
     status: snapshot.event.status,
+    onHold: snapshot.event.onHold,
     checkedAt: snapshot.stream?.checkedAt ?? null,
     // The snapshot lists open incidents; resolved ones are in its timeline.
     incidents: [

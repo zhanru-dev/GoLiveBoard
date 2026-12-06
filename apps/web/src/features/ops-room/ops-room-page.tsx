@@ -43,6 +43,7 @@ import {
 } from "../launch-control/use-launch-control";
 import { useMove } from "../launch-control/use-move";
 import { Player } from "../live/player";
+import { HoldSwitch } from "./hold-switch";
 import { type Connection, useLiveOps } from "./use-live-ops";
 import { ErrorBoundary } from "@/components/error-boundary";
 
@@ -183,7 +184,11 @@ function Room({
             </div>
           </section>
           <ErrorBoundary what="the picture">
-            <Preview room={room} streamUrl={event?.streamUrl ?? null} />
+            <Preview
+              room={room}
+              control={control}
+              streamUrl={event?.streamUrl ?? null}
+            />
           </ErrorBoundary>
         </div>
         <aside
@@ -314,8 +319,14 @@ const PUBLIC_STATUS: Readonly<Record<EventStatus, PublicEventStatus>> = {
  */
 function Preview({
   room,
+  control,
   streamUrl,
-}: Readonly<{ room: LiveOps; streamUrl: string | null }>) {
+}: Readonly<{
+  room: LiveOps;
+  control: LaunchControl;
+  streamUrl: string | null;
+}>) {
+  const live = room.event.status === "LIVE";
   return (
     <section aria-labelledby="picture-heading" className="grid gap-2">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -326,8 +337,16 @@ function Preview({
           Muted, a few seconds behind the stream
         </p>
       </div>
+      {live ? (
+        <HoldSwitch
+          control={control}
+          eventId={room.event.id}
+          onHold={room.event.onHold}
+        />
+      ) : null}
       <Player
         status={PUBLIC_STATUS[room.event.status]}
+        onHold={live && room.event.onHold}
         streamUrl={streamUrl}
         slate={null}
         title={room.event.title}
@@ -429,5 +448,9 @@ function describe(moment: LiveOpsMoment): string {
       return "Stream unreachable";
     case "INCIDENT_RESOLVED":
       return "Stream back";
+    case "HOLD_STARTED":
+      return "Holding slate shown to attendees";
+    case "HOLD_ENDED":
+      return "Stream shown again";
   }
 }

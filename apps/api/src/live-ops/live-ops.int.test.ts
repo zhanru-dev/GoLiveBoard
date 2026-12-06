@@ -211,9 +211,10 @@ describe(
       // ...and the incidents, opened and resolved.
       expect(
         room.timeline.flatMap((moment) =>
-          moment.kind === "STATUS_CHANGED"
-            ? []
-            : [`${moment.kind} ${moment.incidentId}`],
+          moment.kind === "INCIDENT_OPENED" ||
+          moment.kind === "INCIDENT_RESOLVED"
+            ? [`${moment.kind} ${moment.incidentId}`]
+            : [],
         ),
       ).toEqual([
         `INCIDENT_OPENED ${resolved?.id ?? ""}`,

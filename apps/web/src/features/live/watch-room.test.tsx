@@ -78,6 +78,7 @@ const info = (changes: Partial<WatchInfo> = {}): WatchInfo => ({
   slug: SLUG,
   title: "Product launch",
   status: "UPCOMING",
+  onHold: false,
   streamUrl: null,
   slate: {
     url: "https://assets.example.com/slate.png",
@@ -150,6 +151,75 @@ describe("WatchRoom (FR-RN-1)", () => {
       FakeRealtimeConnection.last?.options.onStatus?.({
         slug: SLUG,
         status: "LIVE",
+        onHold: false,
+      });
+    });
+
+    await vi.waitFor(() => {
+      expect(router.refresh).toHaveBeenCalledOnce();
+    });
+  });
+
+  it("puts the holding slate up at once, still watching, and reloads for the stream when it comes down (FR-RN-9)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    serveRoom();
+    const live = info({
+      status: "LIVE",
+      streamUrl: "https://stream.example.com/x.m3u8",
+    });
+    renderScreen(<WatchRoom info={live} />);
+    await screen.findByLabelText(/live stream/);
+    const connection = FakeRealtimeConnection.last;
+
+    act(() => {
+      connection?.options.onStatus?.({
+        slug: SLUG,
+        status: "LIVE",
+        onHold: true,
+      });
+    });
+
+    // The picture goes before the page reloads.
+    expect(screen.queryByLabelText(/live stream/)).toBeNull();
+    expect(screen.getByRole("img", { name: /holding slate/ })).toHaveAttribute(
+      "src",
+      "https://assets.example.com/slate.png",
+    );
+    // Announced, over the slate (which may say "starting soon").
+    expect(
+      screen.getByText("We'll be right back. The stream continues here."),
+    ).toHaveAttribute("role", "status");
+    await vi.waitFor(() => {
+      expect(router.refresh).toHaveBeenCalledOnce();
+    });
+    // The audience is still there, and still counted.
+    const heartbeats = () =>
+      connection?.request.mock.calls.filter(
+        ([name]) => name === "watch.heartbeat",
+      ).length ?? 0;
+    const before = heartbeats();
+    await vi.advanceTimersByTimeAsync(HEARTBEAT_MS);
+    expect(heartbeats()).toBe(before + 1);
+  });
+
+  it("reloads for the stream when the holding slate comes down", async () => {
+    serveRoom();
+    // Loaded on hold: the page has no stream address.
+    renderScreen(
+      <WatchRoom
+        info={info({ status: "LIVE", onHold: true, streamUrl: null })}
+      />,
+    );
+    expect(
+      await screen.findByRole("img", { name: /holding slate/ }),
+    ).toBeInTheDocument();
+    expect(router.refresh).not.toHaveBeenCalled();
+
+    act(() => {
+      FakeRealtimeConnection.last?.options.onStatus?.({
+        slug: SLUG,
+        status: "LIVE",
+        onHold: false,
       });
     });
 
@@ -247,6 +317,7 @@ describe("WatchRoom (FR-RN-1)", () => {
       FakeRealtimeConnection.last?.options.onStatus?.({
         slug: SLUG,
         status: "ENDED",
+        onHold: false,
       });
     });
 

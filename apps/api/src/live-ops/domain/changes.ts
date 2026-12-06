@@ -3,6 +3,8 @@ import type { Incident } from "@goliveboard/contracts";
 /** What the stream last told the browser. */
 export interface Told {
   readonly status: string;
+  /** FR-RN-9: whether attendees see the holding slate. */
+  readonly onHold: boolean;
   /** The latest stream check sent, by when it was made. */
   readonly checkedAt: string | null;
   /** Incident ID → whether it was sent as resolved. */
@@ -11,6 +13,7 @@ export interface Told {
 
 export interface Now {
   readonly status: string;
+  readonly onHold: boolean;
   readonly checkedAt: string | null;
   /** Every incident of the event. */
   readonly incidents: readonly Incident[];
@@ -24,12 +27,13 @@ export type Change =
 
 /**
  * What to send, from what the browser was told and what is true now
- * (docs/04 section 5). A status change sends a whole snapshot, which
- * carries the new status and the timeline. An incident opened and resolved
- * between two looks is sent as both, in that order.
+ * (docs/04 section 5). A status change, or the holding slate going up or
+ * down, sends a whole snapshot, which carries the new state and the
+ * timeline. An incident opened and resolved between two looks is sent as
+ * both, in that order.
  */
 export function changesBetween(told: Told, now: Now): Change[] {
-  if (now.status !== told.status) {
+  if (now.status !== told.status || now.onHold !== told.onHold) {
     return [{ kind: "SNAPSHOT" }];
   }
   const changes: Change[] = [];
@@ -55,6 +59,7 @@ export function changesBetween(told: Told, now: Now): Change[] {
 export function toldAfter(now: Now): Told {
   return {
     status: now.status,
+    onHold: now.onHold,
     checkedAt: now.checkedAt,
     incidents: new Map(
       now.incidents.map(({ id, resolvedAt }) => [id, resolvedAt !== null]),

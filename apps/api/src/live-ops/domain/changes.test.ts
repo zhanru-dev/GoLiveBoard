@@ -19,6 +19,7 @@ const B = "0193f2a4-0000-7000-8000-00000000000b";
 
 const base: Now = {
   status: "LIVE",
+  onHold: false,
   checkedAt: "2026-12-01T17:00:00.000Z",
   incidents: [],
 };
@@ -51,6 +52,18 @@ describe("changesBetween", () => {
         incidents: [incident(A, "2026-12-01T17:00:10.000Z")],
       }),
     ).toEqual([{ kind: "SNAPSHOT" }]);
+  });
+
+  it("sends a whole snapshot when the holding slate went up or down (FR-RN-9)", () => {
+    const held = { ...base, onHold: true };
+
+    expect(changesBetween(toldAfter(base), held)).toEqual([
+      { kind: "SNAPSHOT" },
+    ]);
+    expect(changesBetween(toldAfter(held), base)).toEqual([
+      { kind: "SNAPSHOT" },
+    ]);
+    expect(changesBetween(toldAfter(held), held)).toEqual([]);
   });
 
   it("sends incidents opened and resolved, oldest first, each once", () => {

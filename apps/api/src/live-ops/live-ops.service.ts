@@ -13,15 +13,23 @@ import { z } from "zod";
 import type { Actor } from "../auth/actor.js";
 import { PRISMA } from "../database/prisma.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
+import { isOnHold } from "../live/domain/hold.js";
 import { summariseAudience } from "../reports/domain/audience.js";
 import { CLOCK, type Clock } from "../shared/clock.js";
 import { DomainError } from "../shared/domain/domain-error.js";
 
 const MINUTE_MS = 60_000;
 const StatusOf = z.object({ status: EventStatus });
+/** The audit entries the timeline shows: status changes and holds. */
+const TIMELINE_ACTIONS = [
+  "event.transitioned",
+  "event.hold_started",
+  "event.hold_ended",
+] as const;
 
 export interface EventState {
   readonly status: EventStatus;
+  readonly onHold: boolean;
   readonly checkedAt: string | null;
   readonly incidents: readonly Incident[];
 }
@@ -50,26 +58,36 @@ export class LiveOpsService {
         startsAt: true,
         endsAt: true,
         timeZone: true,
+        onHoldSince: true,
       },
     });
     if (event === null) {
       throw new DomainError("NOT_FOUND");
     }
-    const [stream, audience, rates, incidents, transitions] = await Promise.all(
-      [
-        this.streamStatus(eventId),
-        this.audienceWithSeries(eventId, event.startsAt, event.endsAt, now),
-        this.rates(eventId, now),
-        this.incidents(eventId),
-        this.prisma.auditEntry.findMany({
-          where: { eventId, action: "event.transitioned" },
-          select: { createdAt: true, before: true, after: true },
-          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-        }),
-      ],
-    );
+    const [stream, audience, rates, incidents, moments] = await Promise.all([
+      this.streamStatus(eventId),
+      this.audienceWithSeries(eventId, event.startsAt, event.endsAt, now),
+      this.rates(eventId, now),
+      this.incidents(eventId),
+      this.prisma.auditEntry.findMany({
+        where: { eventId, action: { in: [...TIMELINE_ACTIONS] } },
+        select: { action: true, createdAt: true, before: true, after: true },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      }),
+    ]);
     const timeline: LiveOpsMoment[] = [
-      ...transitions.flatMap((entry): LiveOpsMoment[] => {
+      ...moments.flatMap((entry): LiveOpsMoment[] => {
+        if (entry.action !== "event.transitioned") {
+          return [
+            {
+              kind:
+                entry.action === "event.hold_started"
+                  ? "HOLD_STARTED"
+                  : "HOLD_ENDED",
+              at: entry.createdAt.toISOString(),
+            },
+          ];
+        }
         const from = StatusOf.safeParse(entry.before);
         const to = StatusOf.safeParse(entry.after);
         return from.success && to.success
@@ -111,6 +129,7 @@ export class LiveOpsService {
         startsAt: event.startsAt.toISOString(),
         endsAt: event.endsAt.toISOString(),
         timeZone: event.timeZone,
+        onHold: isOnHold(event),
       },
       stream,
       audience,
@@ -134,7 +153,7 @@ export class LiveOpsService {
     const [event, stream, incidents] = await Promise.all([
       this.prisma.event.findFirst({
         where: { id: eventId, workspaceId },
-        select: { status: true },
+        select: { status: true, onHoldSince: true },
       }),
       this.streamStatus(eventId),
       this.incidents(eventId),
@@ -144,6 +163,7 @@ export class LiveOpsService {
     }
     return {
       status: event.status,
+      onHold: isOnHold(event),
       checkedAt: stream?.checkedAt ?? null,
       incidents,
     };

@@ -10,6 +10,7 @@ import { publicStatusOf } from "../attendees/domain/admission.js";
 import { PRISMA } from "../database/prisma.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { CLOCK, type Clock } from "../shared/clock.js";
+import { isOnHold } from "./domain/hold.js";
 import { Participants } from "./participants.js";
 import type { Sender } from "./chat.service.js";
 
@@ -32,13 +33,22 @@ export class WatchService {
   async info(eventId: string): Promise<WatchInfo> {
     const event = await this.prisma.event.findUniqueOrThrow({
       where: { id: eventId },
-      select: { slug: true, title: true, status: true, streamUrl: true },
+      select: {
+        slug: true,
+        title: true,
+        status: true,
+        streamUrl: true,
+        onHoldSince: true,
+      },
     });
+    const onHold = isOnHold(event);
     return {
       slug: event.slug,
       title: event.title,
       status: publicStatusOf(event.status),
-      streamUrl: event.status === "LIVE" ? event.streamUrl : null,
+      onHold,
+      // On hold, the page has no stream to play: the slate is all it shows.
+      streamUrl: event.status === "LIVE" && !onHold ? event.streamUrl : null,
       slate: await this.assets.slateLinkFor(eventId),
     };
   }

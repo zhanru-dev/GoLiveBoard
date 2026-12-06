@@ -42,6 +42,11 @@ export const LiveOpsMoment = z.discriminatedUnion("kind", [
     incidentId: z.uuid(),
     incidentKind: IncidentKind,
   }),
+  /** The holding slate went up in place of the stream, or came down. */
+  z.object({
+    kind: z.enum(["HOLD_STARTED", "HOLD_ENDED"]),
+    at: z.iso.datetime(),
+  }),
 ]);
 export type LiveOpsMoment = z.infer<typeof LiveOpsMoment>;
 
@@ -59,6 +64,11 @@ export const LiveOps = z.object({
     endsAt: z.iso.datetime(),
     /** Times are shown in the event's zone, as in Launch Control. */
     timeZone: z.string(),
+    /**
+     * FR-RN-9: while live, attendees see the holding slate instead of the
+     * stream, until the team takes it down.
+     */
+    onHold: z.boolean(),
   }),
   stream: LiveOpsStreamStatus.nullable(),
   audience: LiveOpsAudience.extend({
@@ -79,3 +89,19 @@ export const LiveOps = z.object({
   at: z.iso.datetime(),
 });
 export type LiveOps = z.infer<typeof LiveOps>;
+
+/**
+ * `PUT /events/:id/hold` (FR-RN-9): put the holding slate up in place of a
+ * live event's stream, at once and for every attendee, or take it down. An
+ * emergency switch: it sets the state asked for, so asking twice is
+ * harmless, and needs no version.
+ */
+export const PutHoldRequest = z.object({ onHold: z.boolean() });
+export type PutHoldRequest = z.infer<typeof PutHoldRequest>;
+
+/** Whether attendees see the holding slate, and since when. */
+export const HoldState = z.object({
+  onHold: z.boolean(),
+  since: z.iso.datetime().nullable(),
+});
+export type HoldState = z.infer<typeof HoldState>;

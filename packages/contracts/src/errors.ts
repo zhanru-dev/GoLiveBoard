@@ -23,6 +23,7 @@ export const ErrorCode = z.enum([
   "EVENT_ARCHIVED",
   "ILLEGAL_TRANSITION",
   "EVENT_HAS_BLOCKERS",
+  "EVENT_NOT_LIVE",
   "STREAM_NOT_SET",
   "UPLOAD_NOT_FOUND",
   "ASSET_REJECTED",
@@ -168,6 +169,10 @@ export const ERROR_DEFINITIONS = {
   INTERACTION_CLOSED: {
     status: 409,
     title: "The event takes no questions or votes now",
+  },
+  EVENT_NOT_LIVE: {
+    status: 409,
+    title: "The event is not live",
   },
   QUESTION_STATUS_INVALID: {
     status: 409,

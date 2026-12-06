@@ -109,13 +109,16 @@ export class RealtimeClient {
 
   /**
    * The statuses received, each once in a row: the server says the current
-   * status whenever it may have changed, so it can repeat itself.
+   * status (and hold, FR-RN-9) whenever it may have changed, so it can
+   * repeat itself.
    */
   get statusChanges(): EventStatusChanged[] {
-    return this.statuses.filter(
-      (status, index) =>
-        index === 0 || status.status !== this.statuses[index - 1]?.status,
-    );
+    return this.statuses.filter((status, index) => {
+      const before = this.statuses[index - 1];
+      return (
+        before?.status !== status.status || before.onHold !== status.onHold
+      );
+    });
   }
 
   get connected(): boolean {
