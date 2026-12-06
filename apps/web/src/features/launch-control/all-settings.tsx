@@ -27,7 +27,10 @@ export function AllSettings({
   const id = useId();
   useEffect(() => {
     if (open && target !== undefined) {
-      document.getElementById(target)?.scrollIntoView({ block: "start" });
+      const section = document.getElementById(target);
+      section?.scrollIntoView({ block: "start" });
+      if (target === "readiness-heading")
+        section?.focus({ preventScroll: true });
     }
   }, [open, target]);
   return (
@@ -48,13 +51,12 @@ export function AllSettings({
             className={cn("transition-transform", open && "rotate-180")}
           />
         </Button>
-        <p className="text-sm text-muted-foreground">
-          The runbook, who can attend, the stream, the holding slate, the
-          audience, chat and Q&amp;A, and the event&apos;s details.
-        </p>
       </div>
       {open ? (
-        <div id={id} className="grid gap-8">
+        <div
+          id={id}
+          className="grid min-w-0 grid-cols-1 gap-6 sm:rounded-xl sm:border sm:bg-background sm:p-6"
+        >
           {children}
         </div>
       ) : null}
@@ -66,7 +68,7 @@ export function AllSettings({
  * Whether All settings is open, and which section was asked for. A link to
  * a section (`#stream`, say) opens it there, on arrival or later.
  */
-export function useAllSettings(forceOpen: boolean) {
+export function useAllSettings() {
   const [open, setOpen] = useState(false);
   const [target, setTarget] = useState<string | undefined>();
   useEffect(() => {
@@ -84,7 +86,7 @@ export function useAllSettings(forceOpen: boolean) {
     };
   }, []);
   return {
-    open: open || forceOpen,
+    open,
     target,
     setOpen: (next: boolean) => {
       setOpen(next);
@@ -94,6 +96,9 @@ export function useAllSettings(forceOpen: boolean) {
     },
     /** Opens All settings at the section with this id. */
     show: (section: string) => {
+      if (section === "readiness-heading" && open && target === section) {
+        document.getElementById(section)?.focus();
+      }
       setTarget(section);
       setOpen(true);
     },

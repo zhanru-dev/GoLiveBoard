@@ -101,26 +101,70 @@ export function EventHeader({
   /** The current task, once readiness is known. */
   task?: CurrentTask;
 }>) {
+  const [pagesOpen, setPagesOpen] = useState(false);
+  const pagesId = useId();
   const moves = control.canEdit ? otherMoves(event, task) : [];
+  const compactInfo =
+    event.status === "DRAFT" || task?.kind === "UPLOAD_HOLDING_SLATE";
+  const pagesToggle = (
+    <button
+      type="button"
+      aria-expanded={pagesOpen}
+      aria-controls={pagesId}
+      aria-label={
+        compactInfo
+          ? "Event info, pages, schedule and timeline"
+          : "Event pages and timeline"
+      }
+      className="flex min-h-11 w-fit items-center gap-1.5 text-sm font-medium text-primary lg:hidden"
+      onClick={() => {
+        setPagesOpen(!pagesOpen);
+      }}
+    >
+      {compactInfo ? "Event info" : "Event pages and timeline"}
+      <ChevronDown
+        aria-hidden="true"
+        className={cn("size-4", pagesOpen && "rotate-180")}
+      />
+    </button>
+  );
   return (
-    <header className="grid gap-4">
-      <Link
-        href="/events"
-        className="text-sm text-muted-foreground hover:underline"
-      >
-        ← All events
-      </Link>
+    <header
+      className={cn("grid gap-1 border-b pb-4", compactInfo && "max-lg:pb-2")}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <Link
+          href="/events"
+          className="inline-flex min-h-11 w-fit items-center text-sm text-muted-foreground hover:underline"
+        >
+          ← All events
+        </Link>
+        {compactInfo ? pagesToggle : null}
+        {moves.length === 0 ? null : <MoreActions moves={moves} move={move} />}
+      </div>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">{event.title}</h1>
         <EventStatusBadge status={event.status} />
-        {moves.length === 0 ? null : <MoreActions moves={moves} move={move} />}
       </div>
-      <p className="text-muted-foreground">
+      <p
+        className={cn(
+          "text-muted-foreground",
+          compactInfo && !pagesOpen && "max-sm:hidden",
+        )}
+      >
         {formatInZone(event.startsAt, event.timeZone)} –{" "}
         {formatInZone(event.endsAt, event.timeZone)}
       </p>
-      <EventTabs event={event} current="launch-control" />
-      <EventLifecycle status={event.status} />
+      {compactInfo ? null : pagesToggle}
+      <div id={pagesId} className={cn("lg:block", !pagesOpen && "hidden")}>
+        <EventTabs event={event} current="launch-control" />
+        <details className="text-sm">
+          <summary className="w-fit cursor-pointer py-2 text-muted-foreground">
+            Event timeline
+          </summary>
+          <EventLifecycle status={event.status} />
+        </details>
+      </div>
       {move.refusal === undefined ? null : (
         <Alert variant="destructive" role="alert">
           <AlertTitle>{move.refusal.message}</AlertTitle>
@@ -148,6 +192,21 @@ function MoreActions({
   const id = useId();
   return (
     <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        onClick={() => {
+          setOpen(!open);
+        }}
+      >
+        More actions
+        <ChevronDown
+          aria-hidden="true"
+          className={cn("transition-transform", open && "rotate-180")}
+        />
+      </Button>
       {open ? (
         <div
           id={id}
@@ -182,21 +241,6 @@ function MoreActions({
           )}
         </div>
       ) : null}
-      <Button
-        variant="ghost"
-        size="sm"
-        aria-expanded={open}
-        aria-controls={open ? id : undefined}
-        onClick={() => {
-          setOpen(!open);
-        }}
-      >
-        More actions
-        <ChevronDown
-          aria-hidden="true"
-          className={cn("transition-transform", open && "rotate-180")}
-        />
-      </Button>
     </div>
   );
 }

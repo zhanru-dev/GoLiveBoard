@@ -58,14 +58,17 @@ function useSideBySide(): boolean {
  * page it starts open; above the page (a phone, a narrow window) it starts
  * as its one-line summary, so the page itself comes first.
  */
-export function DemoGuide() {
+export function DemoGuide({
+  compact = false,
+}: Readonly<{ compact?: boolean }> = {}) {
   const { workspaceId } = useMe().activeWorkspace;
   const events = useQuery({
     queryKey: ["demo-guide", workspaceId, "events"],
     queryFn: ({ signal }) =>
       api("/events?limit=100", { schema: EventPage, workspaceId, signal }),
   });
-  const sideBySide = useSideBySide();
+  const wide = useSideBySide();
+  const sideBySide = wide && !compact;
   const closed = useRemembered(workspaceId, "demo-guide-closed", false);
   const opened = useRemembered(workspaceId, "demo-guide-opened", false);
   const open = sideBySide ? !closed : opened;

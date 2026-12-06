@@ -21,7 +21,7 @@ describe("AppShell", () => {
 
     expect(screen.getByRole("note")).toHaveTextContent("shared demo workspace");
     expect(screen.getByRole("note")).toHaveTextContent(
-      "reset every night at 03:00 UK time",
+      "Resets daily at 03:00 UK time",
     );
   });
 

@@ -7,6 +7,7 @@ import {
 } from "@goliveboard/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { cn } from "cn";
+import { useId, useState } from "react";
 
 import { Term } from "@/components/term";
 import { api } from "@/lib/api";
@@ -35,6 +36,8 @@ export const SECTION_IDS: Readonly<Record<ReadinessSection, string>> = {
 /** The event's readiness, shared by the panel and the header (one request). */
 export function useReadiness(control: LaunchControl, eventId: string) {
   return useQuery({
+    // Opening a secondary editor must not restart a failed task lookup.
+    retryOnMount: false,
     queryKey: eventKeys.readiness(control.workspaceId, eventId),
     queryFn: ({ signal }) =>
       api(`/events/${eventId}/readiness`, {
@@ -64,39 +67,76 @@ export const WAITING_REFRESH_MS = 2000;
 export function ReadinessPanel({
   control,
   eventId,
-}: Readonly<{ control: LaunchControl; eventId: string }>) {
+  overview = false,
+}: Readonly<{ control: LaunchControl; eventId: string; overview?: boolean }>) {
   const readiness = useReadiness(control, eventId);
 
   return (
     <aside
       aria-labelledby="readiness-heading"
-      className="grid gap-4 rounded-2xl border bg-card p-5 sm:p-6 lg:sticky lg:top-6"
+      className={cn(
+        "grid min-w-0 rounded-xl border bg-card",
+        overview ? "gap-1 px-4 py-3 sm:p-5" : "gap-4 p-5 sm:p-6",
+      )}
     >
       <div className="flex flex-wrap items-center">
-        <h2 id="readiness-heading" className="text-lg font-semibold">
+        <h2
+          id="readiness-heading"
+          tabIndex={-1}
+          className="text-lg font-semibold"
+        >
           Readiness
         </h2>
         <Term term="readiness" label="Readiness" />
+        {overview && readiness.isSuccess ? (
+          <p className="figures ml-auto text-xl font-semibold">
+            {readiness.data.score}
+            <span className="text-sm text-muted-foreground">/100</span>
+          </p>
+        ) : null}
       </div>
       {readiness.isPending ? <p role="status">Assessing readiness…</p> : null}
       {readiness.isError ? (
         <p role="alert">Could not assess readiness.</p>
       ) : null}
-      {readiness.isSuccess ? <Assessment readiness={readiness.data} /> : null}
+      {readiness.isSuccess ? (
+        <Assessment readiness={readiness.data} overview={overview} />
+      ) : null}
     </aside>
   );
 }
 
-function Assessment({ readiness }: Readonly<{ readiness: Readiness }>) {
+function Assessment({
+  readiness,
+  overview,
+}: Readonly<{ readiness: Readiness; overview: boolean }>) {
+  const [expanded, setExpanded] = useState(false);
+  const criteriaId = useId();
+  // Wide, tall screens can show all six explanations alongside the first task.
+  // On smaller screens the scores stay visible and the notes open in place.
+  const evidenceClass =
+    overview && !expanded
+      ? "hidden lg:[@media(min-height:46rem)]:block"
+      : undefined;
   const blocked = readiness.blockers.length > 0;
+  let assessmentText = blocked
+    ? `${String(readiness.blockers.length)} hard ${readiness.blockers.length === 1 ? "blocker" : "blockers"} must be resolved before the event can be marked ready or go live.`
+    : "No hard blockers: the event can be marked ready.";
+  if (overview) {
+    assessmentText = blocked
+      ? `${String(readiness.blockers.length)} blocking ${readiness.blockers.length === 1 ? "check" : "checks"}`
+      : "No blocking checks";
+  }
   return (
     <>
-      <p className="flex items-baseline gap-1">
-        <span className="figures text-5xl font-semibold tracking-tight">
-          {readiness.score}
-        </span>
-        <span className="figures text-lg text-subtle-foreground">/100</span>
-      </p>
+      {!overview && (
+        <p className="flex items-baseline gap-1">
+          <span className="figures text-5xl font-semibold tracking-tight">
+            {readiness.score}
+          </span>
+          <span className="figures text-lg text-subtle-foreground">/100</span>
+        </p>
+      )}
       <div
         aria-hidden="true"
         className="h-2 overflow-hidden rounded-full bg-secondary"
@@ -109,23 +149,40 @@ function Assessment({ readiness }: Readonly<{ readiness: Readiness }>) {
           style={{ width: `${String(readiness.score)}%` }}
         />
       </div>
-      <p
-        className={cn(
-          "text-sm",
-          blocked ? "font-medium text-danger" : "text-success",
+      <div className="flex flex-wrap items-center gap-x-2">
+        <p
+          className={cn(
+            "text-sm",
+            blocked ? "font-medium text-danger" : "text-success",
+          )}
+        >
+          {assessmentText}
+        </p>
+        {overview && (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-controls={criteriaId}
+            className="ml-auto min-h-11 w-fit text-sm font-medium text-primary underline underline-offset-4 lg:[@media(min-height:46rem)]:hidden"
+            onClick={() => {
+              setExpanded(!expanded);
+            }}
+          >
+            <span className="sr-only">{expanded ? "Hide " : "Show "}</span>
+            Scoring details
+          </button>
         )}
-      >
-        {blocked
-          ? `${String(readiness.blockers.length)} hard ${readiness.blockers.length === 1 ? "blocker" : "blockers"} must be resolved before the event can be marked ready or go live.`
-          : "No hard blockers: the event can be marked ready."}
-      </p>
-      <ul className="grid divide-y" aria-label="Criteria">
+      </div>
+      <ul id={criteriaId} className="grid divide-y" aria-label="Criteria">
         {readiness.criteria.map((criterion) => {
           const status = statusOf(criterion);
           return (
             <li
               key={criterion.criterion}
-              className="grid gap-1 py-3 text-sm first:pt-0"
+              className={cn(
+                "grid gap-1 text-sm",
+                overview ? "py-0.5 sm:py-1" : "py-3 first:pt-0",
+              )}
             >
               <div className="flex items-center gap-2">
                 <span
@@ -143,12 +200,14 @@ function Assessment({ readiness }: Readonly<{ readiness: Readiness }>) {
                   {criterion.score}/{criterion.maxScore}
                 </span>
               </div>
-              <p className="text-muted-foreground">{criterion.evidence}</p>
+              <p className={cn("text-muted-foreground", evidenceClass)}>
+                {criterion.evidence}
+              </p>
             </li>
           );
         })}
       </ul>
-      <p className="text-xs text-subtle-foreground">
+      <p className={cn("text-xs text-subtle-foreground", evidenceClass)}>
         Rule version {readiness.ruleVersion}
       </p>
     </>

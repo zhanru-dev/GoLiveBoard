@@ -12,6 +12,37 @@ import { E2E_TARGET } from "./target.js";
  */
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
+test("the report filter has its enabled contrast as soon as dates arrive", async ({
+  page,
+}) => {
+  await openEvent(page.request);
+  const dates = Promise.withResolvers<undefined>();
+  await page.route("**/api/v1/reports/overview", async (route) => {
+    await dates.promise;
+    await route.continue();
+  });
+  await page.goto("/reports");
+  const show = page.getByRole("button", { name: "Show", exact: true });
+  try {
+    await expect(show).toBeDisabled();
+    const opacity = await show.evaluateHandle((button) => {
+      return {
+        enabled: new Promise<string>((resolve) => {
+          const observer = new MutationObserver(() => {
+            observer.disconnect();
+            resolve(getComputedStyle(button).opacity);
+          });
+          observer.observe(button, { attributeFilter: ["disabled"] });
+        }),
+      };
+    });
+    dates.resolve(undefined);
+    expect(await opacity.evaluate((sample) => sample.enabled)).toBe("1");
+  } finally {
+    dates.resolve(undefined);
+  }
+});
+
 async function expectNoViolations(page: Page, path: string) {
   await page.goto(path);
   // Client-rendered pages settle on their main heading first.

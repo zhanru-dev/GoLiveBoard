@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { openEvent } from "./api.js";
+import { call, openEvent } from "./api.js";
 import { expect, openAllSettings, SIGNED_IN_MS, test } from "./fixtures.js";
 
 const PASSWORD = "correct horse battery staple";
@@ -10,6 +10,140 @@ const PASSWORD = "correct horse battery staple";
  * with every section open, about 2,300 with the task first.
  */
 const MOST_PHONE_HEIGHT = 3000;
+
+test("retrying a failed task lookup restores the current action", async ({
+  page,
+}) => {
+  const event = await openEvent(page.request);
+  const path = `**/api/v1/events/${event.id}/readiness`;
+  await page.route(path, (route) =>
+    route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: JSON.stringify({
+        title: "Temporarily unavailable",
+        status: 503,
+        code: "UNAVAILABLE",
+      }),
+    }),
+  );
+  await page.goto(`/events/${event.id}`);
+  const retry = page.getByRole("button", { name: "Try again" });
+  await expect(retry).toBeVisible();
+  await expect(page.getByRole("button", { name: "Mark ready" })).toHaveCount(0);
+  await page.unroute(path);
+  await retry.click();
+  await expect(
+    page.getByRole("heading", { name: "Confirm the video stream" }),
+  ).toBeVisible();
+});
+
+test("preparation shows the score, event destinations and a keyboard path to other actions", async ({
+  page,
+}) => {
+  const event = await openEvent(page.request);
+  await page.goto(`/events/${event.id}`);
+  const destinations = page.getByRole("navigation", { name: "Event pages" });
+  await expect(
+    destinations.getByRole("link", { name: "Operations room" }),
+  ).toBeVisible();
+  const score = page.getByRole("link", { name: /^Readiness \d+\/100$/ });
+  await score.click();
+  await expect(
+    page.getByRole("heading", { name: "Readiness", exact: true }),
+  ).toBeFocused();
+  await page.getByRole("button", { name: "All settings" }).click();
+
+  const more = page.getByRole("button", { name: "More actions" });
+  await more.focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  const options = page.getByRole("group", { name: "Other changes of status" });
+  await expect(options.getByRole("button").first()).toBeFocused();
+  const cancel = options.getByRole("button", { name: "Cancel event" });
+  await cancel.focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(cancel).toBeFocused();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(destinations).toBeHidden();
+  const menu = page.getByRole("button", { name: "Event pages and timeline" });
+  await menu.click();
+  await expect(destinations).toBeVisible();
+  await menu.click();
+  await expect(destinations).toBeHidden();
+});
+
+test("an organiser can ask for the video link without losing their draft", async ({
+  page,
+  context,
+}) => {
+  const event = await openEvent(page.request);
+  await page.goto(`/events/${event.id}`);
+  const task = page.getByRole("region", { name: "What to do now" });
+  const link = task.getByLabel("Video playback link");
+  await link.fill("https://video.northwind.example/draft.m3u8");
+  await task.getByText("Where do I get this link?").click();
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+    origin: new URL(page.url()).origin,
+  });
+  await task.getByRole("button", { name: "Copy request" }).click();
+  const message = await page.evaluate(() => navigator.clipboard.readText());
+  expect(message).toContain(event.title);
+  expect(message).toContain("HLS playback link");
+  expect(message).not.toContain("draft.m3u8");
+  await expect(link).toHaveValue("https://video.northwind.example/draft.m3u8");
+});
+
+test("a colleague can finish registration rules while my draft stays readable", async ({
+  page,
+  context,
+}) => {
+  await openEvent(page.request);
+  const result = await call(page.request, "post", "/events", {
+    title: "Two-tab briefing",
+    description: "Draft protection",
+    timeZone: "Europe/London",
+    startsAt: "2027-03-01T18:00:00Z",
+    endsAt: "2027-03-01T19:00:00Z",
+  });
+  const event = (await result.json()) as { id: string };
+  await call(page.request, "post", `/events/${event.id}/transitions`, {
+    to: "CONFIGURING",
+  });
+  const path = `/events/${event.id}`;
+  await page.goto(path);
+  await page.getByRole("radio", { name: "Only these email domains" }).check();
+  const field = page.getByLabel("Allowed email domains");
+  await field.fill("northwind.example");
+  const colleague = await context.newPage();
+  await colleague.goto(path);
+  await colleague.getByRole("radio", { name: "Invitation only" }).check();
+  await colleague
+    .getByRole("button", { name: "Save registration rules" })
+    .click();
+  await expect(
+    colleague.getByRole("heading", { name: "Confirm the video stream" }),
+  ).toBeVisible();
+  await page.bringToFront();
+  const discard = page.getByRole("button", {
+    name: "Discard it and show the latest",
+  });
+  await expect(discard).toBeVisible({ timeout: 20_000 });
+  await expect(field).toHaveValue("northwind.example");
+  await expect(
+    page.getByRole("button", { name: "Save registration rules" }),
+  ).toBeDisabled();
+  await discard.click();
+  await expect(
+    page.getByRole("heading", { name: "Confirm the video stream" }),
+  ).toBeVisible();
+  const policy = await page.request.get(
+    `/api/v1/events/${event.id}/access-policy`,
+  );
+  expect(await policy.json()).toMatchObject({ mode: "INVITE_ONLY" });
+});
 const unique = () =>
   `${String(Date.now())}-${String(Math.floor(Math.random() * 1e6))}`;
 
@@ -18,6 +152,58 @@ const ONE_PIXEL_PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
   "base64",
 );
+
+test("a storage failure keeps the file, and retrying confirmation does not send it twice", async ({
+  page,
+}) => {
+  const event = await openEvent(page.request);
+  await page.goto(`/events/${event.id}`);
+  await openAllSettings(page);
+  const editor = page.getByRole("region", { name: "Holding slate" });
+  let sends = 0;
+  let confirmations = 0;
+  await page.route("**/*", async (route) => {
+    const { origin } = new URL(route.request().url());
+    if (
+      route.request().method() === "PUT" &&
+      origin !== new URL(page.url()).origin
+    ) {
+      sends++;
+      if (sends === 1) return route.abort("connectionfailed");
+    }
+    return route.continue();
+  });
+  await page.route("**/api/v1/assets/*/complete", (route) => {
+    confirmations++;
+    return confirmations === 1
+      ? route.fulfill({ status: 503 })
+      : route.continue();
+  });
+  const chooser = page.waitForEvent("filechooser");
+  await editor.getByText("Upload an image", { exact: true }).click();
+  await (
+    await chooser
+  ).setFiles({
+    name: "opening.png",
+    mimeType: "image/png",
+    buffer: ONE_PIXEL_PNG,
+  });
+  await expect(editor.getByRole("alert")).toContainText(
+    "Could not reach image storage",
+  );
+  await expect(editor.getByRole("status")).toContainText("opening.png");
+  const retry = editor.getByRole("button", { name: "Retry upload" });
+  await retry.click();
+  await expect(editor.getByRole("alert")).toContainText(
+    "checking the uploaded image",
+  );
+  await retry.click();
+  await expect(
+    editor.getByRole("img", { name: "Current holding slate" }),
+  ).toHaveJSProperty("naturalWidth", 1);
+  expect(sends).toBe(2);
+  expect(confirmations).toBe(2);
+});
 
 function watchCsp(page: Page): string[] {
   const violations: string[] = [];
@@ -64,6 +250,31 @@ test("a Manager prepares an event in Launch Control until only the stream blocks
     page.getByRole("heading", { name: "Autumn product launch" }),
   ).toBeVisible();
   const readiness = page.getByRole("complementary", { name: "Readiness" });
+  await expect(readiness).toBeInViewport({ ratio: 1 });
+  await expect(readiness.getByRole("listitem")).toHaveCount(6);
+  const settings = page.getByRole("button", { name: "All settings" });
+  await expect(settings).toHaveAttribute("aria-expanded", "false");
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 320, height: 640 },
+  ]) {
+    await page.setViewportSize(viewport);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    await expect(readiness).toBeInViewport({ ratio: 1 });
+    await expect(
+      page.getByRole("button", { name: "Start configuring" }),
+    ).toBeInViewport({ ratio: 1 });
+  }
+  await readiness
+    .getByRole("button", { name: /^Show scoring details$/i })
+    .click();
+  await expect(
+    readiness.getByText("No access policy has been set."),
+  ).toBeVisible();
+  await readiness
+    .getByRole("button", { name: /^Hide scoring details$/i })
+    .click();
+  await page.setViewportSize({ width: 1280, height: 800 });
   await expect(
     readiness.getByText("No access policy has been set."),
   ).toBeVisible();
@@ -74,10 +285,14 @@ test("a Manager prepares an event in Launch Control until only the stream blocks
     .getByRole("list", { name: "Preparation steps" })
     .locator('[aria-current="step"]');
   await expect(now).toContainText("Start preparing the event");
+  // A plan opened in the draft stays open when the first task arrives.
+  await now.getByText(/View plan/).click();
   await now.getByRole("button", { name: "Start configuring" }).click();
   // Then who may attend, with that form in the card.
   await expect(step).toContainText("Decide who can attend");
-  await expect(now.getByLabel("Who can register")).toBeVisible();
+  await expect(
+    now.getByRole("radio", { name: "Anyone can register" }),
+  ).toBeVisible();
 
   // A critical task, completed, in the runbook under All settings.
   await openAllSettings(page);
@@ -96,13 +311,13 @@ test("a Manager prepares an event in Launch Control until only the stream blocks
 
   // Who may register.
   // The privacy notice version has a default: choosing is enough.
-  await now.getByRole("button", { name: "Set access policy" }).click();
+  await now.getByRole("button", { name: "Save registration rules" }).click();
   await expect(
     readiness.getByText("Access policy set: anyone can register."),
   ).toBeVisible();
   // The card moves on to the stream.
   await expect(step).toContainText("Confirm the video stream");
-  await expect(now.getByLabel("HLS playback URL")).toBeVisible();
+  await expect(now.getByLabel("Video playback link")).toBeVisible();
 
   // The holding slate goes from the browser straight to object storage.
   await page.getByLabel("Upload an image").setInputFiles({
@@ -161,5 +376,13 @@ test("on a phone, Launch Control shows the task, not every setting", async ({
   const height = await page.evaluate(
     () => document.documentElement.scrollHeight,
   );
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    390,
+  );
+  await expect(
+    page
+      .getByRole("region", { name: "What to do now" })
+      .getByLabel("Video playback link"),
+  ).toBeInViewport();
   expect(height).toBeLessThan(MOST_PHONE_HEIGHT);
 });

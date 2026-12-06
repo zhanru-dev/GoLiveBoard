@@ -60,7 +60,13 @@ export function TaskAction({
         />
       );
     case "UPLOAD_HOLDING_SLATE":
-      return <HoldingSlateEditor control={control} eventId={event.id} />;
+      return (
+        <HoldingSlateEditor
+          key={event.id}
+          control={control}
+          eventId={event.id}
+        />
+      );
     case "FINISH_CRITICAL_TASKS":
       return (
         <CriticalChecks
@@ -108,24 +114,23 @@ function CriticalChecks({
       {open.length === 0 ? null : (
         <ul aria-label="Open critical checks" className="grid gap-2">
           {open.map((task) => (
-            <li
-              key={task.id}
-              className="flex items-center gap-3 rounded-lg border p-3"
-            >
-              <input
-                type="checkbox"
-                className="size-4"
-                checked={false}
-                disabled={!control.canEdit || toggle.isPending}
-                aria-label={`${task.title} done`}
-                onChange={() => {
-                  toggle.mutate(task);
-                }}
-              />
-              <div className="grid min-w-0 flex-1 gap-0.5 break-words">
-                <span>{task.title}</span>
-                <TaskDetails task={task} timeZone={event.timeZone} />
-              </div>
+            <li key={task.id}>
+              <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border p-3">
+                <input
+                  type="checkbox"
+                  className="size-4"
+                  checked={false}
+                  disabled={!control.canEdit || toggle.isPending}
+                  aria-label={`${task.title} done`}
+                  onChange={() => {
+                    toggle.mutate(task);
+                  }}
+                />
+                <span className="grid min-w-0 flex-1 gap-0.5 break-words">
+                  <span>{task.title}</span>
+                  <TaskDetails task={task} timeZone={event.timeZone} />
+                </span>
+              </label>
             </li>
           ))}
         </ul>

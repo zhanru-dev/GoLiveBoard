@@ -120,10 +120,36 @@ function serveEvent(
 }
 
 describe("LaunchControlPage", () => {
+  it("puts one scored assessment on the draft page before any settings are opened", async () => {
+    serveEvent(anEvent({ status: "DRAFT" }));
+    renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+
+    const panel = await screen.findByRole("complementary", {
+      name: "Readiness",
+    });
+    expect(within(panel).getByText("35")).toBeInTheDocument();
+    expect(
+      within(panel).getByRole("list", { name: "Criteria" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "All settings" }),
+    ).toHaveAttribute("aria-expanded", "false");
+    await openSettings();
+    expect(
+      screen.getAllByRole("complementary", { name: "Readiness" }),
+    ).toHaveLength(1);
+  });
+
   it("shows the readiness score and its evidence, but no next actions of its own", async () => {
     serveEvent();
     renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
 
+    expect(
+      screen.queryByRole("complementary", { name: "Readiness" }),
+    ).toBeNull();
+    await userEvent.click(
+      await screen.findByRole("link", { name: "Readiness 35/100" }),
+    );
     const panel = await screen.findByRole("complementary", {
       name: "Readiness",
     });
@@ -145,6 +171,7 @@ describe("LaunchControlPage", () => {
       <LaunchControlPage eventId={EVENT_ID} />,
       OWNER,
     );
+    await userEvent.click(await screen.findByText("Event pages and timeline"));
     const pages = await screen.findByRole("navigation", {
       name: "Event pages",
     });
@@ -156,6 +183,7 @@ describe("LaunchControlPage", () => {
 
     serveEvent(anEvent({ status: "COMPLETED", allowedTransitions: [] }));
     renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+    await userEvent.click(await screen.findByText("Event pages and timeline"));
     expect(await screen.findByRole("link", { name: "Report" })).toHaveAttribute(
       "href",
       `/events/${EVENT_ID}/report`,
@@ -178,9 +206,9 @@ describe("LaunchControlPage", () => {
     await openSettings();
 
     expect(
-      await screen.findByRole("button", { name: "Use the demo test stream" }),
+      await screen.findByRole("button", { name: "Check the sample video" }),
     ).toBeInTheDocument();
-    expect(screen.queryByLabelText("HLS playback URL")).toBeNull();
+    expect(screen.queryByLabelText("Video playback link")).toBeNull();
     unmount();
 
     // Without a test stream, the demo cannot set one at all.
@@ -190,7 +218,9 @@ describe("LaunchControlPage", () => {
     expect(
       await screen.findByText(/Stream checks are switched off in the demo/),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^Use the demo/ })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Check the sample video" }),
+    ).toBeNull();
   });
 
   it("lists the blockers when going ready is refused", async () => {
@@ -512,19 +542,29 @@ describe("LaunchControlPage", () => {
     const user = userEvent.setup();
 
     // A first policy starts at version 1 of the notice; this one is newer.
-    const first = await screen.findByLabelText("Privacy notice version");
+    await openSettings();
+    const editor = within(
+      await screen.findByRole("region", { name: "Access policy" }),
+    );
+    const first = editor.getByLabelText("Privacy notice version");
     expect(first).toHaveValue("1");
     await user.clear(first);
     await user.type(first, "2026-11");
-    await user.click(screen.getByRole("button", { name: "Set access policy" }));
+    await user.click(
+      editor.getByRole("button", { name: "Save access policy" }),
+    );
     // After the refresh the form shows the stored policy, version 1.
-    await screen.findByRole("button", { name: "Save access policy" });
+    await vi.waitFor(() => {
+      expect(screen.getByLabelText("Privacy notice version")).not.toBe(first);
+    });
     const notice = screen.getByLabelText("Privacy notice version");
     expect(notice).toHaveValue("2026-11");
     await user.clear(notice);
     await user.type(notice, "2026-12");
     await user.click(
-      screen.getByRole("button", { name: "Save access policy" }),
+      editor.getByRole("button", {
+        name: "Save access policy",
+      }),
     );
 
     await vi.waitFor(() => {
@@ -607,6 +647,44 @@ describe("LaunchControlPage", () => {
       "Choose a JPEG, PNG or WebP image.",
     );
   });
+
+  it.each([
+    { bytes: 0, type: "image/png", message: "This file is empty" },
+    {
+      bytes: 5 * 1024 * 1024 + 1,
+      type: "image/png",
+      message: "5 MB or smaller",
+    },
+    // The picker offers images only, but "All files" lets anything through.
+    { bytes: 10, type: "image/gif", message: "Choose a JPEG, PNG or WebP" },
+    {
+      bytes: 10,
+      type: "application/pdf",
+      message: "Choose a JPEG, PNG or WebP",
+    },
+  ])(
+    "explains a $type file of $bytes bytes before requesting an upload",
+    async ({ bytes, type, message }) => {
+      serveEvent();
+      const issueLink = vi.fn(() => new HttpResponse(null, { status: 500 }));
+      server.use(
+        http.post(
+          `*/api/v1/events/${EVENT_ID}/assets/holding-slate`,
+          issueLink,
+        ),
+      );
+      renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+      await openSettings();
+      await userEvent
+        .setup({ applyAccept: false })
+        .upload(
+          await screen.findByLabelText("Upload an image"),
+          new File([new Uint8Array(bytes)], "opening", { type }),
+        );
+      expect(await screen.findByRole("alert")).toHaveTextContent(message);
+      expect(issueLink).not.toHaveBeenCalled();
+    },
+  );
 
   it("shows Analysts the event without anything they could change", async () => {
     serveEvent();
@@ -1026,11 +1104,12 @@ describe("LaunchControlPage", () => {
       ).toBeVisible();
       // Only what the task needs: the form, not the whole section.
       expect(
-        await within(now).findByRole("combobox", { name: "Who can register" }),
+        await within(now).findByRole("radio", { name: "Anyone can register" }),
       ).toBeVisible();
       expect(
         screen.queryByRole("heading", { name: "Access policy" }),
       ).toBeNull();
+      await userEvent.click(within(now).getByText(/View plan/));
       const steps = within(now).getByRole("list", {
         name: "Preparation steps",
       });
@@ -1135,11 +1214,13 @@ describe("LaunchControlPage", () => {
       const user = userEvent.setup();
 
       const now = await card();
-      const notice = await within(now).findByLabelText(
-        "Privacy notice version",
+      await user.click(
+        await within(now).findByRole("radio", {
+          name: "Only these email domains",
+        }),
       );
-      await user.clear(notice);
-      await user.type(notice, "2026-12");
+      const draft = within(now).getByLabelText("Allowed email domains");
+      await user.type(draft, "northwind.example");
       await openSettings();
       await user.click(
         await screen.findByRole("checkbox", {
@@ -1155,7 +1236,8 @@ describe("LaunchControlPage", () => {
       expect(
         within(now).getByRole("heading", { name: "Decide who can attend" }),
       ).toBeVisible();
-      expect(notice).toHaveValue("2026-12");
+      expect(draft).toHaveValue("northwind.example");
+      expect(draft).toBeDisabled();
       await user.click(
         within(now).getByRole("button", {
           name: "Discard it and show the latest",
@@ -1168,7 +1250,7 @@ describe("LaunchControlPage", () => {
       ).toBeVisible();
     });
 
-    it("keeps chat and Q&A in view while the event is live", async () => {
+    it("opens live chat and Q&A without entering settings", async () => {
       serveEvent(
         anEvent({ status: "LIVE", allowedTransitions: ["COMPLETED"] }),
         aReadiness({
@@ -1186,6 +1268,9 @@ describe("LaunchControlPage", () => {
       );
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
 
+      await userEvent.click(
+        await screen.findByText("Chat and Q&A", { selector: "summary" }),
+      );
       expect(
         await screen.findByRole("heading", { name: "Chat and Q&A" }),
       ).toBeVisible();
@@ -1510,7 +1595,9 @@ describe("LaunchControlPage", () => {
         // The notice version has a default: choosing who can attend is enough.
         const now = await card();
         await user.click(
-          await within(now).findByRole("button", { name: "Set access policy" }),
+          await within(now).findByRole("button", {
+            name: "Save registration rules",
+          }),
         );
 
         const next = await within(now).findByRole("heading", {

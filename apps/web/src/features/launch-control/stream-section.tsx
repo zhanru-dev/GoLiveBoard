@@ -67,7 +67,7 @@ export function StreamUrlEditor({
   const { isDemo } = useMe().activeWorkspace;
   return control.canEdit ? (
     <StreamUrlForm
-      key={event.streamUrl}
+      key={onDirtyChange === undefined ? event.streamUrl : event.id}
       control={control}
       event={event}
       demoStreamUrl={isDemo ? (demoStreamUrl ?? null) : undefined}
@@ -147,35 +147,41 @@ function StreamUrlForm({
       <FormAlert message={error} />
       {demoStreamUrl === undefined ? (
         <FormField
-          label="HLS playback URL"
+          label="Video playback link"
           type="url"
           placeholder="https://stream.example.com/live/index.m3u8"
-          hint="From your streaming provider (Mux, AWS IVS, Cloudflare Stream…)."
+          hint="Paste the HLS playback link from your video provider."
           value={url}
           onChange={(changeEvent) => {
             setUrl(changeEvent.target.value);
           }}
         />
-      ) : (
+      ) : null}
+      {demoStreamUrl === null ? (
         <p className="text-sm text-muted-foreground">
-          {demoStreamUrl === null
-            ? "Stream checks are switched off in the demo, because they send requests to the address entered."
-            : "In the demo, stream checks use a public test stream, so the event can still become ready and go live."}
+          Stream checks are switched off in the demo. Its administrator can
+          configure a sample video.
         </p>
-      )}
+      ) : null}
+      {demoStreamUrl === undefined ? (
+        <StreamLinkHelp title={event.title} />
+      ) : null}
       <div className="flex gap-2">
         {demoStreamUrl === null ? null : (
-          <Button type="submit" disabled={save.isPending}>
+          <Button
+            type="submit"
+            disabled={save.isPending || check.isPending || checking}
+          >
             {demoStreamUrl === undefined
-              ? "Save stream URL"
-              : "Use the demo test stream"}
+              ? "Save and check link"
+              : "Check the sample video"}
           </Button>
         )}
         {event.streamUrl === null ? null : (
           <Button
             type="button"
             variant="outline"
-            disabled={check.isPending || checking}
+            disabled={save.isPending || check.isPending || checking}
             onClick={() => {
               check.mutate();
             }}
@@ -185,6 +191,41 @@ function StreamUrlForm({
         )}
       </div>
     </form>
+  );
+}
+
+function StreamLinkHelp({ title }: Readonly<{ title: string }>) {
+  const request = `Could you send me the HLS playback link for “${title}”? I need the viewer playback URL so I can check the video before we go live.`;
+  async function copyRequest() {
+    try {
+      await navigator.clipboard.writeText(request);
+      toast.success("Request copied. Send it to your video producer.");
+    } catch {
+      toast.error("Select and copy the message above.");
+    }
+  }
+  return (
+    <details className="text-sm">
+      <summary className="w-fit cursor-pointer py-3 font-medium text-primary">
+        Where do I get this link?
+      </summary>
+      <p>
+        Ask the person running your broadcast. Paste their reply in the field
+        above.
+      </p>
+      <blockquote className="my-3 border-l-2 pl-3 select-text">
+        {request}
+      </blockquote>
+      <Button
+        type="button"
+        variant="outline"
+        onClick={() => {
+          void copyRequest();
+        }}
+      >
+        Copy request
+      </Button>
+    </details>
   );
 }
 

@@ -30,7 +30,10 @@ export function AppShell({
 }: Readonly<{ me: Me; children: ReactNode }>) {
   const router = useRouter();
   const pathname = usePathname();
+  const inLaunchControl =
+    /^\/events\/[^/]+$/.test(pathname) && pathname !== "/events/new";
   const queryClient = useQueryClient();
+  const [menuOpen, setMenuOpen] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [refreshing, startRefresh] = useTransition();
 
@@ -101,7 +104,12 @@ export function AppShell({
               <Logo className="size-6.5" />
               GoLiveBoard
             </Link>
-            <div className="flex flex-col gap-1">
+            <div
+              className={cn(
+                "flex flex-col gap-1",
+                inLaunchControl && !menuOpen && "hidden lg:flex",
+              )}
+            >
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   {/* The name includes the visible text (WCAG 2.5.3), so voice
@@ -138,9 +146,26 @@ export function AppShell({
                 Your role: {ROLE_LABELS[me.activeWorkspace.role]}
               </p>
             </div>
+            {inLaunchControl ? (
+              <Button
+                variant="outline"
+                className="ml-auto min-h-11 lg:hidden"
+                aria-expanded={menuOpen}
+                aria-controls="workspace-navigation"
+                onClick={() => {
+                  setMenuOpen(!menuOpen);
+                }}
+              >
+                Menu
+              </Button>
+            ) : null}
             <nav
+              id="workspace-navigation"
               aria-label="Main"
-              className="flex flex-wrap gap-1 text-sm lg:flex-col lg:flex-nowrap lg:gap-0.5"
+              className={cn(
+                "flex flex-wrap gap-1 text-sm lg:flex-col lg:flex-nowrap lg:gap-0.5",
+                inLaunchControl && !menuOpen && "hidden lg:flex",
+              )}
             >
               {links.map((link) => {
                 const current = isCurrent(pathname, link.href);
@@ -161,7 +186,12 @@ export function AppShell({
                 );
               })}
             </nav>
-            <div className="ml-auto lg:mt-auto lg:ml-0">
+            <div
+              className={cn(
+                "ml-auto lg:mt-auto lg:ml-0",
+                inLaunchControl && !menuOpen && "hidden lg:block",
+              )}
+            >
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
@@ -196,21 +226,32 @@ export function AppShell({
               role="note"
               className="border-b border-warning/20 bg-warning-soft px-6 py-2 text-center text-sm text-warning"
             >
-              This is a shared demo workspace: anyone trying the demo can see
-              what you enter, and everything is reset every night at 03:00 UK
-              time.
+              This is a shared demo workspace. Others see your changes. Resets
+              daily at 03:00 UK time.
             </p>
           ) : null}
           {/* The demo's guide beside the page on wide screens, above it
               on narrow ones. */}
-          <div className="flex-1 xl:grid xl:grid-cols-[minmax(0,1fr)_21rem]">
-            {me.activeWorkspace.isDemo ? <DemoGuide /> : null}
+          <div
+            className={cn(
+              "flex-1",
+              me.activeWorkspace.isDemo &&
+                !inLaunchControl &&
+                "xl:grid xl:grid-cols-[minmax(0,1fr)_21rem]",
+            )}
+          >
+            {me.activeWorkspace.isDemo && !inLaunchControl ? (
+              <DemoGuide />
+            ) : null}
             {/* Keyed by workspace: nothing from the previous one survives a switch. */}
             <main
               id="content"
               tabIndex={-1}
               key={me.activeWorkspace.workspaceId}
-              className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-8 xl:col-start-1 xl:row-start-1"
+              className={cn(
+                "mx-auto w-full max-w-6xl px-4 py-8 sm:px-8 xl:col-start-1 xl:row-start-1",
+                inLaunchControl && "py-3 sm:py-6",
+              )}
             >
               {switching || refreshing ? (
                 <p role="status">Switching workspace…</p>
@@ -218,6 +259,9 @@ export function AppShell({
                 children
               )}
             </main>
+            {me.activeWorkspace.isDemo && inLaunchControl ? (
+              <DemoGuide compact />
+            ) : null}
           </div>
         </div>
       </div>

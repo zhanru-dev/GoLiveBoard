@@ -20,6 +20,7 @@ import {
   useState,
 } from "react";
 
+import { formatInZone } from "@/lib/time";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -70,6 +71,7 @@ export function TaskCard({
   event,
   move,
   canEdit,
+  unavailable = false,
   held,
   onShowLatest,
   onShowSetting,
@@ -89,6 +91,7 @@ export function TaskCard({
    * form holds unsaved input.
    */
   held?: CurrentTask;
+  unavailable?: boolean;
   /** Drops the unsaved input and shows the latest task. */
   onShowLatest?: () => void;
   /** Opens All settings at a section. */
@@ -98,54 +101,150 @@ export function TaskCard({
 }>) {
   const { done, announcement } = useProgress(task, steps, event, score);
   const to = offeredMove(task, event, canEdit);
+  const firstVideoCheck =
+    task.kind === "CONFIRM_STREAM" && event.streamUrl === null && task.canAct;
+  const waitingForStart = task.kind === "WAIT_FOR_START";
+  let guidance = task.reason;
+  const starting = task.kind === "START_CONFIGURING";
+  if (starting) {
+    guidance = "Start configuring to see your first preparation task.";
+  } else if (waitingForStart) {
+    guidance =
+      "Preparation is complete. A Manager or Owner can start the broadcast when the time comes.";
+  } else if (firstVideoCheck) {
+    guidance = "Check that your audience will be able to watch the broadcast.";
+  }
   const card = useRef<HTMLElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
-  useFocusOnChange(task.kind, card, title);
+  const engagedRef = useRef(false);
+  useFocusOnChange(task.kind, card, title, engagedRef);
+  const compactStart = starting && to !== undefined;
+  const uploadingSlate = task.kind === "UPLOAD_HOLDING_SLATE" && task.canAct;
+  const editor = (
+    <fieldset disabled={unavailable || held !== undefined} className="min-w-0">
+      {children}
+    </fieldset>
+  );
+  const taskTitle = (
+    <h3
+      ref={title}
+      tabIndex={-1}
+      className="rounded-md text-2xl leading-tight font-semibold tracking-tight sm:text-3xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+    >
+      {task.title}
+    </h3>
+  );
   return (
     <section
       ref={card}
+      onClickCapture={(event) => {
+        if (
+          event.target instanceof Element &&
+          event.target.closest('button,input[type="checkbox"]')
+        )
+          engagedRef.current = true;
+      }}
+      onChangeCapture={(event) => {
+        if (
+          event.target instanceof HTMLInputElement &&
+          event.target.type === "file"
+        )
+          engagedRef.current = true;
+      }}
       aria-labelledby="current-task-heading"
-      className="grid gap-5 rounded-2xl border-2 border-primary/40 bg-card p-5 sm:p-6"
+      className={cn(
+        "grid min-w-0 gap-4 rounded-xl border bg-card p-4 shadow-sm sm:gap-5 sm:p-8 [&_button]:min-h-11 [&_input:not([type=checkbox]):not([type=radio])]:min-h-11",
+        compactStart &&
+          "max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none",
+      )}
     >
       {held === undefined ? null : (
         <Held held={held} onShowLatest={onShowLatest} />
       )}
-      {done === undefined ? null : <Done done={done} />}
+      {done && !uploadingSlate ? <Done done={done} /> : null}
       <div className="grid gap-2">
         <h2
           id="current-task-heading"
-          className="text-sm font-semibold tracking-wide text-primary uppercase"
+          className={cn(
+            "text-sm font-semibold tracking-wide text-primary uppercase",
+            compactStart && "max-sm:sr-only",
+          )}
         >
           What to do now
         </h2>
-        <h3
-          ref={title}
-          tabIndex={-1}
-          className="rounded-md text-xl font-semibold tracking-tight outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
-          {task.title}
-        </h3>
-        <p className="max-w-prose text-sm leading-relaxed">{task.reason}</p>
-        {task.outcome === "" ? null : (
+        {starting && (
+          <div className={cn("grid gap-2", compactStart && "max-sm:sr-only")}>
+            {taskTitle}
+            <p className="text-sm">{guidance}</p>
+          </div>
+        )}
+        {uploadingSlate && (
+          <>
+            {taskTitle}
+            {editor}
+            {done && <Done done={done} />}
+          </>
+        )}
+        {starting && <Action task={task} event={event} move={move} to={to} />}
+        <div className="flex flex-wrap items-start gap-x-4 text-sm sm:gap-x-6">
+          {steps.length === 0 ? null : <Plan steps={steps} />}
+          {event.status !== "DRAFT" && held === undefined && !unavailable ? (
+            <a
+              href="#readiness-heading"
+              className="inline-flex min-h-11 items-center gap-1 font-medium text-primary underline decoration-primary/40 underline-offset-4"
+              onClick={(click) => {
+                if (onShowSetting !== undefined) {
+                  click.preventDefault();
+                  onShowSetting("readiness-heading");
+                }
+              }}
+            >
+              Readiness <span className="figures">{score}/100</span>
+            </a>
+          ) : null}
+        </div>
+        {!starting && !uploadingSlate && taskTitle}
+        {!starting &&
+          !uploadingSlate &&
+          (task.waiting === null ? (
+            <p className="max-w-prose text-sm leading-relaxed">{guidance}</p>
+          ) : (
+            <Waiting waiting={task.waiting} />
+          ))}
+        {waitingForStart ? (
+          <p className="font-semibold">
+            Return{" "}
+            {formatInZone(
+              new Date(Date.parse(event.startsAt) - 60 * 60_000).toISOString(),
+              event.timeZone,
+            )}
+          </p>
+        ) : null}
+        {task.outcome === "" ||
+        task.waiting !== null ||
+        firstVideoCheck ||
+        uploadingSlate ||
+        starting ||
+        waitingForStart ? null : (
           <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
             <strong className="font-medium">Then:</strong> {task.outcome}
           </p>
         )}
-        {task.canAct ? null : <HandOff task={task} event={event} />}
+        {task.canAct ? null : (
+          <HandOff task={task} event={event} guidance={guidance} />
+        )}
         <p aria-live="polite" className="sr-only">
           {announcement}
         </p>
       </div>
-      {task.waiting === null ? null : <Waiting waiting={task.waiting} />}
-      <Action task={task} event={event} move={move} to={to} />
+      {!starting && <Action task={task} event={event} move={move} to={to} />}
       {task.kind === "MARK_READY" && improvements.length > 0 ? (
         <Improvements
           improvements={improvements}
           onShowSetting={onShowSetting}
         />
       ) : null}
-      {children}
-      {steps.length === 0 ? null : <Steps steps={steps} />}
+      {!uploadingSlate && editor}
     </section>
   );
 }
@@ -177,6 +276,9 @@ function Action({
         ) : (
           <Button
             variant={to === "LIVE" ? "destructive" : "default"}
+            className={
+              task.kind === "START_CONFIGURING" ? "max-sm:w-full" : undefined
+            }
             disabled={move.isPending}
             onClick={() => {
               move.to(to);
@@ -196,7 +298,7 @@ function Action({
     <div>
       <Link
         href={`/events/${event.id}/${link.page}`}
-        className={buttonVariants()}
+        className={cn(buttonVariants(), "min-h-11")}
       >
         {link.label}
       </Link>
@@ -256,6 +358,21 @@ const STATE_WORDS: Readonly<Record<PreparationStep["state"], string>> = {
   CURRENT: "now",
   TO_DO: "to do",
 };
+
+function Plan({ steps }: Readonly<{ steps: readonly PreparationStep[] }>) {
+  const index = steps.findIndex((step) => step.state === "CURRENT");
+  return (
+    <details className="min-w-0 text-sm">
+      <summary className="w-fit cursor-pointer py-3 font-medium">
+        View plan ·{" "}
+        {index < 0
+          ? `${String(steps.filter((s) => s.state === "DONE").length)} of ${String(steps.length)} complete`
+          : `Step ${String(index + 1)} of ${String(steps.length)}`}
+      </summary>
+      <Steps steps={steps} />
+    </details>
+  );
+}
 
 function Steps({ steps }: Readonly<{ steps: readonly PreparationStep[] }>) {
   return (
@@ -387,7 +504,8 @@ function Held({
 function HandOff({
   task,
   event,
-}: Readonly<{ task: CurrentTask; event: EventDetail }>) {
+  guidance,
+}: Readonly<{ task: CurrentTask; event: EventDetail; guidance: string }>) {
   const owner = event.owner?.name;
   return (
     <div className="grid gap-2 text-sm text-muted-foreground">
@@ -404,7 +522,7 @@ function HandOff({
         onClick={() => {
           void navigator.clipboard
             .writeText(
-              `${event.title}: ${task.title}. ${task.reason} ${window.location.href}`,
+              `${event.title}: ${task.title}. ${guidance} ${window.location.href}`,
             )
             .then(
               () => toast.success("The task is copied, ready to send."),
@@ -437,6 +555,7 @@ function useFocusOnChange(
   kind: CurrentTaskKind,
   card: RefObject<HTMLElement | null>,
   title: RefObject<HTMLHeadingElement | null>,
+  engagedRef: RefObject<boolean>,
 ) {
   const shown = useRef(kind);
   // Where focus last was: a control that goes away (or is disabled while
@@ -462,12 +581,13 @@ function useFocusOnChange(
     const active = document.activeElement;
     const lost = active === null || active === document.body;
     if (
-      card.current?.contains(active) === true ||
-      (lost && lastInCard.current)
+      engagedRef.current &&
+      (card.current?.contains(active) === true || (lost && lastInCard.current))
     ) {
       title.current?.focus();
     }
-  }, [kind, card, title]);
+    engagedRef.current = false;
+  }, [kind, card, title, engagedRef]);
 }
 
 /** Says what the system is doing for the task, for as long as it does. */
