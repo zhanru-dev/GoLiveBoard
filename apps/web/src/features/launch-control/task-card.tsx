@@ -118,6 +118,22 @@ export function TaskCard({
   const title = useRef<HTMLHeadingElement>(null);
   const engagedRef = useRef(false);
   useFocusOnChange(task.kind, card, title, engagedRef);
+  const compactStart = starting && to !== undefined;
+  const uploadingSlate = task.kind === "UPLOAD_HOLDING_SLATE" && task.canAct;
+  const editor = (
+    <fieldset disabled={unavailable || held !== undefined} className="min-w-0">
+      {children}
+    </fieldset>
+  );
+  const taskTitle = (
+    <h3
+      ref={title}
+      tabIndex={-1}
+      className="rounded-md text-2xl leading-tight font-semibold tracking-tight sm:text-3xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+    >
+      {task.title}
+    </h3>
+  );
   return (
     <section
       ref={card}
@@ -136,19 +152,40 @@ export function TaskCard({
           engagedRef.current = true;
       }}
       aria-labelledby="current-task-heading"
-      className="grid min-w-0 gap-4 rounded-xl border bg-card p-4 shadow-sm sm:gap-5 sm:p-8 [&_button]:min-h-11 [&_input:not([type=checkbox]):not([type=radio])]:min-h-11"
+      className={cn(
+        "grid min-w-0 gap-4 rounded-xl border bg-card p-4 shadow-sm sm:gap-5 sm:p-8 [&_button]:min-h-11 [&_input:not([type=checkbox]):not([type=radio])]:min-h-11",
+        compactStart &&
+          "max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none",
+      )}
     >
       {held === undefined ? null : (
         <Held held={held} onShowLatest={onShowLatest} />
       )}
-      {done === undefined ? null : <Done done={done} />}
+      {done && !uploadingSlate ? <Done done={done} /> : null}
       <div className="grid gap-2">
         <h2
           id="current-task-heading"
-          className="text-sm font-semibold tracking-wide text-primary uppercase"
+          className={cn(
+            "text-sm font-semibold tracking-wide text-primary uppercase",
+            compactStart && "max-sm:sr-only",
+          )}
         >
           What to do now
         </h2>
+        {starting && (
+          <div className={cn("grid gap-2", compactStart && "max-sm:sr-only")}>
+            {taskTitle}
+            <p className="text-sm">{guidance}</p>
+          </div>
+        )}
+        {uploadingSlate && (
+          <>
+            {taskTitle}
+            {editor}
+            {done && <Done done={done} />}
+          </>
+        )}
+        {starting && <Action task={task} event={event} move={move} to={to} />}
         <div className="flex flex-wrap items-start gap-x-4 text-sm sm:gap-x-6">
           {steps.length === 0 ? null : <Plan steps={steps} />}
           {event.status !== "DRAFT" && held === undefined && !unavailable ? (
@@ -166,18 +203,14 @@ export function TaskCard({
             </a>
           ) : null}
         </div>
-        <h3
-          ref={title}
-          tabIndex={-1}
-          className="rounded-md text-2xl leading-tight font-semibold tracking-tight sm:text-3xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
-          {task.title}
-        </h3>
-        {task.waiting === null ? (
-          <p className="max-w-prose text-sm leading-relaxed">{guidance}</p>
-        ) : (
-          <Waiting waiting={task.waiting} />
-        )}
+        {!starting && !uploadingSlate && taskTitle}
+        {!starting &&
+          !uploadingSlate &&
+          (task.waiting === null ? (
+            <p className="max-w-prose text-sm leading-relaxed">{guidance}</p>
+          ) : (
+            <Waiting waiting={task.waiting} />
+          ))}
         {waitingForStart ? (
           <p className="font-semibold">
             Return{" "}
@@ -190,6 +223,7 @@ export function TaskCard({
         {task.outcome === "" ||
         task.waiting !== null ||
         firstVideoCheck ||
+        uploadingSlate ||
         starting ||
         waitingForStart ? null : (
           <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
@@ -203,19 +237,14 @@ export function TaskCard({
           {announcement}
         </p>
       </div>
-      <Action task={task} event={event} move={move} to={to} />
+      {!starting && <Action task={task} event={event} move={move} to={to} />}
       {task.kind === "MARK_READY" && improvements.length > 0 ? (
         <Improvements
           improvements={improvements}
           onShowSetting={onShowSetting}
         />
       ) : null}
-      <fieldset
-        disabled={unavailable || held !== undefined}
-        className="min-w-0"
-      >
-        {children}
-      </fieldset>
+      {!uploadingSlate && editor}
     </section>
   );
 }
@@ -247,6 +276,9 @@ function Action({
         ) : (
           <Button
             variant={to === "LIVE" ? "destructive" : "default"}
+            className={
+              task.kind === "START_CONFIGURING" ? "max-sm:w-full" : undefined
+            }
             disabled={move.isPending}
             onClick={() => {
               move.to(to);

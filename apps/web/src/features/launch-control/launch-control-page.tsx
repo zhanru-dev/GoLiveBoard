@@ -1,6 +1,7 @@
 "use client";
 
 import type { EventDetail, Readiness } from "@goliveboard/contracts";
+import { cn } from "cn";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 
 import { ApiError } from "@/lib/api";
@@ -166,7 +167,12 @@ function Loaded({
   }
 
   return (
-    <div className="mx-auto grid w-full max-w-4xl gap-5">
+    <div
+      className={cn(
+        "mx-auto grid w-full max-w-4xl gap-5",
+        draft && "max-sm:gap-2",
+      )}
+    >
       <EventHeader
         control={control}
         event={event}
@@ -186,7 +192,9 @@ function Loaded({
       ) : null}
       <div
         className={
-          draft ? "grid min-w-0 items-start gap-4 lg:grid-cols-2" : "contents"
+          draft
+            ? "grid min-w-0 items-start gap-2 sm:gap-4 lg:grid-cols-2"
+            : "contents"
         }
       >
         {draft && !readiness.isError ? assessment : null}

@@ -60,7 +60,13 @@ export function TaskAction({
         />
       );
     case "UPLOAD_HOLDING_SLATE":
-      return <HoldingSlateEditor control={control} eventId={event.id} />;
+      return (
+        <HoldingSlateEditor
+          key={event.id}
+          control={control}
+          eventId={event.id}
+        />
+      );
     case "FINISH_CRITICAL_TASKS":
       return (
         <CriticalChecks

@@ -153,6 +153,58 @@ const ONE_PIXEL_PNG = Buffer.from(
   "base64",
 );
 
+test("a storage failure keeps the file, and retrying confirmation does not send it twice", async ({
+  page,
+}) => {
+  const event = await openEvent(page.request);
+  await page.goto(`/events/${event.id}`);
+  await openAllSettings(page);
+  const editor = page.getByRole("region", { name: "Holding slate" });
+  let sends = 0;
+  let confirmations = 0;
+  await page.route("**/*", async (route) => {
+    const { origin } = new URL(route.request().url());
+    if (
+      route.request().method() === "PUT" &&
+      origin !== new URL(page.url()).origin
+    ) {
+      sends++;
+      if (sends === 1) return route.abort("connectionfailed");
+    }
+    return route.continue();
+  });
+  await page.route("**/api/v1/assets/*/complete", (route) => {
+    confirmations++;
+    return confirmations === 1
+      ? route.fulfill({ status: 503 })
+      : route.continue();
+  });
+  const chooser = page.waitForEvent("filechooser");
+  await editor.getByText("Upload an image", { exact: true }).click();
+  await (
+    await chooser
+  ).setFiles({
+    name: "opening.png",
+    mimeType: "image/png",
+    buffer: ONE_PIXEL_PNG,
+  });
+  await expect(editor.getByRole("alert")).toContainText(
+    "Could not reach image storage",
+  );
+  await expect(editor.getByRole("status")).toContainText("opening.png");
+  const retry = editor.getByRole("button", { name: "Retry upload" });
+  await retry.click();
+  await expect(editor.getByRole("alert")).toContainText(
+    "checking the uploaded image",
+  );
+  await retry.click();
+  await expect(
+    editor.getByRole("img", { name: "Current holding slate" }),
+  ).toHaveJSProperty("naturalWidth", 1);
+  expect(sends).toBe(2);
+  expect(confirmations).toBe(2);
+});
+
 function watchCsp(page: Page): string[] {
   const violations: string[] = [];
   page.on("console", (message) => {
@@ -209,11 +261,9 @@ test("a Manager prepares an event in Launch Control until only the stream blocks
     await page.setViewportSize(viewport);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
     await expect(readiness).toBeInViewport({ ratio: 1 });
-    if (viewport.width === 390) {
-      await expect(
-        page.getByRole("button", { name: "Start configuring" }),
-      ).toBeInViewport({ ratio: 1 });
-    }
+    await expect(
+      page.getByRole("button", { name: "Start configuring" }),
+    ).toBeInViewport({ ratio: 1 });
   }
   await readiness
     .getByRole("button", { name: /^Show scoring details$/i })

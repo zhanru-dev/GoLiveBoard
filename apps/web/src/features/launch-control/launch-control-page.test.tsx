@@ -648,6 +648,44 @@ describe("LaunchControlPage", () => {
     );
   });
 
+  it.each([
+    { bytes: 0, type: "image/png", message: "This file is empty" },
+    {
+      bytes: 5 * 1024 * 1024 + 1,
+      type: "image/png",
+      message: "5 MB or smaller",
+    },
+    // The picker offers images only, but "All files" lets anything through.
+    { bytes: 10, type: "image/gif", message: "Choose a JPEG, PNG or WebP" },
+    {
+      bytes: 10,
+      type: "application/pdf",
+      message: "Choose a JPEG, PNG or WebP",
+    },
+  ])(
+    "explains a $type file of $bytes bytes before requesting an upload",
+    async ({ bytes, type, message }) => {
+      serveEvent();
+      const issueLink = vi.fn(() => new HttpResponse(null, { status: 500 }));
+      server.use(
+        http.post(
+          `*/api/v1/events/${EVENT_ID}/assets/holding-slate`,
+          issueLink,
+        ),
+      );
+      renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+      await openSettings();
+      await userEvent
+        .setup({ applyAccept: false })
+        .upload(
+          await screen.findByLabelText("Upload an image"),
+          new File([new Uint8Array(bytes)], "opening", { type }),
+        );
+      expect(await screen.findByRole("alert")).toHaveTextContent(message);
+      expect(issueLink).not.toHaveBeenCalled();
+    },
+  );
+
   it("shows Analysts the event without anything they could change", async () => {
     serveEvent();
     renderScreen(<LaunchControlPage eventId={EVENT_ID} />, ANALYST);
