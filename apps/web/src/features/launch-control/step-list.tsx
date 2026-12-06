@@ -63,13 +63,15 @@ export function StepList({
   return (
     <nav
       aria-label="Preparation steps"
-      className="grid min-w-0 gap-2 text-sm lg:sticky lg:top-4"
+      // One column that may be narrower than its content: the folded line
+      // shortens (with an ellipsis) instead of widening the page.
+      className="grid min-w-0 grid-cols-1 gap-2 text-sm lg:sticky lg:top-4"
     >
       <button
         type="button"
         aria-expanded={unfolded}
         aria-controls={listId}
-        className="flex min-h-11 items-center justify-between gap-2 rounded-lg border bg-card px-3 text-left font-medium lg:hidden"
+        className="flex min-h-11 min-w-0 items-center justify-between gap-2 rounded-lg border bg-card px-3 text-left font-medium lg:hidden"
         onClick={() => {
           setUnfolded(!unfolded);
         }}
@@ -316,8 +318,12 @@ export function StepView({
             <Check aria-hidden="true" className="size-4" strokeWidth={3} />
             Done: {step.title}.
           </p>
-          <Button className="justify-self-start" onClick={onBack}>
-            Continue with: {task.title}
+          {/* The current step is named in the way back above. */}
+          <Button
+            className="h-auto justify-self-start py-2 text-left whitespace-normal"
+            onClick={onBack}
+          >
+            Continue with the current step
           </Button>
         </div>
       ) : null}

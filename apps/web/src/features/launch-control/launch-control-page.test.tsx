@@ -1274,7 +1274,7 @@ describe("LaunchControlPage", () => {
       ).toBeVisible();
       await userEvent.click(
         within(access).getByRole("button", {
-          name: "Continue with: Confirm the video stream",
+          name: "Continue with the current step",
         }),
       );
       expect(
