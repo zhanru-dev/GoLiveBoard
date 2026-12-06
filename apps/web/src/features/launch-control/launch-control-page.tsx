@@ -1,8 +1,19 @@
 "use client";
 
-import type { EventDetail, Readiness } from "@goliveboard/contracts";
+import type {
+  CurrentTaskKind,
+  EventDetail,
+  PreparationStep,
+  Readiness,
+} from "@goliveboard/contracts";
 import { cn } from "cn";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { ApiError } from "@/lib/api";
 
@@ -17,16 +28,18 @@ import { HoldingSlateSection } from "./holding-slate-section";
 import { LiveSection } from "./live-section";
 import { ReadinessPanel, useReadiness } from "./readiness-panel";
 import { RunbookSection } from "./runbook-section";
+import { StepList, StepView, stepTitleId } from "./step-list";
 import { StreamSection } from "./stream-section";
 import { TaskAction } from "./task-actions";
-import { TaskCard } from "./task-card";
+import { CURRENT_TASK_TITLE_ID, TaskCard } from "./task-card";
 import { type LaunchControl, useLaunchControl } from "./use-launch-control";
 import { useMove } from "./use-move";
 import { ErrorBoundary } from "@/components/error-boundary";
 
 /**
  * Launch Control (FR-LC-1 to FR-LC-4): what to do now, with only what that
- * needs; the score and its evidence; and every setting, one click away.
+ * needs, and every step beside it; the score and its evidence; and every
+ * setting, one click away.
  */
 export function LaunchControlPage({
   eventId,
@@ -83,6 +96,8 @@ function Loaded({
   const [dirty, setDirty] = useState(false);
   const { shown, held, showLatest } = useHeldTask(readiness.data, dirty);
   const settings = useAllSettings();
+  const steps = readiness.isError ? [] : (shown?.steps ?? []);
+  const step = useOpenStep(steps, shown?.task.kind);
   const draft = event.status === "DRAFT";
   const assessment = (
     <ErrorBoundary what="the readiness panel">
@@ -190,41 +205,75 @@ function Loaded({
           </button>
         </div>
       ) : null}
-      <div
-        className={
-          draft
-            ? "grid min-w-0 items-start gap-2 sm:gap-4 lg:grid-cols-2"
-            : "contents"
-        }
-      >
-        {draft && !readiness.isError ? assessment : null}
-        {shown === undefined || (readiness.isError && !dirty) ? null : (
-          <ErrorBoundary what="the current task">
-            <TaskCard
-              task={shown.task}
-              steps={shown.steps}
-              score={shown.score}
-              improvements={shown.nextActions}
-              event={event}
-              move={move}
-              canEdit={control.canEdit && !readiness.isError}
-              unavailable={readiness.isError}
-              held={held}
-              onShowLatest={showLatest}
-              onShowSetting={settings.show}
-            >
-              <TaskAction
-                task={shown.task}
-                control={control}
-                event={event}
-                demoStreamUrl={demoStreamUrl}
-                onDirtyChange={setDirty}
-                onShowSetting={settings.show}
-              />
-            </TaskCard>
-          </ErrorBoundary>
-        )}
-      </div>
+      {shown === undefined ? null : (
+        <Work
+          draft={draft}
+          assessment={readiness.isError ? null : assessment}
+          steps={
+            steps.length === 0 ? null : (
+              <ErrorBoundary what="the steps">
+                <StepList
+                  steps={steps}
+                  task={shown.task}
+                  viewing={step.viewing}
+                  onOpen={step.open}
+                />
+              </ErrorBoundary>
+            )
+          }
+        >
+          <div hidden={step.viewing !== undefined} className="min-w-0">
+            {readiness.isError && !dirty ? null : (
+              <ErrorBoundary what="the current task">
+                <TaskCard
+                  task={shown.task}
+                  steps={shown.steps}
+                  score={shown.score}
+                  improvements={shown.nextActions}
+                  event={event}
+                  move={move}
+                  canEdit={control.canEdit && !readiness.isError}
+                  unavailable={readiness.isError}
+                  held={held}
+                  onShowLatest={showLatest}
+                  onShowSetting={settings.show}
+                >
+                  <TaskAction
+                    kind={shown.task.kind}
+                    control={control}
+                    event={event}
+                    demoStreamUrl={demoStreamUrl}
+                    onDirtyChange={setDirty}
+                    onShowSetting={settings.show}
+                  />
+                </TaskCard>
+              </ErrorBoundary>
+            )}
+          </div>
+          {step.kept.map((kind) => {
+            const index = steps.findIndex((each) => each.kind === kind);
+            const kept = steps[index];
+            return kept === undefined ? null : (
+              <ErrorBoundary key={kind} what="the step">
+                <StepView
+                  step={kept}
+                  number={index + 1}
+                  total={steps.length}
+                  task={shown.task}
+                  control={control}
+                  event={event}
+                  demoStreamUrl={demoStreamUrl}
+                  hidden={kind !== step.viewing}
+                  onBack={() => {
+                    step.open(undefined);
+                  }}
+                  onShowSetting={settings.show}
+                />
+              </ErrorBoundary>
+            );
+          })}
+        </Work>
+      )}
       <div className="grid gap-5">
         <div className="grid gap-8">
           {live ? (
@@ -277,6 +326,84 @@ function Loaded({
       </div>
     </div>
   );
+}
+
+/**
+ * Where the work sits: while the event is being prepared, the steps beside
+ * the editor (below it in a draft, after the score, so that on a phone
+ * Start configuring stays in the first view). The editor keeps its place in
+ * the tree when a draft starts being prepared, so the card is not mounted
+ * again and can move focus to the first task.
+ */
+function Work({
+  draft,
+  assessment,
+  steps,
+  children,
+}: Readonly<{
+  draft: boolean;
+  assessment: ReactNode;
+  steps: ReactNode;
+  children: ReactNode;
+}>) {
+  let layout = "gap-3 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-5";
+  if (draft) {
+    layout = "gap-2 sm:gap-4 lg:grid-cols-2";
+  } else if (steps === null) {
+    layout = "gap-4";
+  }
+  return (
+    <div className={cn("grid min-w-0 items-start", layout)}>
+      {draft ? assessment : null}
+      {draft ? null : steps}
+      <div className="grid min-w-0 gap-4">{children}</div>
+      {draft && steps !== null ? (
+        <div className="min-w-0 lg:col-start-2">{steps}</div>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The step open in the editor instead of the current task, if any, and the
+ * steps opened so far: kept, hidden, with what was typed in them, until
+ * they become the current task or stop being steps. Opening one (or going
+ * back) moves focus to its title.
+ */
+function useOpenStep(
+  steps: readonly PreparationStep[],
+  current: CurrentTaskKind | undefined,
+) {
+  const [chosen, setChosen] = useState<CurrentTaskKind>();
+  const [opened, setOpened] = useState<readonly CurrentTaskKind[]>([]);
+  const [focusRequest, setFocusRequest] = useState(0);
+  const focusPending = useRef(false);
+  const openable = (kind: CurrentTaskKind) =>
+    kind !== current &&
+    steps.some((each) => each.kind === kind && each.section !== null);
+  const viewing = chosen !== undefined && openable(chosen) ? chosen : undefined;
+  const kept = opened.filter(openable);
+  const open = useCallback((kind: CurrentTaskKind | undefined) => {
+    setChosen(kind);
+    if (kind !== undefined) {
+      setOpened((before) =>
+        before.includes(kind) ? before : [...before, kind],
+      );
+    }
+    focusPending.current = true;
+    setFocusRequest((count) => count + 1);
+  }, []);
+  const target =
+    viewing === undefined ? CURRENT_TASK_TITLE_ID : stepTitleId(viewing);
+  useEffect(() => {
+    // Only when asked: a task changing by itself is the card's to announce.
+    if (!focusPending.current) {
+      return;
+    }
+    focusPending.current = false;
+    document.getElementById(target)?.focus();
+  }, [focusRequest, target]);
+  return { viewing, kept, open };
 }
 
 /**

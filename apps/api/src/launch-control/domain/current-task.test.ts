@@ -119,6 +119,60 @@ describe("currentTask", () => {
     );
   });
 
+  it("says where each step is done, and that marking ready waits for the blockers", () => {
+    const { steps } = currentTask(
+      input({
+        readiness: readiness(["CRITICAL_TASKS_DONE", "STREAM_REACHABLE"]),
+      }),
+    );
+
+    expect(
+      steps.map(({ kind, section }) => `${kind}:${String(section)}`),
+    ).toEqual([
+      "SET_ACCESS_POLICY:ACCESS_POLICY",
+      "CONFIRM_STREAM:STREAM",
+      "UPLOAD_HOLDING_SLATE:HOLDING_SLATE",
+      "FINISH_CRITICAL_TASKS:RUNBOOK",
+      "MARK_READY:null",
+    ]);
+    // The preparation steps can be opened in any order.
+    expect(steps.slice(0, -1).every(({ needs }) => needs.length === 0)).toBe(
+      true,
+    );
+    // In a person's order, not the blockers' order.
+    expect(steps.at(-1)?.needs).toEqual([
+      { kind: "CONFIRM_STREAM", title: "Confirm the video stream" },
+      { kind: "FINISH_CRITICAL_TASKS", title: "Finish the critical checks" },
+    ]);
+  });
+
+  it("has a draft prepared before anything else that marking ready needs", () => {
+    const { steps } = currentTask(
+      input({
+        status: "DRAFT",
+        readiness: readiness(["HOLDING_SLATE"], 90),
+      }),
+    );
+
+    expect(steps.at(-1)?.needs.map(({ kind }) => kind)).toEqual([
+      "START_CONFIGURING",
+      "UPLOAD_HOLDING_SLATE",
+    ]);
+    expect(steps.at(-1)?.needs[0]?.title).toBe("Start preparing the event");
+  });
+
+  it("locks nothing once marking ready is open or done", () => {
+    expect(
+      currentTask(input({ readiness: readiness([], 90) })).steps.at(-1)?.needs,
+    ).toEqual([]);
+    // A ready event whose stream check went stale has still been marked ready.
+    expect(
+      currentTask(
+        input({ status: "READY", readiness: readiness(["STREAM_REACHABLE"]) }),
+      ).steps.at(-1)?.needs,
+    ).toEqual([]);
+  });
+
   it("sends a ready event back to the stream when its check has gone stale", () => {
     const { task, steps } = currentTask(
       input({ status: "READY", readiness: readiness(["STREAM_REACHABLE"]) }),
