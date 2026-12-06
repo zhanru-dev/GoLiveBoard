@@ -331,6 +331,18 @@ describe("OpsRoomPage", () => {
         document.getElementById(chat.getAttribute("aria-controls") ?? ""),
       );
 
+      // On a phone the panel follows the picture, before the figures.
+      const picture = screen.getByRole("region", {
+        name: "What attendees see",
+      });
+      const figures = screen.getByRole("region", { name: "Figures" });
+      expect(picture.compareDocumentPosition(desk)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+      expect(desk.compareDocumentPosition(figures)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+
       // The tab names the chat; its heading is for screen readers.
       expect(within(desk).getByRole("heading", { name: "Chat" })).toHaveClass(
         "sr-only",

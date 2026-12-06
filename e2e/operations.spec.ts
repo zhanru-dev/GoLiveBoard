@@ -78,6 +78,20 @@ test("the operations room puts chat, questions and polls beside what attendees s
   expect(right.x).toBeGreaterThanOrEqual(left.x + left.width);
   expect(right.y).toBeLessThan(left.y + left.height);
 
+  // On a phone, right after the picture and before the figures.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const figures = page.getByRole("region", { name: "Figures" });
+  const [top, middle, bottom] = await Promise.all([
+    picture.boundingBox(),
+    desk.boundingBox(),
+    figures.boundingBox(),
+  ]);
+  if (top === null || middle === null || bottom === null) {
+    throw new Error("The picture, the desk and the figures are on the page.");
+  }
+  expect(middle.y).toBeGreaterThanOrEqual(top.y + top.height);
+  expect(bottom.y).toBeGreaterThanOrEqual(middle.y + middle.height);
+
   // Moderated from there.
   await desk.getByRole("tab", { name: /^Q&A/ }).click();
   await desk.getByRole("checkbox", { name: /wait for approval/ }).check();

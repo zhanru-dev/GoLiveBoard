@@ -144,8 +144,12 @@ function Room({
   const event = control.event.data;
   return (
     <>
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,53fr)_minmax(0,47fr)]">
-        <div className="grid min-w-0 gap-6">
+      {/* On a wide screen the picture and the figures are on the left and
+          chat, questions and polls beside them; on a phone the panel comes
+          right after the picture, before the figures (the owner's
+          walkthrough, December 2026). */}
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,53fr)_minmax(0,47fr)] lg:grid-rows-[auto_1fr]">
+        <div className="grid min-w-0 gap-6 lg:col-start-1 lg:row-start-1">
           {/* With none open, only screen readers hear "None"; one that
               opens shows above the picture, and is announced at once. */}
           <section
@@ -181,6 +185,20 @@ function Room({
           <ErrorBoundary what="the picture">
             <Preview room={room} streamUrl={event?.streamUrl ?? null} />
           </ErrorBoundary>
+        </div>
+        <aside
+          aria-label="Chat, questions and polls"
+          className="grid min-w-0 gap-3 self-start rounded-2xl border p-4 lg:sticky lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto"
+        >
+          {event === undefined ? (
+            <p role="status">Loading chat and questions…</p>
+          ) : (
+            <ErrorBoundary what="chat and questions">
+              <LiveDesk control={control} event={event} />
+            </ErrorBoundary>
+          )}
+        </aside>
+        <div className="grid min-w-0 gap-6 lg:col-start-1 lg:row-start-2">
           <ErrorBoundary what="the figures">
             <section aria-label="Figures" className="grid gap-3 sm:grid-cols-2">
               <Tile title="Stream">
@@ -274,18 +292,6 @@ function Room({
             </section>
           </ErrorBoundary>
         </div>
-        <aside
-          aria-label="Chat, questions and polls"
-          className="grid min-w-0 gap-3 rounded-2xl border p-4 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto"
-        >
-          {event === undefined ? (
-            <p role="status">Loading chat and questions…</p>
-          ) : (
-            <ErrorBoundary what="chat and questions">
-              <LiveDesk control={control} event={event} />
-            </ErrorBoundary>
-          )}
-        </aside>
       </div>
     </>
   );
