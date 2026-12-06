@@ -22,7 +22,9 @@ test("the operations room follows a status change within seconds, through the pr
   await expect(
     page.getByRole("heading", { name: `Operations room: ${event.title}` }),
   ).toBeVisible();
-  await expect(page.getByRole("status")).toHaveText("Live");
+  await expect(page.getByRole("status", { name: "Connection" })).toHaveText(
+    "Live",
+  );
   await expect(page.getByText("Configuring", { exact: true })).toBeVisible();
 
   // Changed elsewhere: the stream brings it, no reload.
@@ -34,7 +36,41 @@ test("the operations room follows a status change within seconds, through the pr
     timeout: 5_000,
   });
   await expect(page.getByText("Configuring → Cancelled")).toBeVisible();
-  await expect(page.getByRole("status")).toHaveText("Live");
+  await expect(page.getByRole("status", { name: "Connection" })).toHaveText(
+    "Live",
+  );
+});
+
+test("the operations room puts chat, questions and polls beside what attendees see", async ({
+  page,
+}) => {
+  const event = await openEvent(page.request);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/events/${event.id}/live`);
+
+  const picture = page.getByRole("region", { name: "What attendees see" });
+  const desk = page.getByRole("complementary", {
+    name: "Chat, questions and polls",
+  });
+  await expect(desk.getByRole("tab", { name: /^Chat/ })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  // Beside the picture, not under it (the owner's walkthrough, December 2026).
+  const left = await picture.boundingBox();
+  const right = await desk.boundingBox();
+  if (left === null || right === null) {
+    throw new Error("The picture and the desk are both on the page.");
+  }
+  expect(right.x).toBeGreaterThanOrEqual(left.x + left.width);
+  expect(right.y).toBeLessThan(left.y + left.height);
+
+  // Moderated from there.
+  await desk.getByRole("tab", { name: /^Q&A/ }).click();
+  await desk.getByRole("checkbox", { name: /wait for approval/ }).check();
+  await expect(
+    desk.getByRole("checkbox", { name: /wait for approval/ }),
+  ).toBeChecked();
 });
 
 test("the audit trail shows an event's actions from its Launch Control", async ({

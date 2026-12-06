@@ -43,8 +43,11 @@ const MOVES: Partial<Readonly<Record<CurrentTaskKind, EventStatus>>> = {
   COMPLETE_EVENT: "COMPLETED",
 };
 
-/** The move the card offers for a task, if the viewer may make it now. */
-function offeredMove(
+/**
+ * The move the card offers for a task, if the viewer may make it now; the
+ * operations room offers the same one (ops-room-page.tsx).
+ */
+export function offeredMove(
   task: CurrentTask | undefined,
   event: EventDetail,
   canEdit: boolean,

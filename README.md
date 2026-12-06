@@ -42,7 +42,7 @@ The certificate comes from a local authority your browser does not trust yet, so
 2. Open "Autumn product launch" in Launch Control. The steps beside the card, and the readiness score, show what stands between the event and going live.
 3. Open the event's public page (the **Public page** tab) in another browser profile, and register with any address at `northwind.example`, the domain its access policy admits. No real email is sent: once you have registered, the page links to the **demo inbox**, where the confirmation link is.
 4. Back in Launch Control, follow **What to do now**: it hands over one task at a time with only what that task needs (choose who can register, **Check the sample video**, **Upload an image** (any JPEG, PNG or WebP) for attendees to see before the start, tick the open critical check), then **Mark ready**. Going live is the card's step from an hour before the start; before then it is under **More actions → Go live early**. The steps beside the card open any step to change it, and a locked one says what it still needs. Every other setting is under **All settings**. (Visitors cannot enter a stream URL of their own, because stream checks fetch whatever address is entered: docs/06, section 10.)
-5. On the watch page, chat and ask questions as the attendee; as the Manager, moderate them in Launch Control and follow the event in the operations room.
+5. On the watch page, chat and ask questions as the attendee. Going live opens the operations room: what attendees see, with chat, questions and polls beside it to moderate, and the audience and incidents below. **Complete event** there opens the report.
 
 The demo leaves out what only an Owner can do (webhooks, the team), and its emails stay in the demo inbox; the full run below covers those.
 
@@ -57,8 +57,9 @@ The demo leaves out what only an Owner can do (webhooks, the team), and its emai
 3. **Admit:** in another browser profile, open the public page, register, and confirm through the email in Mailpit.
 4. **Run:**
    - Watch, chat and ask questions as the attendee.
-   - As the Manager, moderate them, and try **AI suggestions** after asking the same question twice. The stack groups identical questions without a model (`AI_PROVIDER=offline`).
-   - The operations room shows the stream, the audience and incidents.
+   - Going live opens the operations room: the stream as attendees see it, with chat, questions and polls beside it.
+   - As the Manager, moderate them there, and try **AI suggestions** after asking the same question twice. The stack groups identical questions without a model (`AI_PROVIDER=offline`).
+   - Below the stream are the audience, the incidents and the timeline.
 5. **Record:** end the event, then open its **Report** and export the CSV. The audit trail has every change.
 
 **See it from the inside:** Grafana at <http://127.0.0.1:3037> has the **GoLiveBoard overview** dashboard, its alerts, and a trace of every request.

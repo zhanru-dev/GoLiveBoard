@@ -67,7 +67,7 @@ describe("proxy (Content Security Policy)", () => {
     expect(first).not.toBe(second);
   });
 
-  it("lets only the watch page play a stream from another origin", () => {
+  it("lets only the watch page and the operations room play a stream from another origin", () => {
     const watch = directives("/e/product-launch-k3x9/watch");
     const page = directives("/e/product-launch-k3x9");
 
@@ -76,5 +76,16 @@ describe("proxy (Content Security Policy)", () => {
     expect(page.get("connect-src")).toBe("'self'");
     expect(page.get("media-src")).toBe("'self'");
     expect(directives("/e/x/watch/more").get("media-src")).toBe("'self'");
+    // The operations room shows staff what attendees see.
+    const room = directives(
+      "/events/0195f0a0-0000-7000-8000-000000000001/live",
+    );
+    expect(room.get("connect-src")).toContain("https:");
+    expect(room.get("media-src")).toBe("'self' blob: https:");
+    expect(
+      directives("/events/0195f0a0-0000-7000-8000-000000000001").get(
+        "media-src",
+      ),
+    ).toBe("'self'");
   });
 });

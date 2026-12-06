@@ -17,11 +17,13 @@ export function proxy(request: NextRequest) {
   const storage = storageOrigin();
   const errors = errorReportingOrigin(errorReportingSettings());
   const reporting = errors === null ? "" : ` ${errors}`;
-  // The watch page plays the event's stream, from wherever its Manager
-  // hosts it (any HTTPS origin): hls.js fetches the playlist and segments
-  // and hands them to the video element as a blob. Every other page keeps
-  // the narrow policy.
-  const watching = WATCH_PAGE.test(request.nextUrl.pathname);
+  // The watch page and the operations room play the event's stream, from
+  // wherever its Manager hosts it (any HTTPS origin): hls.js fetches the
+  // playlist and segments and hands them to the video element as a blob.
+  // Every other page keeps the narrow policy.
+  const watching = STREAM_PAGES.some((page) =>
+    page.test(request.nextUrl.pathname),
+  );
   const streams = watching ? " https:" : "";
   const policy = [
     "default-src 'self'",
@@ -51,8 +53,14 @@ export function proxy(request: NextRequest) {
   return response;
 }
 
-/** `/e/<slug>/watch`, the only page that plays a stream. */
-const WATCH_PAGE = /^\/e\/[^/]+\/watch\/?$/;
+/**
+ * The pages that play a stream: `/e/<slug>/watch` for attendees, and the
+ * operations room, `/events/<id>/live`, which shows staff what they see.
+ */
+const STREAM_PAGES = [
+  /^\/e\/[^/]+\/watch\/?$/,
+  /^\/events\/[^/]+\/live\/?$/,
+] as const;
 
 /**
  * The object store browsers upload to and download from (the API's

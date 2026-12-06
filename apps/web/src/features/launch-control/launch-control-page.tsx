@@ -7,6 +7,7 @@ import type {
   Readiness,
 } from "@goliveboard/contracts";
 import { cn } from "cn";
+import { useRouter } from "next/navigation";
 import {
   type ReactNode,
   useCallback,
@@ -105,6 +106,7 @@ function Loaded({
     </ErrorBoundary>
   );
   const live = event.status === "LIVE";
+  useLiveInteractionInOpsRoom(event);
 
   // Each part fails on its own: one that cannot render leaves the others
   // working (error-boundary.tsx).
@@ -276,17 +278,7 @@ function Loaded({
       )}
       <div className="grid gap-5">
         <div className="grid gap-8">
-          {live ? (
-            <details
-              id="live-tools"
-              open={settings.target === "live-interaction" || undefined}
-            >
-              <summary className="w-fit cursor-pointer py-3 font-medium">
-                Chat and Q&A
-              </summary>
-              {liveControls}
-            </details>
-          ) : null}
+          {/* While live, chat and Q&A are in the operations room. */}
           <AllSettings
             open={settings.open}
             onOpenChange={settings.setOpen}
@@ -311,7 +303,12 @@ function Loaded({
                 <a
                   key={id}
                   className="py-3 underline-offset-4 hover:underline"
-                  href={`#${id}`}
+                  href={
+                    // While live, chat and Q&A are in the operations room.
+                    live && id === "live-interaction"
+                      ? `/events/${event.id}/live`
+                      : `#${id}`
+                  }
                 >
                   {label}
                 </a>
@@ -404,6 +401,23 @@ function useOpenStep(
     document.getElementById(target)?.focus();
   }, [focusRequest, target]);
   return { viewing, kept, open };
+}
+
+/**
+ * While the event is live, chat and Q&A are run from the operations room
+ * (the owner's walkthrough, December 2026), so a link to them here (the
+ * demo guide's, say) goes there.
+ */
+function useLiveInteractionInOpsRoom(event: EventDetail) {
+  const router = useRouter();
+  useEffect(() => {
+    if (
+      event.status === "LIVE" &&
+      window.location.hash === "#live-interaction"
+    ) {
+      router.replace(`/events/${event.id}/live`);
+    }
+  }, [event.status, event.id, router]);
 }
 
 /**

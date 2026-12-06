@@ -1,6 +1,6 @@
 "use client";
 
-import { EventPage } from "@goliveboard/contracts";
+import { EventPage, type EventStatus } from "@goliveboard/contracts";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import Link from "next/link";
 
@@ -81,7 +81,7 @@ export function EventsTable({
             <TableRow key={event.id}>
               <TableCell>
                 <Link
-                  href={`/events/${event.id}`}
+                  href={eventHref(event)}
                   className="font-medium underline-offset-4 hover:underline"
                 >
                   {event.title}
@@ -110,4 +110,21 @@ export function EventsTable({
       ) : null}
     </div>
   );
+}
+
+/**
+ * Where an event opens: where its work is now (the owner's walkthrough,
+ * December 2026: a live event opened on Launch Control, one click from the
+ * operations room). Its tabs lead everywhere else.
+ */
+export function eventHref(
+  event: Readonly<{ id: string; status: EventStatus }>,
+) {
+  if (event.status === "LIVE") {
+    return `/events/${event.id}/live`;
+  }
+  if (event.status === "COMPLETED") {
+    return `/events/${event.id}/report`;
+  }
+  return `/events/${event.id}`;
 }
