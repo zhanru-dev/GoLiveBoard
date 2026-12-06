@@ -75,7 +75,11 @@ export function ReadinessPanel({
       className="grid gap-4 rounded-2xl border bg-card p-5 sm:p-6"
     >
       <div className="flex flex-wrap items-center">
-        <h2 id="readiness-heading" className="text-lg font-semibold">
+        <h2
+          id="readiness-heading"
+          tabIndex={-1}
+          className="text-lg font-semibold"
+        >
           Readiness
         </h2>
         <Term term="readiness" label="Readiness" />

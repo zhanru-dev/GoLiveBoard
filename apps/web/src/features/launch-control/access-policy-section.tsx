@@ -152,9 +152,9 @@ function PolicyForm({
         schema: AccessPolicy,
         workspaceId: control.workspaceId,
       }),
-    onSuccess: () => {
+    onSuccess: (policy) => {
       setSaved({ mode, domains, notice });
-      toast.success("Access policy saved");
+      toast.success(`Registration saved: ${MODE_LABELS[policy.mode]}.`);
     },
     onError: (failure) => {
       setError(

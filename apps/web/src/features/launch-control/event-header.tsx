@@ -101,6 +101,8 @@ export function EventHeader({
   /** The current task, once readiness is known. */
   task?: CurrentTask;
 }>) {
+  const [pagesOpen, setPagesOpen] = useState(false);
+  const pagesId = useId();
   const moves = control.canEdit ? otherMoves(event, task) : [];
   return (
     <header className="grid gap-1 border-b pb-4">
@@ -121,13 +123,30 @@ export function EventHeader({
         {formatInZone(event.startsAt, event.timeZone)} –{" "}
         {formatInZone(event.endsAt, event.timeZone)}
       </p>
-      <details className="text-sm">
-        <summary className="w-fit cursor-pointer py-3 font-medium text-primary">
-          Event pages and timeline
-        </summary>
+      <button
+        type="button"
+        aria-expanded={pagesOpen}
+        aria-controls={pagesId}
+        className="flex min-h-11 w-fit items-center gap-1.5 text-sm font-medium text-primary lg:hidden"
+        onClick={() => {
+          setPagesOpen(!pagesOpen);
+        }}
+      >
+        Event pages and timeline
+        <ChevronDown
+          aria-hidden="true"
+          className={cn("size-4", pagesOpen && "rotate-180")}
+        />
+      </button>
+      <div id={pagesId} className={cn("lg:block", !pagesOpen && "hidden")}>
         <EventTabs event={event} current="launch-control" />
-        <EventLifecycle status={event.status} />
-      </details>
+        <details className="text-sm">
+          <summary className="w-fit cursor-pointer py-2 text-muted-foreground">
+            Event timeline
+          </summary>
+          <EventLifecycle status={event.status} />
+        </details>
+      </div>
       {move.refusal === undefined ? null : (
         <Alert variant="destructive" role="alert">
           <AlertTitle>{move.refusal.message}</AlertTitle>
@@ -155,6 +174,21 @@ function MoreActions({
   const id = useId();
   return (
     <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        onClick={() => {
+          setOpen(!open);
+        }}
+      >
+        More actions
+        <ChevronDown
+          aria-hidden="true"
+          className={cn("transition-transform", open && "rotate-180")}
+        />
+      </Button>
       {open ? (
         <div
           id={id}
@@ -189,21 +223,6 @@ function MoreActions({
           )}
         </div>
       ) : null}
-      <Button
-        variant="ghost"
-        size="sm"
-        aria-expanded={open}
-        aria-controls={open ? id : undefined}
-        onClick={() => {
-          setOpen(!open);
-        }}
-      >
-        More actions
-        <ChevronDown
-          aria-hidden="true"
-          className={cn("transition-transform", open && "rotate-180")}
-        />
-      </Button>
     </div>
   );
 }

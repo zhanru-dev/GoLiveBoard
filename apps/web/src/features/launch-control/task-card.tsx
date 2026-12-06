@@ -101,6 +101,16 @@ export function TaskCard({
 }>) {
   const { done, announcement } = useProgress(task, steps, event, score);
   const to = offeredMove(task, event, canEdit);
+  const firstVideoCheck =
+    task.kind === "CONFIRM_STREAM" && event.streamUrl === null && task.canAct;
+  const waitingForStart = task.kind === "WAIT_FOR_START";
+  let guidance = task.reason;
+  if (waitingForStart) {
+    guidance =
+      "Preparation is complete. A Manager or Owner can start the broadcast when the time comes.";
+  } else if (firstVideoCheck) {
+    guidance = "Check that your audience will be able to watch the broadcast.";
+  }
   const card = useRef<HTMLElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const engagedRef = useRef(false);
@@ -136,7 +146,23 @@ export function TaskCard({
         >
           What to do now
         </h2>
-        {steps.length === 0 ? null : <Plan steps={steps} />}
+        <div className="flex flex-wrap items-start gap-x-4 text-sm sm:gap-x-6">
+          {steps.length === 0 ? null : <Plan steps={steps} />}
+          {held === undefined && !unavailable ? (
+            <a
+              href="#readiness-heading"
+              className="inline-flex min-h-11 items-center gap-1 font-medium text-primary underline decoration-primary/40 underline-offset-4"
+              onClick={(click) => {
+                if (onShowSetting !== undefined) {
+                  click.preventDefault();
+                  onShowSetting("readiness-heading");
+                }
+              }}
+            >
+              Readiness <span className="figures">{score}/100</span>
+            </a>
+          ) : null}
+        </div>
         <h3
           ref={title}
           tabIndex={-1}
@@ -145,11 +171,11 @@ export function TaskCard({
           {task.title}
         </h3>
         {task.waiting === null ? (
-          <p className="max-w-prose text-sm leading-relaxed">{task.reason}</p>
+          <p className="max-w-prose text-sm leading-relaxed">{guidance}</p>
         ) : (
           <Waiting waiting={task.waiting} />
         )}
-        {task.kind === "WAIT_FOR_START" ? (
+        {waitingForStart ? (
           <p className="font-semibold">
             Return{" "}
             {formatInZone(
@@ -158,7 +184,10 @@ export function TaskCard({
             )}
           </p>
         ) : null}
-        {task.outcome === "" || task.waiting !== null ? null : (
+        {task.outcome === "" ||
+        task.waiting !== null ||
+        firstVideoCheck ||
+        waitingForStart ? null : (
           <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
             <strong className="font-medium">Then:</strong> {task.outcome}
           </p>
@@ -295,8 +324,8 @@ const STATE_WORDS: Readonly<Record<PreparationStep["state"], string>> = {
 function Plan({ steps }: Readonly<{ steps: readonly PreparationStep[] }>) {
   const index = steps.findIndex((step) => step.state === "CURRENT");
   return (
-    <details className="rounded-lg bg-muted px-3 text-sm">
-      <summary className="cursor-pointer py-3 font-medium">
+    <details className="min-w-0 text-sm">
+      <summary className="w-fit cursor-pointer py-3 font-medium">
         View plan ·{" "}
         {index < 0
           ? `${String(steps.filter((s) => s.state === "DONE").length)} of ${String(steps.length)} complete`

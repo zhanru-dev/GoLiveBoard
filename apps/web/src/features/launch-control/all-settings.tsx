@@ -27,7 +27,10 @@ export function AllSettings({
   const id = useId();
   useEffect(() => {
     if (open && target !== undefined) {
-      document.getElementById(target)?.scrollIntoView({ block: "start" });
+      const section = document.getElementById(target);
+      section?.scrollIntoView({ block: "start" });
+      if (target === "readiness-heading")
+        section?.focus({ preventScroll: true });
     }
   }, [open, target]);
   return (
@@ -93,6 +96,9 @@ export function useAllSettings() {
     },
     /** Opens All settings at the section with this id. */
     show: (section: string) => {
+      if (section === "readiness-heading" && open && target === section) {
+        document.getElementById(section)?.focus();
+      }
       setTarget(section);
       setOpen(true);
     },

@@ -38,6 +38,64 @@ test("retrying a failed task lookup restores the current action", async ({
   ).toBeVisible();
 });
 
+test("preparation shows the score, event destinations and a keyboard path to other actions", async ({
+  page,
+}) => {
+  const event = await openEvent(page.request);
+  await page.goto(`/events/${event.id}`);
+  const destinations = page.getByRole("navigation", { name: "Event pages" });
+  await expect(
+    destinations.getByRole("link", { name: "Operations room" }),
+  ).toBeVisible();
+  const score = page.getByRole("link", { name: /^Readiness \d+\/100$/ });
+  await score.click();
+  await expect(
+    page.getByRole("heading", { name: "Readiness", exact: true }),
+  ).toBeFocused();
+  await page.getByRole("button", { name: "All settings" }).click();
+
+  const more = page.getByRole("button", { name: "More actions" });
+  await more.focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  const options = page.getByRole("group", { name: "Other changes of status" });
+  await expect(options.getByRole("button").first()).toBeFocused();
+  const cancel = options.getByRole("button", { name: "Cancel event" });
+  await cancel.focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(cancel).toBeFocused();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(destinations).toBeHidden();
+  const menu = page.getByRole("button", { name: "Event pages and timeline" });
+  await menu.click();
+  await expect(destinations).toBeVisible();
+  await menu.click();
+  await expect(destinations).toBeHidden();
+});
+
+test("an organiser can ask for the video link without losing their draft", async ({
+  page,
+  context,
+}) => {
+  const event = await openEvent(page.request);
+  await page.goto(`/events/${event.id}`);
+  const task = page.getByRole("region", { name: "What to do now" });
+  const link = task.getByLabel("Video playback link");
+  await link.fill("https://video.northwind.example/draft.m3u8");
+  await task.getByText("Where do I get this link?").click();
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+    origin: new URL(page.url()).origin,
+  });
+  await task.getByRole("button", { name: "Copy request" }).click();
+  const message = await page.evaluate(() => navigator.clipboard.readText());
+  expect(message).toContain(event.title);
+  expect(message).toContain("HLS playback link");
+  expect(message).not.toContain("draft.m3u8");
+  await expect(link).toHaveValue("https://video.northwind.example/draft.m3u8");
+});
+
 test("a colleague can finish registration rules while my draft stays readable", async ({
   page,
   context,
@@ -185,7 +243,7 @@ test("a Manager prepares an event in Launch Control until only the stream blocks
   ).toBeVisible();
   // The card moves on to the stream.
   await expect(step).toContainText("Confirm the video stream");
-  await expect(now.getByLabel("HLS playback URL")).toBeVisible();
+  await expect(now.getByLabel("Video playback link")).toBeVisible();
 
   // The holding slate goes from the browser straight to object storage.
   await page.getByLabel("Upload an image").setInputFiles({
@@ -250,7 +308,7 @@ test("on a phone, Launch Control shows the task, not every setting", async ({
   await expect(
     page
       .getByRole("region", { name: "What to do now" })
-      .getByLabel("HLS playback URL"),
+      .getByLabel("Video playback link"),
   ).toBeInViewport();
   expect(height).toBeLessThan(MOST_PHONE_HEIGHT);
 });

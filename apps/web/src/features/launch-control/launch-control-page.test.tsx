@@ -127,7 +127,9 @@ describe("LaunchControlPage", () => {
     expect(
       screen.queryByRole("complementary", { name: "Readiness" }),
     ).toBeNull();
-    await openSettings();
+    await userEvent.click(
+      await screen.findByRole("link", { name: "Readiness 35/100" }),
+    );
     const panel = await screen.findByRole("complementary", {
       name: "Readiness",
     });
@@ -184,9 +186,9 @@ describe("LaunchControlPage", () => {
     await openSettings();
 
     expect(
-      await screen.findByRole("button", { name: "Use the demo test stream" }),
+      await screen.findByRole("button", { name: "Check the sample video" }),
     ).toBeInTheDocument();
-    expect(screen.queryByLabelText("HLS playback URL")).toBeNull();
+    expect(screen.queryByLabelText("Video playback link")).toBeNull();
     unmount();
 
     // Without a test stream, the demo cannot set one at all.
@@ -196,7 +198,9 @@ describe("LaunchControlPage", () => {
     expect(
       await screen.findByText(/Stream checks are switched off in the demo/),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^Use the demo/ })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Check the sample video" }),
+    ).toBeNull();
   });
 
   it("lists the blockers when going ready is refused", async () => {
