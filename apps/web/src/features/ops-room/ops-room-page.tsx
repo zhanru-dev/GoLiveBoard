@@ -7,6 +7,7 @@ import type {
   LiveOpsMoment,
   PublicEventStatus,
 } from "@goliveboard/contracts";
+import { cn } from "cn";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -96,6 +97,7 @@ export function OpsRoomPage({ eventId }: Readonly<{ eventId: string }>) {
           {room === undefined ? null : (
             <EventStatusBadge status={room.event.status} />
           )}
+          {room === undefined ? null : <LiveFor room={room} />}
           <p
             role="status"
             aria-label="Connection"
@@ -103,6 +105,10 @@ export function OpsRoomPage({ eventId }: Readonly<{ eventId: string }>) {
           >
             {CONNECTION_TEXT[connection]}
           </p>
+          {/* The move the event needs now, as Launch Control's card offers it. */}
+          {control.event.data === undefined ? null : (
+            <MainMove control={control} event={control.event.data} />
+          )}
         </div>
       </header>
       {connection === "LOST" ? (
@@ -138,10 +144,17 @@ function Room({
   const event = control.event.data;
   return (
     <>
-      <OnAir room={room} control={control} event={event} />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,53fr)_minmax(0,47fr)]">
         <div className="grid min-w-0 gap-6">
-          <section aria-labelledby="incidents-heading" className="grid gap-2">
+          {/* With none open, only screen readers hear "None"; one that
+              opens shows above the picture, and is announced at once. */}
+          <section
+            aria-labelledby="incidents-heading"
+            className={cn(
+              "grid gap-2",
+              room.incidents.length === 0 && "sr-only",
+            )}
+          >
             <h2 id="incidents-heading" className="text-lg font-semibold">
               Open incidents
             </h2>
@@ -169,10 +182,7 @@ function Room({
             <Preview room={room} streamUrl={event?.streamUrl ?? null} />
           </ErrorBoundary>
           <ErrorBoundary what="the figures">
-            <section
-              aria-label="Figures"
-              className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
-            >
+            <section aria-label="Figures" className="grid gap-3 sm:grid-cols-2">
               <Tile title="Stream">
                 {room.stream === null ? (
                   <p>Not checked yet</p>
@@ -320,39 +330,18 @@ function Preview({
   );
 }
 
-/**
- * How long the event has been live, and the move it needs now (going live,
- * completing it), the same one Launch Control's card offers.
- */
-function OnAir({
-  room,
-  control,
-  event,
-}: Readonly<{
-  room: LiveOps;
-  control: LaunchControl;
-  event: EventDetail | undefined;
-}>) {
+/** How long the event has been live, every second. */
+function LiveFor({ room }: Readonly<{ room: LiveOps }>) {
   const wentLive = room.timeline.findLast(
     (moment) => moment.kind === "STATUS_CHANGED" && moment.to === "LIVE",
   )?.at;
   const elapsed = useElapsed(
     room.event.status === "LIVE" ? wentLive : undefined,
   );
-  return (
-    <div className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-2">
-      {elapsed === undefined ? null : (
-        <p className="figures text-sm">
-          <span className="sr-only">Live for </span>
-          {elapsed}
-        </p>
-      )}
-      <div className="ml-auto">
-        {event === undefined ? null : (
-          <MainMove control={control} event={event} />
-        )}
-      </div>
-    </div>
+  return elapsed === undefined ? null : (
+    <p className="text-sm text-muted-foreground">
+      Live for <span className="figures text-foreground">{elapsed}</span>
+    </p>
   );
 }
 

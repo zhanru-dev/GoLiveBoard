@@ -56,6 +56,26 @@ describe("ChatPanel", () => {
     expect(screen.queryByLabelText("Your message")).toBeNull();
     expect(screen.getByText("The event has ended.")).toBeVisible();
   });
+
+  it("is titled, unless a tab already names it", () => {
+    const props = {
+      messages: [],
+      pending: [],
+      onSend: vi.fn(),
+      onRetry: vi.fn(),
+    };
+    const { unmount } = renderScreen(<ChatPanel {...props} />);
+    expect(screen.getByRole("heading", { name: "Chat" })).not.toHaveClass(
+      "sr-only",
+    );
+    unmount();
+
+    renderScreen(<ChatPanel {...props} titled={false} />);
+    // Still named for screen readers, where the tab does not reach.
+    expect(screen.getByRole("heading", { name: "Chat" })).toHaveClass(
+      "sr-only",
+    );
+  });
 });
 
 describe("QuestionsPanel", () => {

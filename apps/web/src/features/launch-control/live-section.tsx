@@ -434,6 +434,7 @@ function LiveRoom({
       onRetry={chat.retry}
       onDelete={canEdit ? setDeleting : undefined}
       disabledReason={chatClosedReason(canEdit, open)}
+      titled={!tabbed}
     />
   );
   const deleteDialog = (

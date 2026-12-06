@@ -169,15 +169,20 @@ describe("OpsRoomPage", () => {
 
   it("announces an incident at once, and takes it away when resolved", () => {
     const source = show();
-    const incidents = screen
-      .getByRole("heading", { name: "Open incidents" })
-      .parentElement?.querySelector("[aria-live]");
+    const section = screen.getByRole("heading", {
+      name: "Open incidents",
+    }).parentElement;
+    const incidents = section?.querySelector("[aria-live]");
     expect(incidents).toHaveAttribute("aria-live", "assertive");
+    // With none open, it is there for screen readers only: the picture
+    // comes first.
+    expect(section).toHaveClass("sr-only");
 
     act(() => {
       source.emit("incident.opened", INCIDENT);
     });
     expect(incidents).toHaveTextContent("Stream unreachable since 17:05");
+    expect(section).not.toHaveClass("sr-only");
 
     act(() => {
       source.emit("incident.resolved", {
@@ -326,6 +331,11 @@ describe("OpsRoomPage", () => {
         document.getElementById(chat.getAttribute("aria-controls") ?? ""),
       );
 
+      // The tab names the chat; its heading is for screen readers.
+      expect(within(desk).getByRole("heading", { name: "Chat" })).toHaveClass(
+        "sr-only",
+      );
+
       // The arrow keys move between the tabs, and the panel follows.
       chat.focus();
       await userEvent.keyboard("{ArrowRight}");
@@ -404,13 +414,11 @@ describe("OpsRoomPage", () => {
     });
 
     it("loads itself again if reached from a page whose policy blocks the stream (the real-live run, December 2026)", () => {
-      const loaded = vi
-        .spyOn(performance, "getEntriesByType")
-        .mockReturnValue([
-          {
-            name: "https://goliveboard.example/events",
-          } as PerformanceNavigationTiming,
-        ]);
+      const loaded = vi.spyOn(performance, "getEntriesByType").mockReturnValue([
+        {
+          name: "https://goliveboard.example/events",
+        } as PerformanceNavigationTiming,
+      ]);
       try {
         show();
 
@@ -426,12 +434,16 @@ describe("OpsRoomPage", () => {
       try {
         show();
         // Live since 17:00:00 (the snapshot's timeline).
-        expect(screen.getByText("1:02:05")).toBeInTheDocument();
+        expect(screen.getByText(/^Live for/)).toHaveTextContent(
+          "Live for 1:02:05",
+        );
 
         act(() => {
           vi.advanceTimersByTime(1000);
         });
-        expect(screen.getByText("1:02:06")).toBeInTheDocument();
+        expect(screen.getByText(/^Live for/)).toHaveTextContent(
+          "Live for 1:02:06",
+        );
       } finally {
         vi.useRealTimers();
       }

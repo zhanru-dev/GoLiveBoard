@@ -16,6 +16,7 @@ export function ChatPanel({
   onRetry,
   onDelete,
   disabledReason,
+  titled = true,
 }: Readonly<{
   messages: readonly ChatMessage[];
   pending: readonly PendingMessage[];
@@ -25,6 +26,8 @@ export function ChatPanel({
   onDelete?: (message: ChatMessage) => void;
   /** Why this viewer cannot write now; undefined when they can. */
   disabledReason?: string;
+  /** False where a tab already names it: the heading is for screen readers. */
+  titled?: boolean;
 }>) {
   const [draft, setDraft] = useState("");
 
@@ -39,7 +42,10 @@ export function ChatPanel({
 
   return (
     <section aria-labelledby="chat-heading" className="grid gap-3">
-      <h2 id="chat-heading" className="text-lg font-semibold">
+      <h2
+        id="chat-heading"
+        className={titled ? "text-lg font-semibold" : "sr-only"}
+      >
         Chat
       </h2>
       {/* The log announces new messages; the list inside keeps them a list. */}
