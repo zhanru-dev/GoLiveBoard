@@ -150,7 +150,7 @@ export function TaskCard({
           What to do now
         </h2>
         <div className="flex flex-wrap items-start gap-x-4 text-sm sm:gap-x-6">
-          {steps.length > 0 && !starting ? <Plan steps={steps} /> : null}
+          {steps.length === 0 ? null : <Plan steps={steps} />}
           {event.status !== "DRAFT" && held === undefined && !unavailable ? (
             <a
               href="#readiness-heading"
@@ -204,7 +204,6 @@ export function TaskCard({
         </p>
       </div>
       <Action task={task} event={event} move={move} to={to} />
-      {starting && steps.length > 0 ? <Plan steps={steps} /> : null}
       {task.kind === "MARK_READY" && improvements.length > 0 ? (
         <Improvements
           improvements={improvements}

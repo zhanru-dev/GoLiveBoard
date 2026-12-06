@@ -235,9 +235,10 @@ test("a Manager prepares an event in Launch Control until only the stream blocks
     .getByRole("list", { name: "Preparation steps" })
     .locator('[aria-current="step"]');
   await expect(now).toContainText("Start preparing the event");
+  // A plan opened in the draft stays open when the first task arrives.
+  await now.getByText(/View plan/).click();
   await now.getByRole("button", { name: "Start configuring" }).click();
   // Then who may attend, with that form in the card.
-  await now.getByText(/View plan/).click();
   await expect(step).toContainText("Decide who can attend");
   await expect(
     now.getByRole("radio", { name: "Anyone can register" }),
