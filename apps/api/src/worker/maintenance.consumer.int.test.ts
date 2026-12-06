@@ -211,6 +211,37 @@ describe("the nightly demo reset (FR-AUTH-5)", () => {
     expect(await demoWorkspaces()).toBe(1);
   });
 
+  it("starts the demo again for a visitor's request, unless a reset finished after it", async () => {
+    const worker = await startWorker(true, false);
+    const seeder = worker.get(DemoSeeder);
+    const consumer = worker.get(MaintenanceConsumer);
+    await seeder.reset();
+    const resetAt = async () =>
+      (
+        await database.query<{ demo_reset_at: Date | null }>(
+          "SELECT demo_reset_at FROM workspaces WHERE id = $1",
+          [DEMO_WORKSPACE.id],
+        )
+      )[0]?.demo_reset_at?.getTime() ?? 0;
+    const finished = await resetAt();
+    expect(finished).toBeGreaterThan(0);
+
+    // Asked before that reset finished: it already did what was asked.
+    await consumer.process({
+      name: MAINTENANCE_JOBS.demoReset,
+      data: { requestedAt: new Date(finished - 1000).toISOString() },
+    });
+    expect(await resetAt()).toBe(finished);
+
+    // Asked since: it starts again.
+    const requestedAt = await seeder.requestReset();
+    await consumer.process({
+      name: MAINTENANCE_JOBS.demoReset,
+      data: { requestedAt: requestedAt.toISOString() },
+    });
+    expect(await resetAt()).toBeGreaterThanOrEqual(requestedAt.getTime());
+  });
+
   it("resets a demo seeded by an older build as soon as workers start, once", async () => {
     // A demo seeded by an older build.
     const setup = await startWorker(true, false);

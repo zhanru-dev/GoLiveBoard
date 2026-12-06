@@ -1,8 +1,12 @@
 "use client";
 
-import { EventPage } from "@goliveboard/contracts";
+import {
+  DemoResetRequested,
+  DemoResetStatus,
+  EventPage,
+} from "@goliveboard/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check } from "lucide-react";
+import { Check, LoaderCircle } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSyncExternalStore } from "react";
@@ -136,16 +140,65 @@ const GUIDE_VISITS = [
   "report",
 ] as const;
 
+/** How often the guide asks whether the demo has started again. */
+export const RESET_POLL_MS = 1000;
+/** How long the guide waits before it says the reset is taking too long. */
+const RESET_PATIENCE_MS = 60_000;
+
+/** The reset was asked for, but has not finished in RESET_PATIENCE_MS. */
+class StillStarting extends Error {
+  constructor() {
+    super(
+      "The demo is taking longer than usual to start again. Try again in a minute.",
+    );
+  }
+}
+
+/**
+ * Waits for the demo to have started again after a request made at
+ * `requestedAt`: the worker resets it, and the API says when it last did.
+ */
+async function startedAgain(
+  workspaceId: string,
+  requestedAt: string,
+  deadline: number,
+): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, RESET_POLL_MS));
+  const { resetAt } = await api("/demo/reset", {
+    schema: DemoResetStatus,
+    workspaceId,
+  });
+  if (resetAt !== null && Date.parse(resetAt) >= Date.parse(requestedAt)) {
+    return;
+  }
+  if (Date.now() >= deadline) {
+    throw new StillStarting();
+  }
+  await startedAgain(workspaceId, requestedAt, deadline);
+}
+
 /**
  * Starts the shared demo over (independent review, December 2026: once a
  * visitor had taken the guided event live, the next could not prepare it
- * until the nightly reset). It is everyone's demo, so it asks first.
+ * until the nightly reset). It is everyone's demo, so it asks first. The
+ * worker does it, so the guide says it is under way until it is done.
  */
 function StartAgain({ workspaceId }: Readonly<{ workspaceId: string }>) {
   const queryClient = useQueryClient();
   const router = useRouter();
   const reset = useMutation({
-    mutationFn: () => api("/demo/reset", { method: "POST", workspaceId }),
+    mutationFn: async () => {
+      const { requestedAt } = await api("/demo/reset", {
+        method: "POST",
+        schema: DemoResetRequested,
+        workspaceId,
+      });
+      await startedAgain(
+        workspaceId,
+        requestedAt,
+        Date.now() + RESET_PATIENCE_MS,
+      );
+    },
     onSuccess: async () => {
       for (const visit of GUIDE_VISITS) {
         forget(workspaceId, visit);
@@ -155,8 +208,41 @@ function StartAgain({ workspaceId }: Readonly<{ workspaceId: string }>) {
       router.push("/events");
       toast.success("The demo is back as it was. Start with step 1.");
     },
-    onError: (failure) => toast.error(errorMessage(failure)),
+    onError: (failure) =>
+      toast.error(
+        failure instanceof StillStarting
+          ? failure.message
+          : errorMessage(failure),
+      ),
   });
+  return (
+    <>
+      <StartAgainDialog
+        pending={reset.isPending}
+        onConfirm={() => {
+          reset.mutate();
+        }}
+      />
+      {reset.isPending ? (
+        <p
+          role="status"
+          className="flex items-center gap-2 text-sm text-muted-foreground"
+        >
+          <LoaderCircle
+            aria-hidden="true"
+            className="size-4 shrink-0 animate-spin motion-reduce:animate-none"
+          />
+          Starting the demo again. This takes a few seconds.
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+function StartAgainDialog({
+  pending,
+  onConfirm,
+}: Readonly<{ pending: boolean; onConfirm: () => void }>) {
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
@@ -164,7 +250,7 @@ function StartAgain({ workspaceId }: Readonly<{ workspaceId: string }>) {
           variant="link"
           size="sm"
           className="mt-2 px-0"
-          disabled={reset.isPending}
+          disabled={pending}
         >
           Start the demo again
         </Button>
@@ -180,13 +266,7 @@ function StartAgain({ workspaceId }: Readonly<{ workspaceId: string }>) {
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Keep it</AlertDialogCancel>
-          <AlertDialogAction
-            onClick={() => {
-              reset.mutate();
-            }}
-          >
-            Start again
-          </AlertDialogAction>
+          <AlertDialogAction onClick={onConfirm}>Start again</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

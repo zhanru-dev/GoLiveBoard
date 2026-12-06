@@ -1,5 +1,6 @@
 import {
   DemoEventsDeletedPayload,
+  DemoResetRequestedPayload,
   TriageRequestedPayload,
   OutboxMessageType,
   StreamCheckRequestedPayload,
@@ -56,6 +57,13 @@ export function routeOutboxMessage(
         queue: MAINTENANCE_QUEUE,
         name: MAINTENANCE_JOBS.legacyDemoPurgeFiles,
         data: DemoEventsDeletedPayload.parse(message.payload),
+        jobId: `outbox-${message.id}`,
+      };
+    case "demo.reset_requested":
+      return {
+        queue: MAINTENANCE_QUEUE,
+        name: MAINTENANCE_JOBS.demoReset,
+        data: DemoResetRequestedPayload.parse(message.payload),
         jobId: `outbox-${message.id}`,
       };
     case "event.transitioned":

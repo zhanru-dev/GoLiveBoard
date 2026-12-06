@@ -38,10 +38,10 @@ The certificate comes from a local authority your browser does not trust yet, so
 
 **A quick tour: the demo workspace.**
 
-1. Choose **Try the demo** on the sign-in page. You are now the Manager of a shared workspace with sample events, reset every night; if someone has taken the guided event further than you want, **Start the demo again** in the demo guide puts it back.
-2. Open "Autumn product launch" in Launch Control. The readiness score and its blockers show what stands between the event and going live.
-3. Open the event's public page (its link is under Audience) in another browser profile, and register with any address at `northwind.example`, the domain its access policy admits. No real email is sent: once you have registered, the page links to the **demo inbox**, where the confirmation link is.
-4. Back in Launch Control, follow **What to do now**: it hands over one task at a time with only what that task needs (choose who can register, **Use the demo test stream**, upload any JPEG, PNG or WebP image as the holding slate, tick the open critical check), then **Mark ready**. Going live is the card's step from an hour before the start; before then it is under **More actions → Go live early**. The steps beside the card open any step to change it, and a locked one says what it still needs. Every other setting is under **All settings**. (Visitors cannot enter a stream URL of their own, because stream checks fetch whatever address is entered: docs/06, section 10.)
+1. Choose **Try the demo** on the sign-in page. You are now the Manager of a shared workspace with sample events, reset every night; if someone has taken the guided event further than you want, **Start the demo again** in the demo guide puts it back within a few seconds.
+2. Open "Autumn product launch" in Launch Control. The steps beside the card, and the readiness score, show what stands between the event and going live.
+3. Open the event's public page (the **Public page** tab) in another browser profile, and register with any address at `northwind.example`, the domain its access policy admits. No real email is sent: once you have registered, the page links to the **demo inbox**, where the confirmation link is.
+4. Back in Launch Control, follow **What to do now**: it hands over one task at a time with only what that task needs (choose who can register, **Check the sample video**, **Upload an image** (any JPEG, PNG or WebP) for attendees to see before the start, tick the open critical check), then **Mark ready**. Going live is the card's step from an hour before the start; before then it is under **More actions → Go live early**. The steps beside the card open any step to change it, and a locked one says what it still needs. Every other setting is under **All settings**. (Visitors cannot enter a stream URL of their own, because stream checks fetch whatever address is entered: docs/06, section 10.)
 5. On the watch page, chat and ask questions as the attendee; as the Manager, moderate them in Launch Control and follow the event in the operations room.
 
 The demo leaves out what only an Owner can do (webhooks, the team), and its emails stay in the demo inbox; the full run below covers those.
@@ -52,7 +52,7 @@ The demo leaves out what only an Owner can do (webhooks, the team), and its emai
 2. **Prepare:**
    - Create an event, and open it in Launch Control.
    - For the stream, use a public HLS test stream, for example Apple's `https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8`.
-   - Choose **Check now** in the Stream section: the stream counts as reachable after a check that succeeded within 5 minutes.
+   - Paste it in the stream step and choose **Save and check link**: the stream counts as reachable after a check that succeeded within 5 minutes.
    - Clear the other blockers it lists (the access policy, the critical runbook tasks, a holding slate: a JPEG, PNG or WebP image) until the event is ready, then go live.
 3. **Admit:** in another browser profile, open the public page, register, and confirm through the email in Mailpit.
 4. **Run:**

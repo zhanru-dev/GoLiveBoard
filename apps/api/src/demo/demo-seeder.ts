@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 
 import { Inject, Injectable } from "@nestjs/common";
+import type { DemoResetRequestedPayload } from "@goliveboard/contracts";
 import { InjectPinoLogger, PinoLogger } from "nestjs-pino";
 
 import {
@@ -13,6 +14,7 @@ import { RealtimeSignals } from "../live/realtime-signals.js";
 import { PRISMA } from "../database/prisma.js";
 import { eventSlug } from "../events/domain/slug.js";
 import { randomSlugSuffix } from "../events/slug-suffix.js";
+import { writeOutbox } from "../outbox/outbox.js";
 import { recordReport } from "../reports/report-store.js";
 import type { Prisma, PrismaClient } from "../generated/prisma/client.js";
 import { CLOCK, type Clock } from "../shared/clock.js";
@@ -39,6 +41,37 @@ const PURGE_BATCH = 200;
 
 /** Generous: the reset deletes and writes a few hundred rows at most. */
 const TRANSACTION_TIMEOUT_MS = 30_000;
+
+/** When a reset is due: always, for a newer seed, or for a request. */
+type ResetCondition =
+  | { readonly kind: "always" }
+  | { readonly kind: "seed-changed" }
+  | { readonly kind: "not-since"; readonly requestedAt: Date };
+
+/** Whether there is nothing to do for `condition`, read under the lock. */
+async function alreadyDone(
+  tx: Prisma.TransactionClient,
+  condition: ResetCondition,
+): Promise<boolean> {
+  if (condition.kind === "always") {
+    return false;
+  }
+  const workspace = await tx.workspace.findUnique({
+    where: { id: DEMO_WORKSPACE.id },
+    select: { demoSeedVersion: true, demoResetAt: true },
+  });
+  // No demo yet: the first visitor's sign-in seeds it (ensure).
+  if (workspace === null) {
+    return true;
+  }
+  if (condition.kind === "seed-changed") {
+    return workspace.demoSeedVersion === DEMO_SEED_VERSION;
+  }
+  return (
+    workspace.demoResetAt !== null &&
+    workspace.demoResetAt.getTime() >= condition.requestedAt.getTime()
+  );
+}
 
 /**
  * Creates the shared demo workspace and restores it to its seed (FR-AUTH-5).
@@ -106,7 +139,56 @@ export class DemoSeeder {
    * @returns how many events were replaced
    */
   async reset(): Promise<number> {
-    return (await this.resetUnless(false)) ?? 0;
+    return (await this.resetUnless({ kind: "always" })) ?? 0;
+  }
+
+  /**
+   * Records a visitor's request to start the demo again (POST /demo/reset)
+   * for the worker to carry out (resetRequested): in the request it could
+   * fail on a slow moment, and the visitor would only see an error.
+   *
+   * @returns when the request was recorded, by the database's clock, which
+   * the reset's own time is compared with
+   */
+  async requestReset(): Promise<Date> {
+    return this.prisma.$transaction(async (tx) => {
+      const [row] = await tx.$queryRaw<{ now: Date }[]>`
+        SELECT clock_timestamp() AS now`;
+      if (row === undefined) {
+        throw new Error("The database gave no time");
+      }
+      const payload: DemoResetRequestedPayload = {
+        requestedAt: row.now.toISOString(),
+      };
+      await writeOutbox(tx, {
+        workspaceId: DEMO_WORKSPACE.id,
+        type: "demo.reset_requested",
+        payload,
+      });
+      return row.now;
+    });
+  }
+
+  /**
+   * Starts the demo again for a request made at `requestedAt`, unless a
+   * reset finished after it: of several visitors asking at once, the demo
+   * starts again once, and what they do once it has is not undone by a job
+   * that was waiting behind it.
+   *
+   * @returns how many events were replaced, or undefined if a reset since
+   * the request already did it
+   */
+  async resetRequested(requestedAt: Date): Promise<number | undefined> {
+    return this.resetUnless({ kind: "not-since", requestedAt });
+  }
+
+  /** When the demo last finished starting again, by the database's clock. */
+  async lastResetAt(): Promise<Date | null> {
+    const workspace = await this.prisma.workspace.findUnique({
+      where: { id: DEMO_WORKSPACE.id },
+      select: { demoResetAt: true },
+    });
+    return workspace?.demoResetAt ?? null;
   }
 
   /**
@@ -117,27 +199,19 @@ export class DemoSeeder {
    * @returns how many events were replaced, or undefined if it was current
    */
   async resetIfSeedChanged(): Promise<number | undefined> {
-    return this.resetUnless(true);
+    return this.resetUnless({ kind: "seed-changed" });
   }
 
-  private async resetUnless(current: boolean): Promise<number | undefined> {
+  private async resetUnless(
+    condition: ResetCondition,
+  ): Promise<number | undefined> {
     const passwordHash = await this.unusablePasswordHash();
     const deletedEventIds = await this.prisma.$transaction(
       async (tx) => {
         await lockDemoWorkspace(tx);
-        if (current) {
-          // Under the lock: of two workers asking at once, one resets.
-          const workspace = await tx.workspace.findUnique({
-            where: { id: DEMO_WORKSPACE.id },
-            select: { demoSeedVersion: true },
-          });
-          // No demo yet: the first visitor's sign-in seeds it (ensure).
-          if (
-            workspace === null ||
-            workspace.demoSeedVersion === DEMO_SEED_VERSION
-          ) {
-            return undefined;
-          }
+        // Under the lock: of two asking at once, one resets.
+        if (await alreadyDone(tx, condition)) {
+          return undefined;
         }
         // Runbooks, policies, checks, incidents and assets go with their
         // events (ON DELETE CASCADE).
@@ -164,6 +238,11 @@ export class DemoSeeder {
         // Everyone connected to the demo's old events is disconnected:
         // those events, and their attendees' sessions, are gone.
         await this.signals.recheck(tx, "workspace", [DEMO_WORKSPACE.id]);
+        // Last, so it is when the reset finished: a request made before
+        // this is covered by it.
+        await tx.$executeRaw`
+          UPDATE workspaces SET demo_reset_at = clock_timestamp()
+          WHERE id = ${DEMO_WORKSPACE.id}::uuid`;
         return eventIds;
       },
       { timeout: TRANSACTION_TIMEOUT_MS },

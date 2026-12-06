@@ -7,7 +7,7 @@ import { OWNER, renderScreen } from "@/testing/render";
 import { router } from "@/testing/setup";
 import { server } from "@/testing/server";
 
-import { DemoGuide } from "./demo-guide";
+import { DemoGuide, RESET_POLL_MS } from "./demo-guide";
 import { PUBLIC, remember } from "./visits";
 
 const DEMO = {
@@ -129,12 +129,22 @@ describe("starting the demo again", () => {
     );
   });
 
-  it("asks first, then resets the shared demo and the guide's ticks", async () => {
+  it("asks first, then has the shared demo started again, says so until it has, and clears the guide's ticks", async () => {
     let resets = 0;
+    const requestedAt = "2026-12-06T18:00:00.000Z";
+    // The worker resets it: the first look finds the reset before, the
+    // second one after the request.
+    const finished = ["2026-12-06T03:00:00.000Z", "2026-12-06T18:00:02.000Z"];
+    let looks = 0;
     server.use(
       http.post("*/api/v1/demo/reset", () => {
         resets += 1;
-        return new HttpResponse(null, { status: 204 });
+        return HttpResponse.json({ requestedAt }, { status: 202 });
+      }),
+      http.get("*/api/v1/demo/reset", () => {
+        const resetAt = finished[Math.min(looks, finished.length - 1)];
+        looks += 1;
+        return HttpResponse.json({ resetAt });
       }),
     );
     remember(DEMO.activeWorkspace.workspaceId, "demo-guide-opened");
@@ -153,9 +163,17 @@ describe("starting the demo again", () => {
       within(dialog).getByRole("button", { name: "Start again" }),
     );
 
-    await waitFor(() => {
-      expect(router.push).toHaveBeenCalledWith("/events");
-    });
+    expect(
+      await screen.findByText(/Starting the demo again/),
+    ).toBeInTheDocument();
+    await waitFor(
+      () => {
+        expect(router.push).toHaveBeenCalledWith("/events");
+      },
+      { timeout: 4 * RESET_POLL_MS },
+    );
+    // Not before the demo had started again.
+    expect(looks).toBe(2);
     expect(resets).toBe(1);
     expect(
       window.localStorage.getItem(
