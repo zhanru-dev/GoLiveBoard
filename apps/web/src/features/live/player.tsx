@@ -1,6 +1,7 @@
 "use client";
 
 import type { PublicEventStatus, WatchInfo } from "@goliveboard/contracts";
+import { LoaderCircle } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 const HLS_TYPE = "application/vnd.apple.mpegurl";
@@ -52,47 +53,169 @@ const CAPTIONS: Readonly<Record<PublicEventStatus, string>> = {
   CANCELLED: "The event has been cancelled.",
 };
 
+/** Without progress for this long while it should play, the stream has stalled. */
+export const STALL_MS = 10_000;
+/** How often the picture's progress is looked at. */
+export const WATCH_EVERY_MS = 2_000;
+/**
+ * After this many samples in a row with progress (10 s), the stream is
+ * back: a reconnection that only replays a few seconds is not.
+ */
+export const SAMPLES_TO_RECOVER = 5;
+
+/**
+ * The wait before reconnection attempt `attempt` (0, 1, …): 2 s, doubling
+ * to 10 s. Not longer: once the stream is back, an attendee waits at most
+ * that long for the picture (a playlist request every 10 s is nothing to a
+ * streaming provider).
+ */
+export function retryDelay(attempt: number): number {
+  return Math.min(2_000 * 2 ** attempt, 10_000);
+}
+
+/**
+ * The live stream, reconnecting by itself (the owner's real-live test,
+ * December 2026: when the encoder stopped, or the stream was unreachable
+ * for a while, the picture froze without a word and stayed frozen once the
+ * stream was back, until the page was reloaded). A picture that stops
+ * moving while it should play, an error the player cannot get past, or a
+ * live stream that ends (an encoder that stops ends its playlist) starts a
+ * new connection after a wait that grows to 10 s; the attendee is told, and
+ * the picture plays on as soon as the stream is live again. A stream that
+ * was a recording from the start may end: that is not a failure.
+ */
 function StreamVideo({ url, title }: Readonly<{ url: string; title: string }>) {
   const video = useRef<HTMLVideoElement>(null);
-  const [failed, setFailed] = useState(false);
+  // Each value is one connection; a new one reconnects.
+  const [connection, setConnection] = useState(0);
+  const [reconnecting, setReconnecting] = useState(false);
+  const [unsupported, setUnsupported] = useState(false);
+  const attempts = useRef(0);
+  // Once the stream has played live, its end means the encoder stopped.
+  const wasLive = useRef(false);
 
   useEffect(() => {
     const element = video.current;
     if (element === null) {
       return;
     }
-    if (element.canPlayType(HLS_TYPE) !== "") {
-      element.src = url;
-      return;
-    }
-    let destroy: (() => void) | undefined;
-    let cancelled = false;
-    void import("hls.js").then(({ default: Hls }) => {
-      if (cancelled) {
+    let disposed = false;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let detach: (() => void) | undefined;
+    // Whether this connection found the stream live.
+    let liveHere = false;
+    const reconnect = () => {
+      if (disposed || retry !== undefined) {
         return;
       }
-      if (!Hls.isSupported()) {
-        setFailed(true);
-        return;
-      }
-      // No worker: the page's CSP runs scripts with its nonce only.
-      const hls = new Hls({ enableWorker: false });
-      hls.on(Hls.Events.ERROR, (_event, data) => {
-        if (data.fatal) {
-          setFailed(true);
-        }
-      });
-      hls.loadSource(url);
-      hls.attachMedia(element);
-      destroy = () => {
-        hls.destroy();
-      };
-    });
-    return () => {
-      cancelled = true;
-      destroy?.();
+      setReconnecting(true);
+      retry = setTimeout(() => {
+        setConnection((count) => count + 1);
+      }, retryDelay(attempts.current));
+      attempts.current += 1;
     };
-  }, [url]);
+    /**
+     * The stream turned out ended on this connection: live before, it has
+     * stopped, so its last minutes are not played again; wait for it.
+     */
+    const stoppedHere = () => wasLive.current && !liveHere;
+
+    if (element.canPlayType(HLS_TYPE) === "") {
+      void import("hls.js").then(({ default: Hls }) => {
+        if (disposed) {
+          return;
+        }
+        if (!Hls.isSupported()) {
+          setUnsupported(true);
+          return;
+        }
+        // No worker: the page's CSP runs scripts with its nonce only.
+        const hls = new Hls({ enableWorker: false });
+        hls.on(Hls.Events.ERROR, (_event, data) => {
+          if (data.fatal) {
+            reconnect();
+          }
+        });
+        hls.on(Hls.Events.LEVEL_LOADED, (_event, data) => {
+          if (data.details.live) {
+            liveHere = true;
+            wasLive.current = true;
+          } else if (stoppedHere()) {
+            hls.stopLoad();
+            reconnect();
+          }
+        });
+        hls.loadSource(url);
+        hls.attachMedia(element);
+        detach = () => {
+          hls.destroy();
+        };
+      });
+    } else {
+      // Safari plays HLS itself; setting the source again reconnects.
+      element.src = url;
+      const failed = () => {
+        reconnect();
+      };
+      const loaded = () => {
+        if (element.duration === Infinity) {
+          liveHere = true;
+          wasLive.current = true;
+        } else if (stoppedHere()) {
+          element.pause();
+          reconnect();
+        }
+      };
+      element.addEventListener("error", failed);
+      element.addEventListener("loadedmetadata", loaded);
+      detach = () => {
+        element.removeEventListener("error", failed);
+        element.removeEventListener("loadedmetadata", loaded);
+      };
+    }
+
+    const ended = () => {
+      if (wasLive.current) {
+        reconnect();
+      }
+    };
+    element.addEventListener("ended", ended);
+    let last = element.currentTime;
+    let stillSince = Date.now();
+    let moving = 0;
+    const watch = setInterval(() => {
+      if (element.currentTime !== last) {
+        last = element.currentTime;
+        stillSince = Date.now();
+        moving += 1;
+        if (moving >= SAMPLES_TO_RECOVER) {
+          attempts.current = 0;
+          setReconnecting(false);
+        }
+        return;
+      }
+      moving = 0;
+      // Ended: handled above. Paused by the attendee, or autoplay was
+      // refused: not a stall.
+      if (element.ended || element.paused) {
+        stillSince = Date.now();
+        return;
+      }
+      if (Date.now() - stillSince >= STALL_MS) {
+        reconnect();
+      }
+    }, WATCH_EVERY_MS);
+
+    return () => {
+      disposed = true;
+      clearInterval(watch);
+      if (retry !== undefined) {
+        clearTimeout(retry);
+      }
+      element.removeEventListener("ended", ended);
+      detach?.();
+    };
+  }, [url, connection]);
 
   return (
     <div className="grid gap-2">
@@ -105,10 +228,22 @@ function StreamVideo({ url, title }: Readonly<{ url: string; title: string }>) {
         aria-label={`${title}: live stream`}
         className="aspect-video w-full rounded-lg bg-black"
       />
-      {failed ? (
+      {reconnecting ? (
+        <p
+          role="status"
+          className="flex items-center gap-2 text-sm text-muted-foreground"
+        >
+          <LoaderCircle
+            aria-hidden="true"
+            className="size-4 shrink-0 animate-spin motion-reduce:animate-none"
+          />
+          The broadcast has paused. Reconnecting…
+        </p>
+      ) : null}
+      {unsupported ? (
         <p role="alert" className="text-sm text-destructive">
-          The stream could not be played in this browser. Try reloading the
-          page.
+          This browser cannot play the stream. Try a recent version of Chrome,
+          Edge, Firefox or Safari.
         </p>
       ) : null}
     </div>
