@@ -188,6 +188,7 @@ export function WatchRoom({ info }: Readonly<{ info: WatchInfo }>) {
               status={current}
               onHold={current === "LIVE" && held}
               streamUrl={current === "LIVE" && !held ? info.streamUrl : null}
+              liveSince={info.liveSince}
               slate={info.slate}
               title={info.title}
             />

@@ -136,12 +136,20 @@ describe(
         });
         expect(before.slate?.url).toContain(`slates/${event.id}`);
 
+        expect(before.liveSince).toBeNull();
+        const beforeLive = Date.now();
         await goLive(api, owner, event.id);
 
-        expect(await watch()).toMatchObject({
+        const live = await watch();
+        expect(live).toMatchObject({
           status: "LIVE",
           streamUrl: "https://stream.example.com/index.m3u8",
         });
+        // When it went live: a recording plays as if live from then
+        // (simulive, #12).
+        const since = Date.parse(live.liveSince ?? "");
+        expect(since).toBeGreaterThanOrEqual(beforeLive - 1_000);
+        expect(since).toBeLessThanOrEqual(Date.now());
       });
 
       it("has no slate to show when none is ready", async () => {

@@ -44,16 +44,19 @@ vi.mock("../live/player", () => ({
     status,
     onHold,
     streamUrl,
+    liveSince,
     title,
   }: {
     status: string;
     onHold?: boolean;
     streamUrl: string | null;
+    liveSince?: string | null;
     title: string;
   }) => (
     <div
       role="img"
       aria-label={`${title}: ${status}${onHold === true ? " on hold" : ""}, ${streamUrl ?? "none"}`}
+      data-live-since={liveSince ?? ""}
     />
   ),
 }));
@@ -327,6 +330,10 @@ describe("OpsRoomPage", () => {
       expect(
         await screen.findByRole("img", { name: `Launch: LIVE, ${STREAM}` }),
       ).toBeInTheDocument();
+      // A recording plays as attendees see it: from when it went live.
+      expect(
+        screen.getByRole("img", { name: `Launch: LIVE, ${STREAM}` }),
+      ).toHaveAttribute("data-live-since", "2026-12-01T17:00:00.000Z");
       const desk = screen.getByRole("complementary", {
         name: "Chat, questions and polls",
       });

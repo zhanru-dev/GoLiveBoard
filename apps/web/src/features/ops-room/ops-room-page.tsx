@@ -349,6 +349,7 @@ function Preview({
         status={PUBLIC_STATUS[room.event.status]}
         onHold={live && room.event.onHold}
         streamUrl={streamUrl}
+        liveSince={live ? (wentLiveAt(room) ?? null) : null}
         slate={null}
         title={room.event.title}
       />
@@ -356,11 +357,16 @@ function Preview({
   );
 }
 
-/** How long the event has been live, every second. */
-function LiveFor({ room }: Readonly<{ room: LiveOps }>) {
-  const wentLive = room.timeline.findLast(
+/** When the event last went live, from its timeline. */
+function wentLiveAt(room: LiveOps): string | undefined {
+  return room.timeline.findLast(
     (moment) => moment.kind === "STATUS_CHANGED" && moment.to === "LIVE",
   )?.at;
+}
+
+/** How long the event has been live, every second. */
+function LiveFor({ room }: Readonly<{ room: LiveOps }>) {
+  const wentLive = wentLiveAt(room);
   const elapsed = useElapsed(
     room.event.status === "LIVE" ? wentLive : undefined,
   );

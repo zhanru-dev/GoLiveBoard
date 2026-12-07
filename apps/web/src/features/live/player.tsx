@@ -16,6 +16,7 @@ export function Player({
   status,
   onHold = false,
   streamUrl,
+  liveSince = null,
   slate,
   title,
 }: Readonly<{
@@ -23,11 +24,13 @@ export function Player({
   /** Live, but the team shows the holding slate instead of the stream. */
   onHold?: boolean;
   streamUrl: string | null;
+  /** When the event went live: a recording plays as if live from then. */
+  liveSince?: string | null;
   slate: WatchInfo["slate"];
   title: string;
 }>) {
   if (status === "LIVE" && !onHold && streamUrl !== null) {
-    return <StreamVideo url={streamUrl} title={title} />;
+    return <StreamVideo url={streamUrl} liveSince={liveSince} title={title} />;
   }
   const caption = onHold ? HOLD_CAPTION : CAPTIONS[status];
   return (
@@ -93,6 +96,23 @@ export function retryDelay(attempt: number): number {
 }
 
 /**
+ * Where a recording played as a live event stands now, in seconds: as if it
+ * had started when the event went live, and started again each time it
+ * reached its end (simulive, #12, the owner's walkthrough, December 2026:
+ * the demo's 10.5-minute sample video started from 0 for each attendee and
+ * stopped after 10.5 minutes while the event was live). Every attendee sees
+ * the same moment, to within their clock.
+ */
+export function simulivePosition(
+  liveSince: string,
+  nowMs: number,
+  durationS: number,
+): number {
+  const elapsedS = (nowMs - Date.parse(liveSince)) / 1000;
+  return ((elapsedS % durationS) + durationS) % durationS;
+}
+
+/**
  * The live stream, reconnecting by itself (the owner's real-live test,
  * December 2026: when the encoder stopped, or the stream was unreachable
  * for a while, the picture froze without a word and stayed frozen once the
@@ -103,7 +123,11 @@ export function retryDelay(attempt: number): number {
  * the picture plays on as soon as the stream is live again. A stream that
  * was a recording from the start may end: that is not a failure.
  */
-function StreamVideo({ url, title }: Readonly<{ url: string; title: string }>) {
+function StreamVideo({
+  url,
+  liveSince,
+  title,
+}: Readonly<{ url: string; liveSince: string | null; title: string }>) {
   const video = useRef<HTMLVideoElement>(null);
   // Each value is one connection; a new one reconnects.
   const [connection, setConnection] = useState(0);
@@ -199,6 +223,24 @@ function StreamVideo({ url, title }: Readonly<{ url: string; title: string }>) {
       }
     };
     element.addEventListener("ended", ended);
+    // A recording played as a live event: from where the event stands, and
+    // round again at its end, until the event ends.
+    const placed = () => {
+      const duration = element.duration;
+      // A live stream is not placed: hls.js gives one a finite duration
+      // (its window), and its playlist has said it is live by then.
+      if (
+        liveSince === null ||
+        wasLive.current ||
+        !Number.isFinite(duration) ||
+        duration <= 0
+      ) {
+        return;
+      }
+      element.loop = true;
+      element.currentTime = simulivePosition(liveSince, Date.now(), duration);
+    };
+    element.addEventListener("loadedmetadata", placed);
     let last = element.currentTime;
     let stillSince = Date.now();
     let moving = 0;
@@ -232,9 +274,10 @@ function StreamVideo({ url, title }: Readonly<{ url: string; title: string }>) {
         clearTimeout(retry);
       }
       element.removeEventListener("ended", ended);
+      element.removeEventListener("loadedmetadata", placed);
       detach?.();
     };
-  }, [url, connection]);
+  }, [url, liveSince, connection]);
 
   return (
     <div className="grid gap-2">
