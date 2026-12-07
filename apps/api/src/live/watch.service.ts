@@ -10,6 +10,7 @@ import { publicStatusOf } from "../attendees/domain/admission.js";
 import { PRISMA } from "../database/prisma.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { CLOCK, type Clock } from "../shared/clock.js";
+import { isOnBackup, watchedStreamUrl } from "./domain/backup.js";
 import { isOnHold } from "./domain/hold.js";
 import { Participants } from "./participants.js";
 import type { Sender } from "./chat.service.js";
@@ -38,7 +39,9 @@ export class WatchService {
         title: true,
         status: true,
         streamUrl: true,
+        backupStreamUrl: true,
         onHoldSince: true,
+        onBackupSince: true,
       },
     });
     const onHold = isOnHold(event);
@@ -60,8 +63,10 @@ export class WatchService {
       title: event.title,
       status: publicStatusOf(event.status),
       onHold,
+      onBackup: isOnBackup(event),
       // On hold, the page has no stream to play: the slate is all it shows.
-      streamUrl: event.status === "LIVE" && !onHold ? event.streamUrl : null,
+      // On the backup (FR-ST-5), it plays the backup.
+      streamUrl: watchedStreamUrl(event),
       liveSince: wentLive?.createdAt.toISOString() ?? null,
       slate: await this.assets.slateLinkFor(eventId),
     };

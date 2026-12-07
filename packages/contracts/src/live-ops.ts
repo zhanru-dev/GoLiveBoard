@@ -54,6 +54,15 @@ export const LiveOpsMoment = z.discriminatedUnion("kind", [
     kind: z.enum(["HOLD_STARTED", "HOLD_ENDED"]),
     at: z.iso.datetime(),
   }),
+  /**
+   * FR-ST-5: attendees moved to the backup stream, by the team or
+   * automatically (`automatic`), or back to the main one.
+   */
+  z.object({
+    kind: z.enum(["BACKUP_STARTED", "BACKUP_ENDED"]),
+    at: z.iso.datetime(),
+    automatic: z.boolean(),
+  }),
 ]);
 export type LiveOpsMoment = z.infer<typeof LiveOpsMoment>;
 
@@ -76,6 +85,12 @@ export const LiveOps = z.object({
      * stream, until the team takes it down.
      */
     onHold: z.boolean(),
+    /**
+     * FR-ST-5: while live, attendees watch the backup stream, moved there
+     * when the main one went down or by the team, until the team moves them
+     * back.
+     */
+    onBackup: z.boolean(),
     /** What the team expected, to compare the audience with (#2). */
     expectedAttendance: z.int().nullable(),
   }),
@@ -120,3 +135,18 @@ export const HoldState = z.object({
   since: z.iso.datetime().nullable(),
 });
 export type HoldState = z.infer<typeof HoldState>;
+
+/**
+ * `PUT /events/:id/backup` (FR-ST-5): move a live event's attendees to its
+ * backup stream, or back to the main one. Like the holding slate's switch,
+ * it sets the state asked for, so asking twice is harmless.
+ */
+export const PutBackupRequest = z.object({ onBackup: z.boolean() });
+export type PutBackupRequest = z.infer<typeof PutBackupRequest>;
+
+/** Whether attendees watch the backup stream, and since when. */
+export const BackupState = z.object({
+  onBackup: z.boolean(),
+  since: z.iso.datetime().nullable(),
+});
+export type BackupState = z.infer<typeof BackupState>;

@@ -626,7 +626,12 @@ describe(
 
         await expectEnded(live, "ACCESS_REVOKED");
         expect(live.statusChanges).toEqual([
-          { slug: event.slug, status: "CANCELLED", onHold: false },
+          {
+            slug: event.slug,
+            status: "CANCELLED",
+            onHold: false,
+            onBackup: false,
+          },
         ]);
       });
 
@@ -652,6 +657,7 @@ describe(
           slug: event.slug,
           status: "CANCELLED",
           onHold: false,
+          onBackup: false,
         });
       });
 
@@ -856,7 +862,12 @@ describe(
 
       await expect
         .poll(() => live.statusChanges.at(-1), { timeout: REVOCATION_MS })
-        .toEqual({ slug: event.slug, status: "LIVE", onHold: false });
+        .toEqual({
+          slug: event.slug,
+          status: "LIVE",
+          onHold: false,
+          onBackup: false,
+        });
       // Only the current status is ever announced (READY is UPCOMING).
       expect(
         live.statusChanges.every(({ status }) =>
@@ -1253,7 +1264,12 @@ describe(
           await expect
             .poll(() => live.statusChanges, { timeout: REVOCATION_MS })
             .toEqual([
-              { slug: event.slug, status: "CANCELLED", onHold: false },
+              {
+                slug: event.slug,
+                status: "CANCELLED",
+                onHold: false,
+                onBackup: false,
+              },
             ]);
         } finally {
           join.release();

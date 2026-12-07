@@ -20,6 +20,7 @@ const B = "0193f2a4-0000-7000-8000-00000000000b";
 const base: Now = {
   status: "LIVE",
   onHold: false,
+  onBackup: false,
   checkedAt: "2026-12-01T17:00:00.000Z",
   backupCheckedAt: null,
   incidents: [],
@@ -79,6 +80,18 @@ describe("changesBetween", () => {
       { kind: "SNAPSHOT" },
     ]);
     expect(changesBetween(toldAfter(held), held)).toEqual([]);
+  });
+
+  it("sends a whole snapshot when attendees moved to the backup stream or back (FR-ST-5)", () => {
+    const moved = { ...base, onBackup: true };
+
+    expect(changesBetween(toldAfter(base), moved)).toEqual([
+      { kind: "SNAPSHOT" },
+    ]);
+    expect(changesBetween(toldAfter(moved), base)).toEqual([
+      { kind: "SNAPSHOT" },
+    ]);
+    expect(changesBetween(toldAfter(moved), moved)).toEqual([]);
   });
 
   it("sends incidents opened and resolved, oldest first, each once", () => {

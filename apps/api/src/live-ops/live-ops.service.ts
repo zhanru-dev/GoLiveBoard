@@ -13,6 +13,7 @@ import { z } from "zod";
 import type { Actor } from "../auth/actor.js";
 import { PRISMA } from "../database/prisma.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
+import { isOnBackup } from "../live/domain/backup.js";
 import { isOnHold } from "../live/domain/hold.js";
 import { summariseAudience } from "../reports/domain/audience.js";
 import { CLOCK, type Clock } from "../shared/clock.js";
@@ -21,8 +22,13 @@ import { DomainError } from "../shared/domain/domain-error.js";
 const MINUTE_MS = 60_000;
 const StatusOf = z.object({ status: EventStatus });
 /** The audit entries the timeline shows: status changes and holds. */
+/** What an audit entry of a move between streams says of who made it. */
+const Automatic = z.object({ automatic: z.boolean() });
+
 const TIMELINE_ACTIONS = [
   "event.transitioned",
+  "event.backup_started",
+  "event.backup_ended",
   "event.hold_started",
   "event.hold_ended",
 ] as const;
@@ -30,6 +36,7 @@ const TIMELINE_ACTIONS = [
 export interface EventState {
   readonly status: EventStatus;
   readonly onHold: boolean;
+  readonly onBackup: boolean;
   readonly checkedAt: string | null;
   readonly backupCheckedAt: string | null;
   readonly incidents: readonly Incident[];
@@ -60,6 +67,8 @@ export class LiveOpsService {
         endsAt: true,
         timeZone: true,
         onHoldSince: true,
+        onBackupSince: true,
+        backupStreamUrl: true,
         expectedAttendance: true,
       },
     });
@@ -81,6 +90,22 @@ export class LiveOpsService {
       ]);
     const timeline: LiveOpsMoment[] = [
       ...moments.flatMap((entry): LiveOpsMoment[] => {
+        if (
+          entry.action === "event.backup_started" ||
+          entry.action === "event.backup_ended"
+        ) {
+          return [
+            {
+              kind:
+                entry.action === "event.backup_started"
+                  ? "BACKUP_STARTED"
+                  : "BACKUP_ENDED",
+              at: entry.createdAt.toISOString(),
+              automatic:
+                Automatic.safeParse(entry.after).data?.automatic ?? false,
+            },
+          ];
+        }
         if (entry.action !== "event.transitioned") {
           return [
             {
@@ -134,6 +159,7 @@ export class LiveOpsService {
         endsAt: event.endsAt.toISOString(),
         timeZone: event.timeZone,
         onHold: isOnHold(event),
+        onBackup: isOnBackup(event),
         expectedAttendance: event.expectedAttendance,
       },
       stream,
@@ -159,7 +185,12 @@ export class LiveOpsService {
     const [event, stream, backupStream, incidents] = await Promise.all([
       this.prisma.event.findFirst({
         where: { id: eventId, workspaceId },
-        select: { status: true, onHoldSince: true },
+        select: {
+          status: true,
+          onHoldSince: true,
+          onBackupSince: true,
+          backupStreamUrl: true,
+        },
       }),
       this.streamStatus(eventId),
       this.backupStreamStatus(eventId),
@@ -171,6 +202,7 @@ export class LiveOpsService {
     return {
       status: event.status,
       onHold: isOnHold(event),
+      onBackup: isOnBackup(event),
       checkedAt: stream?.checkedAt ?? null,
       backupCheckedAt: backupStream?.checkedAt ?? null,
       incidents,

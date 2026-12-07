@@ -76,20 +76,27 @@ export async function lockEventForStreamCheck(
 ): Promise<
   | {
       readonly status: EventStatus;
+      readonly slug: string;
+      readonly workspaceId: string;
       readonly streamUrl: string | null;
       readonly backupStreamUrl: string | null;
+      readonly onBackupSince: Date | null;
     }
   | undefined
 > {
   const rows = await tx.$queryRaw<
     {
       status: EventStatus;
+      slug: string;
+      workspaceId: string;
       streamUrl: string | null;
       backupStreamUrl: string | null;
+      onBackupSince: Date | null;
     }[]
   >`
-    SELECT status::text AS status, stream_url AS "streamUrl",
-           backup_stream_url AS "backupStreamUrl"
+    SELECT status::text AS status, slug, workspace_id::text AS "workspaceId",
+           stream_url AS "streamUrl", backup_stream_url AS "backupStreamUrl",
+           on_backup_since AS "onBackupSince"
     FROM events
     WHERE id = ${eventId}::uuid
     FOR NO KEY UPDATE`;

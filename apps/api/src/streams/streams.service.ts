@@ -92,6 +92,8 @@ export class StreamsService {
         data: {
           streamUrl: url,
           backupStreamUrl: backup,
+          // Without a backup, attendees cannot be on it (FR-ST-5).
+          ...(backup === null && { onBackupSince: null }),
           version: { increment: 1 },
           updatedAt: now,
         },

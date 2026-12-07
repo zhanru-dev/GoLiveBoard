@@ -263,6 +263,8 @@ export const EventStatusChanged = z.object({
   slug: Slug,
   status: PublicEventStatus,
   onHold: z.boolean(),
+  /** FR-ST-5: attendees watch the backup stream (left out by older APIs). */
+  onBackup: z.boolean().optional(),
 });
 export type EventStatusChanged = z.infer<typeof EventStatusChanged>;
 
@@ -277,6 +279,11 @@ export const WatchInfo = z.object({
   status: PublicEventStatus,
   /** FR-RN-9: the team has put the holding slate up in place of the stream. */
   onHold: z.boolean(),
+  /**
+   * FR-ST-5: the stream given is the backup, while the main one is down or
+   * the team chose it.
+   */
+  onBackup: z.boolean(),
   streamUrl: z.string().nullable(),
   /**
    * While live, when the event went live: a recording as the stream plays

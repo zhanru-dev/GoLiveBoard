@@ -131,7 +131,12 @@ describe(
       // The page is told without a reload, and has no stream to play.
       await expect
         .poll(() => live.statusChanges.at(-1), { timeout: SIGNAL_MS })
-        .toEqual({ slug: event.slug, status: "LIVE", onHold: true });
+        .toEqual({
+          slug: event.slug,
+          status: "LIVE",
+          onHold: true,
+          onBackup: false,
+        });
       expect(await watch()).toMatchObject({
         status: "LIVE",
         onHold: true,
@@ -146,7 +151,12 @@ describe(
       });
       await expect
         .poll(() => live.statusChanges.at(-1), { timeout: SIGNAL_MS })
-        .toEqual({ slug: event.slug, status: "LIVE", onHold: false });
+        .toEqual({
+          slug: event.slug,
+          status: "LIVE",
+          onHold: false,
+          onBackup: false,
+        });
       expect(await watch()).toMatchObject({ onHold: false, streamUrl: STREAM });
       expect(live.connected).toBe(true);
       expect((await audit(event.id)).map(({ action }) => action)).toEqual([

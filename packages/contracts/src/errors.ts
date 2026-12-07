@@ -31,6 +31,7 @@ export const ErrorCode = z.enum([
   "EVENT_NOT_LIVE",
   "CHECKLIST_LOCKED",
   "STREAM_NOT_SET",
+  "BACKUP_STREAM_NOT_SET",
   "UPLOAD_NOT_FOUND",
   "ASSET_REJECTED",
   "VERSION_CONFLICT",
@@ -146,6 +147,10 @@ export const ERROR_DEFINITIONS = {
   STREAM_NOT_SET: {
     status: 409,
     title: "The event has no stream URL to check",
+  },
+  BACKUP_STREAM_NOT_SET: {
+    status: 409,
+    title: "The event has no backup stream to move attendees to",
   },
   UPLOAD_NOT_FOUND: {
     status: 409,

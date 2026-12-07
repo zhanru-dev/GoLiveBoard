@@ -127,6 +127,33 @@ describe("stream settings (FR-ST-1)", () => {
     ]);
   });
 
+  it("takes attendees off a backup that is taken away, and keeps them on one that stays (FR-ST-5)", async () => {
+    const owner = await api.newOwner();
+    const event = await createEvent(api, owner);
+    const url = "https://public.test/live/index.m3u8";
+    const backupUrl = "https://public.test/backup/index.m3u8";
+    const put = (body: object) =>
+      api.send(owner, "put", `/events/${event.id}/stream`, body);
+    await put({ url, backupUrl });
+    await database.query(
+      "UPDATE events SET on_backup_since = now() WHERE id = $1",
+      [event.id],
+    );
+    const onBackupSince = async () =>
+      (
+        await database.query<{ on_backup_since: Date | null }>(
+          "SELECT on_backup_since FROM events WHERE id = $1",
+          [event.id],
+        )
+      )[0]?.on_backup_since;
+
+    await put({ url: "https://public.test/main2/index.m3u8" });
+    expect(await onBackupSince()).not.toBeNull();
+
+    await put({ url, backupUrl: null });
+    expect(await onBackupSince()).toBeNull();
+  });
+
   it("refuses a backup that is the main stream, or that the main stream becomes, or a private one", async () => {
     const owner = await api.newOwner();
     const event = await createEvent(api, owner);

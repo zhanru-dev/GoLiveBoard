@@ -18,6 +18,7 @@ export const ROOM: LiveOps = {
     endsAt: "2026-12-01T18:00:00.000Z",
     timeZone: "Europe/London",
     onHold: false,
+    onBackup: false,
     expectedAttendance: null,
   },
   stream: {
