@@ -9,6 +9,7 @@ import { useForm } from "react-hook-form";
 
 import { FormAlert } from "@/components/form-alert";
 import { FormField } from "@/components/form-field";
+import { PasswordField } from "@/components/password-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api";
@@ -130,9 +131,8 @@ export function SignUpForm({
         error={errors.email?.message}
         {...register("email")}
       />
-      <FormField
+      <PasswordField
         label="Password"
-        type="password"
         autoComplete="new-password"
         hint={`At least ${String(PASSWORD_MIN_LENGTH)} characters. A few unrelated words make a strong password.`}
         error={errors.password?.message}

@@ -9,6 +9,7 @@ import { useForm } from "react-hook-form";
 
 import { FormAlert } from "@/components/form-alert";
 import { FormField } from "@/components/form-field";
+import { PasswordField } from "@/components/password-field";
 import { Button } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api";
 import { applyApiError } from "@/lib/form-errors";
@@ -72,9 +73,8 @@ export function SignInForm() {
         error={errors.email?.message}
         {...register("email")}
       />
-      <FormField
+      <PasswordField
         label="Password"
-        type="password"
         autoComplete="current-password"
         error={errors.password?.message}
         {...register("password")}

@@ -80,21 +80,21 @@ Before the fixes, axe reported no violations on any of these pages. Every findin
 
 ### Understandable
 
-| Criterion                                       | Level | Status | Evidence                                                                                          |
-| ----------------------------------------------- | ----- | ------ | ------------------------------------------------------------------------------------------------- |
-| 3.1.1 Language of Page                          | A     | Pass   | `lang="en-GB"`                                                                                    |
-| 3.1.2 Language of Parts                         | AA    | n/a    | Attendees' messages are theirs; no fixed text in another language                                 |
-| 3.2.1 On Focus                                  | A     | Pass   | keyboard: focusing changes nothing                                                                |
-| 3.2.2 On Input                                  | A     | Pass   | review: changes apply on an explicit button, except checkboxes whose effect is stated beside them |
-| 3.2.3 Consistent Navigation                     | AA    | Pass   | review: one header on every signed-in page                                                        |
-| 3.2.4 Consistent Identification                 | AA    | Pass   | review                                                                                            |
-| 3.2.6 Consistent Help                           | A     | Pass   | review: no help mechanism repeated across pages, so nothing to keep consistent                    |
-| 3.3.1 Error Identification                      | A     | Pass   | review: errors in text, linked to their field (`aria-describedby`, `aria-invalid`)                |
-| 3.3.2 Labels or Instructions                    | A     | Pass   | axe; review                                                                                       |
-| 3.3.3 Error Suggestion                          | AA    | Pass   | review: field errors say what is expected (lengths, formats)                                      |
-| 3.3.4 Error Prevention (Legal, Financial, Data) | AA    | Pass   | review: cancelling an event, deleting and revoking are confirmed; consent is explicit             |
-| 3.3.7 Redundant Entry                           | A     | Pass   | review: nothing asked twice in a process                                                          |
-| 3.3.8 Accessible Authentication (Minimum)       | AA    | Pass   | review: email and password with password managers allowed (no paste blocking), no cognitive test  |
+| Criterion                                       | Level | Status | Evidence                                                                                                                                                         |
+| ----------------------------------------------- | ----- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 3.1.1 Language of Page                          | A     | Pass   | `lang="en-GB"`                                                                                                                                                   |
+| 3.1.2 Language of Parts                         | AA    | n/a    | Attendees' messages are theirs; no fixed text in another language                                                                                                |
+| 3.2.1 On Focus                                  | A     | Pass   | keyboard: focusing changes nothing                                                                                                                               |
+| 3.2.2 On Input                                  | A     | Pass   | review: changes apply on an explicit button, except checkboxes whose effect is stated beside them                                                                |
+| 3.2.3 Consistent Navigation                     | AA    | Pass   | review: one header on every signed-in page                                                                                                                       |
+| 3.2.4 Consistent Identification                 | AA    | Pass   | review                                                                                                                                                           |
+| 3.2.6 Consistent Help                           | A     | Pass   | review: no help mechanism repeated across pages, so nothing to keep consistent                                                                                   |
+| 3.3.1 Error Identification                      | A     | Pass   | review: errors in text, linked to their field (`aria-describedby`, `aria-invalid`)                                                                               |
+| 3.3.2 Labels or Instructions                    | A     | Pass   | axe; review                                                                                                                                                      |
+| 3.3.3 Error Suggestion                          | AA    | Pass   | review: field errors say what is expected (lengths, formats)                                                                                                     |
+| 3.3.4 Error Prevention (Legal, Financial, Data) | AA    | Pass   | review: cancelling an event, deleting and revoking are confirmed; consent is explicit                                                                            |
+| 3.3.7 Redundant Entry                           | A     | Pass   | review: nothing asked twice in a process                                                                                                                         |
+| 3.3.8 Accessible Authentication (Minimum)       | AA    | Pass   | review: email and password with password managers allowed (no paste blocking), a Show button to check the password instead of typing it twice, no cognitive test |
 
 ### Robust
 
