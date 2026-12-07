@@ -244,6 +244,203 @@ describe("LaunchControlPage", () => {
     ).toBeNull();
   });
 
+  describe("a test stream for workspaces without one (decision D)", () => {
+    const TEST_STREAM = "https://test-streams.example.com/sample.m3u8";
+    const IN_USE =
+      "Attendees will see the test stream, a sample video, not your event.";
+    const GO_LIVE = {
+      kind: "GO_LIVE",
+      title: "Go live",
+      reason: "The stream is reachable and the event starts at 18:00.",
+      outcome: "Attendees see the stream.",
+      canAct: true,
+      section: null,
+      waiting: null,
+    } as const;
+
+    it("is one click away while there is no stream, and labelled once in use", async () => {
+      let event = anEvent({ streamUrl: null });
+      serveEvent(event);
+      const puts: unknown[] = [];
+      server.use(
+        http.get(`*/api/v1/events/${EVENT_ID}`, () => HttpResponse.json(event)),
+        http.put(`*/api/v1/events/${EVENT_ID}/stream`, async ({ request }) => {
+          puts.push(await request.json());
+          event = anEvent({ streamUrl: TEST_STREAM, version: 4 });
+          return HttpResponse.json(event);
+        }),
+      );
+      renderScreen(
+        <LaunchControlPage eventId={EVENT_ID} demoStreamUrl={TEST_STREAM} />,
+        OWNER,
+      );
+      await openSettings();
+      expect(screen.queryByText(IN_USE)).toBeNull();
+
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Try a test stream" }),
+      );
+
+      await vi.waitFor(() => {
+        expect(puts).toEqual([{ url: TEST_STREAM }]);
+      });
+      expect(
+        (await screen.findAllByText(IN_USE, { exact: false })).length,
+      ).toBeGreaterThan(0);
+      expect(
+        screen.queryByRole("button", { name: "Try a test stream" }),
+      ).toBeNull();
+    });
+
+    it("is not offered where the deployment has none, or once a stream is set", async () => {
+      serveEvent(anEvent({ streamUrl: null }));
+      const { unmount } = renderScreen(
+        <LaunchControlPage eventId={EVENT_ID} />,
+        OWNER,
+      );
+      await openSettings();
+      expect(
+        await screen.findByLabelText("Video playback link"),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Try a test stream" }),
+      ).toBeNull();
+      unmount();
+
+      serveEvent(
+        anEvent({ streamUrl: "https://stream.example.com/live.m3u8" }),
+      );
+      renderScreen(
+        <LaunchControlPage eventId={EVENT_ID} demoStreamUrl={TEST_STREAM} />,
+        OWNER,
+      );
+      await openSettings();
+      expect(
+        await screen.findByLabelText("Video playback link"),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Try a test stream" }),
+      ).toBeNull();
+      expect(screen.queryByText(IN_USE, { exact: false })).toBeNull();
+    });
+
+    it("asks before going live with it", async () => {
+      serveEvent(
+        anEvent({
+          status: "READY",
+          streamUrl: TEST_STREAM,
+          allowedTransitions: ["LIVE", "CONFIGURING", "CANCELLED"],
+        }),
+        aReadiness({ blockers: [], steps: [], task: GO_LIVE }),
+      );
+      const moves: unknown[] = [];
+      server.use(
+        http.post(
+          `*/api/v1/events/${EVENT_ID}/transitions`,
+          async ({ request }) => {
+            moves.push(await request.json());
+            return HttpResponse.json(anEvent({ status: "LIVE" }));
+          },
+        ),
+      );
+      renderScreen(
+        <LaunchControlPage eventId={EVENT_ID} demoStreamUrl={TEST_STREAM} />,
+        OWNER,
+      );
+      const user = userEvent.setup();
+
+      await user.click(await screen.findByRole("button", { name: "Go live" }));
+      const dialog = await screen.findByRole("alertdialog", {
+        name: "Go live?",
+      });
+      expect(dialog).toHaveTextContent(IN_USE);
+      expect(moves).toEqual([]);
+      await user.click(within(dialog).getByRole("button", { name: "Go live" }));
+
+      await vi.waitFor(() => {
+        expect(moves).toEqual([{ to: "LIVE" }]);
+      });
+    });
+
+    it("says so before going live early with it, too", async () => {
+      serveEvent(
+        anEvent({
+          status: "READY",
+          streamUrl: TEST_STREAM,
+          allowedTransitions: ["LIVE", "CONFIGURING", "CANCELLED"],
+        }),
+        aReadiness({
+          blockers: [],
+          steps: [],
+          task: {
+            ...GO_LIVE,
+            kind: "WAIT_FOR_START",
+            title: "Ready: nothing to do until an hour before the start",
+          },
+        }),
+      );
+      renderScreen(
+        <LaunchControlPage eventId={EVENT_ID} demoStreamUrl={TEST_STREAM} />,
+        OWNER,
+      );
+      const user = userEvent.setup();
+
+      await user.click(
+        await screen.findByRole("button", { name: "More actions" }),
+      );
+      await user.click(screen.getByRole("button", { name: "Go live early" }));
+
+      expect(await screen.findByRole("alertdialog")).toHaveTextContent(IN_USE);
+    });
+
+    it("goes live at once with the event's own stream, and in the demo", async () => {
+      for (const [streamUrl, me] of [
+        ["https://stream.example.com/live.m3u8", OWNER],
+        [
+          TEST_STREAM,
+          {
+            ...OWNER,
+            activeWorkspace: { ...OWNER.activeWorkspace, isDemo: true },
+          },
+        ],
+      ] as const) {
+        serveEvent(
+          anEvent({
+            status: "READY",
+            streamUrl,
+            allowedTransitions: ["LIVE", "CONFIGURING", "CANCELLED"],
+          }),
+          aReadiness({ blockers: [], steps: [], task: GO_LIVE }),
+        );
+        const moves: unknown[] = [];
+        server.use(
+          http.post(
+            `*/api/v1/events/${EVENT_ID}/transitions`,
+            async ({ request }) => {
+              moves.push(await request.json());
+              return HttpResponse.json(anEvent({ status: "LIVE" }));
+            },
+          ),
+        );
+        const { unmount } = renderScreen(
+          <LaunchControlPage eventId={EVENT_ID} demoStreamUrl={TEST_STREAM} />,
+          me,
+        );
+
+        await userEvent.click(
+          await screen.findByRole("button", { name: "Go live" }),
+        );
+
+        await vi.waitFor(() => {
+          expect(moves).toEqual([{ to: "LIVE" }]);
+        });
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+        expect(screen.queryByText(IN_USE, { exact: false })).toBeNull();
+        unmount();
+      }
+    });
+  });
+
   it("lists the blockers when going ready is refused", async () => {
     // Offered, then refused: a blocker came back in between.
     serveEvent(anEvent(), aReadiness({ blockers: [], task: MARK_READY }));

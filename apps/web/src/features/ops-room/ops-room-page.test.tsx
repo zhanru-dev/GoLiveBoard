@@ -126,6 +126,23 @@ describe("OpsRoomPage", () => {
     return source;
   }
 
+  it("says when attendees see the test stream, not the event (decision D)", async () => {
+    renderScreen(
+      <OpsRoomPage eventId={EVENT_ID} testStreamUrl={STREAM} />,
+      OWNER,
+    );
+    act(() => {
+      FakeEventSource.last().open();
+      FakeEventSource.last().emit("snapshot", ROOM);
+    });
+
+    expect(
+      await screen.findByText(
+        "Attendees will see the test stream, a sample video, not your event.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("opens the event's stream with the session's cookies", () => {
     show();
 

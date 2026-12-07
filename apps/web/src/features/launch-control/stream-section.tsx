@@ -17,6 +17,11 @@ import { eventKeys } from "../events/event-keys";
 import { useMe } from "../shell/me-context";
 import { useReadiness } from "./readiness-panel";
 import { useReportDirty } from "./report-dirty";
+import {
+  TEST_STREAM_IN_USE,
+  useShowsTestStream,
+  useTestStream,
+} from "./test-stream";
 import { Section } from "./section";
 import { LIVE_REFRESH_MS, type LaunchControl } from "./use-launch-control";
 
@@ -65,16 +70,28 @@ export function StreamUrlEditor({
   onDirtyChange?: (dirty: boolean) => void;
 }>) {
   const { isDemo } = useMe().activeWorkspace;
-  return control.canEdit ? (
-    <StreamUrlForm
-      key={onDirtyChange === undefined ? event.streamUrl : event.id}
-      control={control}
-      event={event}
-      demoStreamUrl={isDemo ? (demoStreamUrl ?? null) : undefined}
-      onDirtyChange={onDirtyChange}
-    />
-  ) : (
-    <p>{event.streamUrl ?? "No stream URL has been set."}</p>
+  const testStream = useShowsTestStream(event);
+  return (
+    <>
+      {testStream ? (
+        <p className="rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning">
+          <strong className="font-medium">Test stream.</strong>{" "}
+          {TEST_STREAM_IN_USE} Put your provider&apos;s link in before going
+          live.
+        </p>
+      ) : null}
+      {control.canEdit ? (
+        <StreamUrlForm
+          key={onDirtyChange === undefined ? event.streamUrl : event.id}
+          control={control}
+          event={event}
+          demoStreamUrl={isDemo ? (demoStreamUrl ?? null) : undefined}
+          onDirtyChange={onDirtyChange}
+        />
+      ) : (
+        <p>{event.streamUrl ?? "No stream URL has been set."}</p>
+      )}
+    </>
   );
 }
 
@@ -102,16 +119,17 @@ function StreamUrlForm({
   const waiting = useReadiness(control, event.id).data?.task.waiting;
   const checking = waiting !== undefined && waiting !== null && !waiting.stuck;
   const [error, setError] = useState("");
+  const testStreamUrl = useTestStream();
   const save = useMutation({
-    mutationFn: () =>
+    mutationFn: (link: string) =>
       api(`/events/${event.id}/stream`, {
         method: "PUT",
-        body: { url },
+        body: { url: link },
         schema: EventDetail,
         workspaceId: control.workspaceId,
       }),
-    onSuccess: () => {
-      setSaved(url);
+    onSuccess: (_, link) => {
+      setSaved(link);
       toast.success("Stream URL saved; checking it now");
     },
     onError: (failure) => {
@@ -139,7 +157,7 @@ function StreamUrlForm({
   function submit(formEvent: SubmitEvent<HTMLFormElement>) {
     formEvent.preventDefault();
     setError("");
-    save.mutate();
+    save.mutate(url);
   }
 
   return (
@@ -165,6 +183,26 @@ function StreamUrlForm({
       ) : null}
       {demoStreamUrl === undefined ? (
         <StreamLinkHelp title={event.title} />
+      ) : null}
+      {demoStreamUrl === undefined &&
+      testStreamUrl !== undefined &&
+      event.streamUrl === null ? (
+        <p className="text-sm">
+          No link yet?{" "}
+          <button
+            type="button"
+            className="min-h-11 font-medium text-primary underline decoration-primary/40 underline-offset-4"
+            disabled={save.isPending}
+            onClick={() => {
+              setError("");
+              setUrl(testStreamUrl);
+              save.mutate(testStreamUrl);
+            }}
+          >
+            Try a test stream
+          </button>
+          : a sample video, to see the checks and the watch page work.
+        </p>
       ) : null}
       <div className="flex gap-2">
         {demoStreamUrl === null ? null : (

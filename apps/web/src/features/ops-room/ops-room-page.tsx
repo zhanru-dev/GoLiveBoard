@@ -27,15 +27,9 @@ import { MinuteChart } from "../charts/minute-chart";
 import { EventTabs } from "../events/event-tabs";
 import { remember } from "../onboarding/visits";
 import { useMe } from "../shell/me-context";
-import {
-  EventStatusBadge,
-  STATUS_LABELS,
-  transitionLabel,
-} from "../events/event-status";
-import { ConfirmTransition } from "../launch-control/confirm-transition";
-import { StopStreamNote } from "../launch-control/stop-stream";
-import { CONFIRM } from "../launch-control/event-header";
+import { EventStatusBadge, STATUS_LABELS } from "../events/event-status";
 import { LiveDesk } from "../launch-control/live-section";
+import { MoveButton } from "../launch-control/move-button";
 import { useReadiness } from "../launch-control/readiness-panel";
 import { offeredMove } from "../launch-control/task-card";
 import {
@@ -43,6 +37,11 @@ import {
   useLaunchControl,
 } from "../launch-control/use-launch-control";
 import { useMove } from "../launch-control/use-move";
+import {
+  TEST_STREAM_IN_USE,
+  TestStreamProvider,
+  useShowsTestStream,
+} from "../launch-control/test-stream";
 import { Player } from "../live/player";
 import { ofExpected } from "../reports/figures";
 import { HoldSwitch } from "./hold-switch";
@@ -57,7 +56,22 @@ const CONNECTION_TEXT: Record<Connection, string> = {
 };
 
 /** FR-RN-7: the live state of an event, for every role. */
-export function OpsRoomPage({ eventId }: Readonly<{ eventId: string }>) {
+export function OpsRoomPage({
+  eventId,
+  testStreamUrl,
+}: Readonly<{
+  eventId: string;
+  /** The deployment's test stream (DEMO_STREAM_URL), if it has one. */
+  testStreamUrl?: string;
+}>) {
+  return (
+    <TestStreamProvider url={testStreamUrl}>
+      <OpsRoom eventId={eventId} />
+    </TestStreamProvider>
+  );
+}
+
+function OpsRoom({ eventId }: Readonly<{ eventId: string }>) {
   const { room, connection, retry } = useLiveOps(eventId);
   // The event as Launch Control has it: its stream, and what the viewer may do.
   const control = useLaunchControl(eventId);
@@ -339,6 +353,7 @@ function Preview({
   streamUrl: string | null;
 }>) {
   const live = room.event.status === "LIVE";
+  const testStream = useShowsTestStream({ streamUrl });
   return (
     <section aria-labelledby="picture-heading" className="grid gap-2">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -364,6 +379,12 @@ function Preview({
         slate={null}
         title={room.event.title}
       />
+      {testStream ? (
+        <p className="rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning">
+          <strong className="font-medium">Test stream.</strong>{" "}
+          {TEST_STREAM_IN_USE}
+        </p>
+      ) : null}
     </section>
   );
 }
@@ -417,34 +438,8 @@ function MainMove({
   const readiness = useReadiness(control, event.id);
   const move = useMove(control, event.id);
   const to = offeredMove(readiness.data?.task, event, control.canEdit);
-  if (to === undefined) {
-    return null;
-  }
-  const label = transitionLabel(event.status, to);
-  return CONFIRM.has(to) ? (
-    <ConfirmTransition
-      label={label}
-      variant="default"
-      disabled={move.isPending}
-      note={
-        to === "COMPLETED" ? (
-          <StopStreamNote streamUrl={event.streamUrl} />
-        ) : undefined
-      }
-      onConfirm={() => {
-        move.to(to);
-      }}
-    />
-  ) : (
-    <Button
-      variant={to === "LIVE" ? "destructive" : "default"}
-      disabled={move.isPending}
-      onClick={() => {
-        move.to(to);
-      }}
-    >
-      {label}
-    </Button>
+  return to === undefined ? null : (
+    <MoveButton to={to} event={event} move={move} />
   );
 }
 

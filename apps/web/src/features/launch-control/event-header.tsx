@@ -18,6 +18,7 @@ import { EventLifecycle } from "../events/event-lifecycle";
 import { EventStatusBadge, transitionLabel } from "../events/event-status";
 import { EventTabs } from "../events/event-tabs";
 import { ConfirmTransition } from "./confirm-transition";
+import { TEST_STREAM_IN_USE, useShowsTestStream } from "./test-stream";
 import type { Move } from "./use-move";
 import type { LaunchControl } from "./use-launch-control";
 
@@ -110,6 +111,7 @@ export function EventHeader({
   const [pagesOpen, setPagesOpen] = useState(false);
   const pagesId = useId();
   const moves = control.canEdit ? otherMoves(event, task) : [];
+  const testStream = useShowsTestStream(event);
   const compactInfo =
     event.status === "DRAFT" || task?.kind === "UPLOAD_HOLDING_SLATE";
   const pagesToggle = (
@@ -146,7 +148,9 @@ export function EventHeader({
           ← All events
         </Link>
         {compactInfo ? pagesToggle : null}
-        {moves.length === 0 ? null : <MoreActions moves={moves} move={move} />}
+        {moves.length === 0 ? null : (
+          <MoreActions moves={moves} move={move} testStream={testStream} />
+        )}
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">{event.title}</h1>
@@ -206,7 +210,13 @@ export function EventHeader({
 function MoreActions({
   moves,
   move,
-}: Readonly<{ moves: readonly OtherMove[]; move: Move }>) {
+  testStream,
+}: Readonly<{
+  moves: readonly OtherMove[];
+  move: Move;
+  /** The event's stream is the test stream (test-stream.tsx). */
+  testStream: boolean;
+}>) {
   const [open, setOpen] = useState(false);
   const id = useId();
   return (
@@ -251,6 +261,11 @@ function MoreActions({
                 key={to}
                 label={label}
                 description={confirm}
+                note={
+                  to === "LIVE" && testStream ? (
+                    <p className="text-sm font-medium">{TEST_STREAM_IN_USE}</p>
+                  ) : undefined
+                }
                 disabled={move.isPending}
                 onConfirm={() => {
                   move.to(to);
