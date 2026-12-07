@@ -31,6 +31,7 @@ const SNAPSHOT: LiveOps = {
     expectedAttendance: null,
   },
   stream: null,
+  backupStream: null,
   audience: { current: 0, peak: 0, registered: 0, series: [] },
   rates: { messagesPerMinute: 0, questionsPerMinute: 0 },
   incidents: [],

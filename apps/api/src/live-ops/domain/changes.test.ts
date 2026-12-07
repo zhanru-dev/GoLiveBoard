@@ -21,12 +21,27 @@ const base: Now = {
   status: "LIVE",
   onHold: false,
   checkedAt: "2026-12-01T17:00:00.000Z",
+  backupCheckedAt: null,
   incidents: [],
 };
 
 describe("changesBetween", () => {
   it("sends nothing when nothing changed", () => {
     expect(changesBetween(toldAfter(base), base)).toEqual([]);
+  });
+
+  it("sends the backup stream's new check, and nothing before its first (FR-ST-5)", () => {
+    const withBackup = { ...base, backupCheckedAt: "2026-12-01T17:00:00.000Z" };
+    expect(changesBetween(toldAfter(base), withBackup)).toEqual([
+      { kind: "BACKUP_STREAM_STATUS" },
+    ]);
+    expect(changesBetween(toldAfter(withBackup), withBackup)).toEqual([]);
+    expect(
+      changesBetween(toldAfter(withBackup), {
+        ...withBackup,
+        backupCheckedAt: "2026-12-01T17:00:30.000Z",
+      }),
+    ).toEqual([{ kind: "BACKUP_STREAM_STATUS" }]);
   });
 
   it("sends a new check's result", () => {

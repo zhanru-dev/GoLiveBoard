@@ -5,6 +5,7 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import {
   CheckStreamJob,
   Incident,
+  LiveOps,
   Readiness,
   StreamAfterEnd,
   StreamCheckPage,
@@ -398,6 +399,105 @@ describe("stream checks and incidents (FR-ST-2)", () => {
     expect(await checkNow(event.id)).toEqual({
       recorded: false,
       incident: "NONE",
+    });
+  });
+
+  describe("a backup stream (FR-ST-5)", () => {
+    afterEach(() => {
+      stream.behaviour = "OK";
+      stream.backupBehaviour = "OK";
+    });
+
+    async function eventWithBackup() {
+      const event = await createEvent(api, owner);
+      const response = await api.send(
+        owner,
+        "put",
+        `/events/${event.id}/stream`,
+        {
+          url: stream.url(),
+          backupUrl: stream.url(undefined, "backup.stream.test"),
+        },
+      );
+      expect(response.status, response.text).toBe(200);
+      return event;
+    }
+
+    it("is checked in the same slot as the main stream, each on its own", async () => {
+      const event = await eventWithBackup();
+      stream.backupBehaviour = "NOT_FOUND";
+
+      await checkNow(event.id);
+
+      const items = await checks(event.id);
+      expect(
+        items
+          .map(({ role, ok, url }) => ({ role, ok, url }))
+          .sort((a, b) => a.role.localeCompare(b.role)),
+      ).toEqual([
+        {
+          role: "BACKUP",
+          ok: false,
+          url: stream.url(undefined, "backup.stream.test"),
+        },
+        { role: "MAIN", ok: true, url: stream.url() },
+      ]);
+    });
+
+    it("opens no incident when only the backup fails, and one when the main stream does", async () => {
+      const event = await eventWithBackup();
+      stream.backupBehaviour = "NOT_FOUND";
+      expect((await checkNow(event.id)).incident).toBe("NONE");
+      expect((await checkNow(event.id)).incident).toBe("NONE");
+      expect(await incidents(event.id)).toEqual([]);
+      // Readiness is about the main stream.
+      expect(await streamCriterion(event.id)).toMatchObject({
+        blocking: false,
+      });
+
+      stream.behaviour = "NOT_FOUND";
+      stream.backupBehaviour = "OK";
+      expect((await checkNow(event.id)).incident).toBe("NONE");
+      expect((await checkNow(event.id)).incident).toBe("OPEN");
+    });
+
+    it("stops checking a backup taken away", async () => {
+      const event = await eventWithBackup();
+      const response = await api.send(
+        owner,
+        "put",
+        `/events/${event.id}/stream`,
+        { url: stream.url(), backupUrl: null },
+      );
+      expect(response.status, response.text).toBe(200);
+
+      await checkNow(event.id);
+
+      expect((await checks(event.id)).map(({ role }) => role)).toEqual([
+        "MAIN",
+      ]);
+    });
+
+    it("shows the backup's latest check in the operations room, and none once it is taken away", async () => {
+      const event = await eventWithBackup();
+      stream.backupBehaviour = "NOT_FOUND";
+      await checkNow(event.id);
+      const room = async () =>
+        LiveOps.parse(
+          (await api.get(owner, `/events/${event.id}/live-ops`)).body,
+        );
+
+      expect((await room()).backupStream).toMatchObject({
+        ok: false,
+        checkedAt: clock.now().toISOString(),
+      });
+      expect((await room()).stream).toMatchObject({ ok: true });
+
+      await api.send(owner, "put", `/events/${event.id}/stream`, {
+        url: stream.url(),
+        backupUrl: null,
+      });
+      expect((await room()).backupStream).toBeNull();
     });
   });
 

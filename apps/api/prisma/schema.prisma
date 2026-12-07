@@ -287,6 +287,9 @@ model Event {
   status                 EventStatus @default(DRAFT)
   /// The HLS playback URL from the customer's streaming provider (FR-ST-1).
   streamUrl              String?     @map("stream_url")
+  /// A second playback URL, of a backup stream the customer runs (FR-ST-5):
+  /// checked like the main one, and watched instead of it while it is down.
+  backupStreamUrl        String?     @map("backup_stream_url")
   /// When staff last asked for a stream check (saving the URL, or "Check
   /// now"): until a check lands after it, Launch Control says it is
   /// checking. Not a change to the event, so it leaves `version` alone.
@@ -488,10 +491,22 @@ model StreamCheck {
 
   event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
 
-  @@unique([eventId, slot])
+  /// Which of the event's streams was checked (FR-ST-5): each has its own
+  /// check per slot.
+  role       StreamRole @default(MAIN)
+
+  @@unique([eventId, slot, role])
   // The latest check per event, for readiness and the check history.
   @@index([eventId, checkedAt(sort: Desc)])
   @@map("stream_checks")
+}
+
+/// The event's main stream, or its backup (FR-ST-5).
+enum StreamRole {
+  MAIN
+  BACKUP
+
+  @@map("stream_role")
 }
 
 enum IncidentKind {

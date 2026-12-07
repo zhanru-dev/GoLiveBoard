@@ -17,6 +17,7 @@ export function anEvent(changes: Partial<EventDetail> = {}): EventDetail {
     owner: null,
     description: "The autumn release.",
     streamUrl: null,
+    backupStreamUrl: null,
     allowedTransitions: ["READY", "CANCELLED"],
     expectedAttendance: null,
     questionsPreModerated: false,

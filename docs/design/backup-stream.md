@@ -1,0 +1,41 @@
+# A backup stream (FR-ST-5)
+
+**Status:** decided 7 December 2026 with the owner; built in three pull requests.
+
+## Why
+
+The live test of 7 December (`docs/acceptance/2026-12-07-real-live-stream.md`) cut the encoder three times. Each time attendees saw nothing for about two minutes: the incident opened within a minute, and the picture came back only with the encoder. Broadcasters guard against this with a second, independent stream of the same broadcast. GoLiveBoard cannot start one (it controls no provider, ADR-0009), but it can watch one and move attendees to it.
+
+## What it costs
+
+Nothing for GoLiveBoard: video never passes through it, and checking a second URL every 30 seconds is a few requests a minute. The customer pays their provider for the second stream while it runs. Testing uses a laptop encoder and a free tunnel.
+
+## Decisions (the owner, 7 December)
+
+| Question                                    | Decision                                                                                                         | Why                                                                                                                                       |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Move attendees to the backup automatically? | **Yes**, when the main stream's incident opens (two failed checks in a row) and the backup's latest check passed | The point is that nobody has to be watching the operations room when it happens                                                           |
+| Move back to the main stream automatically? | **No**, by hand, once the main stream is reachable again                                                         | Each move interrupts the picture briefly; while the backup plays there is no hurry, and the team knows whether the main encoder is stable |
+| A backup that fails before going live       | **A warning, not a blocker**                                                                                     | The backup is an optional safety net; it must not stop an event going ready                                                               |
+
+## Design
+
+1. **Settings and checks** (this pull request):
+   - `events.backup_stream_url`, set with `PUT /events/:id/stream` (`backupUrl`), under the same rules as the main URL, and never the main URL itself.
+   - Each check slot checks both streams. `stream_checks.role` says which, and each stream is judged against its own previous check (stopped or ended playlists, FR-ST-2).
+   - Incidents and readiness follow the main stream only.
+   - Launch Control has the second link, and its check history marks the backup's checks. The operations room shows a "Backup stream" tile beside "Stream", updated by `backup_stream.status`.
+2. **Moving attendees:**
+   - `events.on_backup_since`: while set, the watch page's stream URL is the backup's.
+   - The stream monitor sets it when it opens the main stream's incident and the backup's latest check passed. Staff set or clear it from the operations room ("Watch the backup" / "Back to the main stream").
+   - Every move is audited (by whom, or "automatically") and is a moment in the timeline.
+   - Attendees' pages hear it in real time, like the holding slate, and the player changes stream under its reconnection cover.
+3. **After the end and the record:**
+   - The stop-the-stream check (FR-ST-4) covers both streams, and the report says which still runs.
+   - A live run with two encoders: the main one cut, attendees moved to the backup, and back by hand.
+
+## Not done
+
+- **No failover to a third stream.**
+- **No switching on picture quality:** only on the checks, which see whether the stream plays, not how well.
+- **The player does not watch both streams itself.** Its own reconnection is unchanged; the move comes from the server, so every attendee moves at once, and the operations room shows it.

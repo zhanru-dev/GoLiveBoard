@@ -36,7 +36,7 @@ export async function loadReadinessInput(
       event.streamUrl === null
         ? null
         : client.streamCheck.findFirst({
-            where: { eventId, url: event.streamUrl },
+            where: { eventId, role: "MAIN", url: event.streamUrl },
             orderBy: { checkedAt: "desc" },
             select: {
               ok: true,

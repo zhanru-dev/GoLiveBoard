@@ -36,7 +36,12 @@ export class StreamsController {
     @Body({ schema: SetStreamRequest }) body: SetStreamRequest,
     @Res({ passthrough: true }) response: Response,
   ): Promise<EventDetail> {
-    const event = await this.streams.setStream(actor, eventId, body.url);
+    const event = await this.streams.setStream(
+      actor,
+      eventId,
+      body.url,
+      body.backupUrl,
+    );
     response.setHeader("ETag", etagFor(event.version));
     return event;
   }

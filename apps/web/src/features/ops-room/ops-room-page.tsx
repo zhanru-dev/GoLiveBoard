@@ -223,29 +223,13 @@ function Room({
           <ErrorBoundary what="the figures">
             <section aria-label="Figures" className="grid gap-3 sm:grid-cols-2">
               <Tile title="Stream">
-                {room.stream === null ? (
-                  <p>Not checked yet</p>
-                ) : (
-                  <>
-                    <p
-                      className={`flex items-center gap-2 text-2xl font-semibold ${room.stream.ok ? "" : "text-danger"}`}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={`size-2.5 rounded-full ${room.stream.ok ? "bg-success" : "bg-live"}`}
-                      />
-                      {room.stream.ok ? "Reachable" : "Down"}
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      {room.stream.ok
-                        ? `${String(room.stream.latencyMs)} ms, `
-                        : `${room.stream.failure ?? "No answer"}. `}
-                      {room.stream.ok ? "checked" : "Checked"} at{" "}
-                      {timeInZone(room.stream.checkedAt, zone)}
-                    </p>
-                  </>
-                )}
+                <StreamState status={room.stream} zone={zone} />
               </Tile>
+              {room.backupStream === null ? null : (
+                <Tile title="Backup stream">
+                  <StreamState status={room.backupStream} zone={zone} />
+                </Tile>
+              )}
               <Tile title="Watching now">
                 <p className="figures text-3xl font-semibold">
                   {room.audience.current}
@@ -440,6 +424,36 @@ function MainMove({
   const to = offeredMove(readiness.data?.task, event, control.canEdit);
   return to === undefined ? null : (
     <MoveButton to={to} event={event} move={move} />
+  );
+}
+
+/** A stream's latest check: reachable, or down and why (FR-ST-2). */
+function StreamState({
+  status,
+  zone,
+}: Readonly<{ status: LiveOps["stream"]; zone: string }>) {
+  if (status === null) {
+    return <p>Not checked yet</p>;
+  }
+  return (
+    <>
+      <p
+        className={`flex items-center gap-2 text-2xl font-semibold ${status.ok ? "" : "text-danger"}`}
+      >
+        <span
+          aria-hidden="true"
+          className={`size-2.5 rounded-full ${status.ok ? "bg-success" : "bg-live"}`}
+        />
+        {status.ok ? "Reachable" : "Down"}
+      </p>
+      <p className="text-sm text-muted-foreground">
+        {status.ok
+          ? `${String(status.latencyMs)} ms, `
+          : `${status.failure ?? "No answer"}. `}
+        {status.ok ? "checked" : "Checked"} at{" "}
+        {timeInZone(status.checkedAt, zone)}
+      </p>
+    </>
   );
 }
 

@@ -2506,3 +2506,51 @@ describe("LaunchControlPage", () => {
     });
   });
 });
+
+describe("a backup stream (FR-ST-5)", () => {
+  it("saves the backup link with the main one, and takes it away once emptied", async () => {
+    const main = "https://stream.example.com/live.m3u8";
+    let event = anEvent({ streamUrl: main, backupStreamUrl: null });
+    serveEvent(event);
+    const puts: unknown[] = [];
+    server.use(
+      http.get(`*/api/v1/events/${EVENT_ID}`, () => HttpResponse.json(event)),
+      http.put(`*/api/v1/events/${EVENT_ID}/stream`, async ({ request }) => {
+        const body = (await request.json()) as {
+          url: string;
+          backupUrl?: string | null;
+        };
+        puts.push(body);
+        event = anEvent({
+          streamUrl: body.url,
+          backupStreamUrl: body.backupUrl ?? null,
+          version: 4,
+        });
+        return HttpResponse.json(event);
+      }),
+    );
+    renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+    await openSettings();
+    const backup = await screen.findByLabelText(
+      "Backup playback link (optional)",
+    );
+    const save = () =>
+      userEvent.click(
+        screen.getByRole("button", { name: "Save and check link" }),
+      );
+
+    await userEvent.type(backup, "https://backup.example.com/live.m3u8");
+    await save();
+    await vi.waitFor(() => {
+      expect(puts).toEqual([
+        { url: main, backupUrl: "https://backup.example.com/live.m3u8" },
+      ]);
+    });
+
+    await userEvent.clear(backup);
+    await save();
+    await vi.waitFor(() => {
+      expect(puts.at(-1)).toEqual({ url: main, backupUrl: null });
+    });
+  });
+});

@@ -34,6 +34,10 @@ export function applyMessage(
       const stream = LiveOpsStreamStatus.safeParse(message.data);
       return stream.success ? { ...room, stream: stream.data } : room;
     }
+    case "backup_stream.status": {
+      const backup = LiveOpsStreamStatus.nullable().safeParse(message.data);
+      return backup.success ? { ...room, backupStream: backup.data } : room;
+    }
     case "audience.updated": {
       const audience = LiveOpsAudience.safeParse(message.data);
       return audience.success ? withAudience(room, audience.data) : room;

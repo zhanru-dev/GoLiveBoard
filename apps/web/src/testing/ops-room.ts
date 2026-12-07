@@ -26,6 +26,7 @@ export const ROOM: LiveOps = {
     latencyMs: 80,
     failure: null,
   },
+  backupStream: null,
   audience: {
     current: 2,
     peak: 3,

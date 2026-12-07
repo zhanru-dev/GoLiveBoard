@@ -7,6 +7,8 @@ export interface Told {
   readonly onHold: boolean;
   /** The latest stream check sent, by when it was made. */
   readonly checkedAt: string | null;
+  /** FR-ST-5: the same, for the backup stream. */
+  readonly backupCheckedAt: string | null;
   /** Incident ID → whether it was sent as resolved. */
   readonly incidents: ReadonlyMap<string, boolean>;
 }
@@ -15,6 +17,7 @@ export interface Now {
   readonly status: string;
   readonly onHold: boolean;
   readonly checkedAt: string | null;
+  readonly backupCheckedAt: string | null;
   /** Every incident of the event. */
   readonly incidents: readonly Incident[];
 }
@@ -22,6 +25,7 @@ export interface Now {
 export type Change =
   | { readonly kind: "SNAPSHOT" }
   | { readonly kind: "STREAM_STATUS" }
+  | { readonly kind: "BACKUP_STREAM_STATUS" }
   | { readonly kind: "INCIDENT_OPENED"; readonly incident: Incident }
   | { readonly kind: "INCIDENT_RESOLVED"; readonly incident: Incident };
 
@@ -39,6 +43,12 @@ export function changesBetween(told: Told, now: Now): Change[] {
   const changes: Change[] = [];
   if (now.checkedAt !== null && now.checkedAt !== told.checkedAt) {
     changes.push({ kind: "STREAM_STATUS" });
+  }
+  if (
+    now.backupCheckedAt !== null &&
+    now.backupCheckedAt !== told.backupCheckedAt
+  ) {
+    changes.push({ kind: "BACKUP_STREAM_STATUS" });
   }
   const oldestFirst = [...now.incidents].sort((a, b) =>
     a.openedAt.localeCompare(b.openedAt),
@@ -61,6 +71,7 @@ export function toldAfter(now: Now): Told {
     status: now.status,
     onHold: now.onHold,
     checkedAt: now.checkedAt,
+    backupCheckedAt: now.backupCheckedAt,
     incidents: new Map(
       now.incidents.map(({ id, resolvedAt }) => [id, resolvedAt !== null]),
     ),

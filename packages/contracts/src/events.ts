@@ -75,6 +75,8 @@ export const EventDetail = EventSummary.extend({
   description: z.string(),
   /** The HLS playback URL, set with `PUT /events/:id/stream`. */
   streamUrl: z.string().nullable(),
+  /** FR-ST-5: the backup stream's URL, if the team runs one. */
+  backupStreamUrl: z.string().nullable(),
   /**
    * The statuses the lifecycle allows next (FR-EV-2), so clients need not
    * copy the table. READY and LIVE are still refused while blockers remain.

@@ -174,6 +174,11 @@ export class LiveOpsStreams implements BeforeApplicationShutdown {
           this.send(stream, "stream.status", status);
           break;
         }
+        case "BACKUP_STREAM_STATUS": {
+          const status = await this.liveOps.backupStreamStatus(eventId);
+          this.send(stream, "backup_stream.status", status);
+          break;
+        }
         case "INCIDENT_OPENED":
           this.send(stream, "incident.opened", change.incident);
           break;
@@ -237,6 +242,7 @@ function toldOf(snapshot: LiveOps): Told {
     status: snapshot.event.status,
     onHold: snapshot.event.onHold,
     checkedAt: snapshot.stream?.checkedAt ?? null,
+    backupCheckedAt: snapshot.backupStream?.checkedAt ?? null,
     // The snapshot lists open incidents; resolved ones are in its timeline.
     incidents: [
       ...snapshot.incidents,

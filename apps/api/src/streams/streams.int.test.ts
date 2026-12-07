@@ -90,7 +90,72 @@ describe("stream settings (FR-ST-1)", () => {
       "SELECT after FROM audit_entries WHERE target_id = $1 AND action = 'event.stream_set'",
       [event.id],
     );
-    expect(entry?.after).toEqual({ streamUrl: url });
+    expect(entry?.after).toEqual({ streamUrl: url, backupStreamUrl: null });
+  });
+
+  it("sets a backup stream beside the main one, keeps it when left out, and takes it away with null (FR-ST-5)", async () => {
+    const owner = await api.newOwner();
+    const event = await createEvent(api, owner);
+    const url = "https://public.test/live/index.m3u8";
+    const backupUrl = "https://public.test/backup/index.m3u8";
+    const put = (body: object) =>
+      api.send(owner, "put", `/events/${event.id}/stream`, body);
+
+    const set = await put({ url, backupUrl });
+    expect(set.status, set.text).toBe(200);
+    expect(EventDetail.parse(set.body).backupStreamUrl).toBe(backupUrl);
+
+    const kept = await put({ url: "https://public.test/main2/index.m3u8" });
+    expect(EventDetail.parse(kept.body)).toMatchObject({
+      streamUrl: "https://public.test/main2/index.m3u8",
+      backupStreamUrl: backupUrl,
+    });
+
+    const removed = await put({ url, backupUrl: null });
+    expect(EventDetail.parse(removed.body).backupStreamUrl).toBeNull();
+    const audit = await database.query<{ after: object }>(
+      "SELECT after FROM audit_entries WHERE target_id = $1 AND action = 'event.stream_set' ORDER BY created_at",
+      [event.id],
+    );
+    expect(audit.map((entry) => entry.after)).toEqual([
+      { streamUrl: url, backupStreamUrl: backupUrl },
+      {
+        streamUrl: "https://public.test/main2/index.m3u8",
+        backupStreamUrl: backupUrl,
+      },
+      { streamUrl: url, backupStreamUrl: null },
+    ]);
+  });
+
+  it("refuses a backup that is the main stream, or that the main stream becomes, or a private one", async () => {
+    const owner = await api.newOwner();
+    const event = await createEvent(api, owner);
+    const url = "https://public.test/live/index.m3u8";
+    const backupUrl = "https://public.test/backup/index.m3u8";
+    const put = (body: object) =>
+      api.send(owner, "put", `/events/${event.id}/stream`, body);
+
+    const same = await put({ url, backupUrl: url });
+    expect(same.status).toBe(400);
+    expect(ProblemDetails.parse(same.body).errors).toEqual([
+      expect.objectContaining({ path: "backupUrl", code: "same_as_main" }),
+    ]);
+
+    expect((await put({ url, backupUrl })).status).toBe(200);
+    const swapped = await put({ url: backupUrl });
+    expect(swapped.status).toBe(400);
+    expect(ProblemDetails.parse(swapped.body).errors).toEqual([
+      expect.objectContaining({ path: "url", code: "same_as_main" }),
+    ]);
+
+    const loopback = await put({
+      url,
+      backupUrl: stream.url(undefined, "backup.stream.test"),
+    });
+    expect(loopback.status).toBe(400);
+    expect(ProblemDetails.parse(loopback.body).errors).toEqual([
+      expect.objectContaining({ path: "backupUrl" }),
+    ]);
   });
 
   it("says a requested check is under way until a check lands", async () => {
