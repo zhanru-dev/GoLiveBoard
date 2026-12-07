@@ -85,6 +85,46 @@ interface ReminderEvent extends EventSummary {
 }
 
 /**
+ * FR-EV-5: the event's time changed. Says when it now runs, in the event's
+ * time zone with the zone named, and that the registration stands.
+ */
+export function timeChangeEmail(
+  to: string,
+  event: ReminderEvent & { readonly endsAt: Date },
+  appOrigin: string,
+): MailMessage {
+  const { timeZone } = event;
+  const day = (instant: Date) =>
+    new Intl.DateTimeFormat("en-GB", { dateStyle: "full", timeZone }).format(
+      instant,
+    );
+  const time = (instant: Date) =>
+    new Intl.DateTimeFormat("en-GB", { timeStyle: "short", timeZone }).format(
+      instant,
+    );
+  const zone = new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    timeZoneName: "long",
+  })
+    .formatToParts(event.startsAt)
+    .find((part) => part.type === "timeZoneName")?.value;
+  const when =
+    day(event.startsAt) === day(event.endsAt)
+      ? `on ${day(event.startsAt)}, from ${time(event.startsAt)} to ${time(event.endsAt)}`
+      : `from ${day(event.startsAt)} at ${time(event.startsAt)} to ${day(event.endsAt)} at ${time(event.endsAt)}`;
+  return {
+    to,
+    subject: `New time: ${event.title}`,
+    text: [
+      `The time of ${event.title} has changed. It now runs ${when}${zone === undefined ? "" : ` (${zone})`}.`,
+      "",
+      "You are still registered: there is nothing to do. Join here when it starts:",
+      eventPageUrl(appOrigin, event.slug),
+    ].join("\n"),
+  };
+}
+
+/**
  * FR-AD-5: the reminder 24 hours or 1 hour before the start, with a link to
  * the event and one to stop reminders.
  */

@@ -37,7 +37,10 @@ export const MAINTENANCE_JOBS = {
    * only records the events' prefixes for the sweep.
    */
   legacyDemoPurgeFiles: "demo-purge-files",
-  /** Every minute: sends the reminders that are due (FR-AD-5). */
+  /**
+   * Every minute: sends the reminders that are due (FR-AD-5), and the
+   * emails about a change of time (FR-EV-5).
+   */
   reminders: "reminders",
   /** Daily: anonymises and deletes what is past retention (FR-AD-6). */
   retention: "retention",

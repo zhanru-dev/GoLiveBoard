@@ -31,6 +31,11 @@ export function AllSettings({
       section?.scrollIntoView({ block: "start" });
       if (target === "readiness-heading")
         section?.focus({ preventScroll: true });
+      // A group of fields asked for (the event's times): its first field.
+      if (section?.dataset.focusFirst !== undefined)
+        section
+          .querySelector<HTMLElement>("input, select, textarea")
+          ?.focus({ preventScroll: true });
     }
   }, [open, target]);
   return (

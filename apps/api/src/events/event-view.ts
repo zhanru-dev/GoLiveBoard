@@ -21,6 +21,7 @@ export const EVENT_SELECT = {
   createdAt: true,
   updatedAt: true,
   owner: { select: { id: true, name: true } },
+  _count: { select: { attendees: { where: { status: "VERIFIED" } } } },
 } as const satisfies Prisma.EventSelect;
 
 export type EventRow = Prisma.EventGetPayload<{ select: typeof EVENT_SELECT }>;
@@ -49,6 +50,7 @@ export function toEventDetail(row: EventRow): EventDetail {
     allowedTransitions: allowedTransitions(row.status),
     expectedAttendance: row.expectedAttendance,
     questionsPreModerated: row.questionsPreModerated,
+    confirmedAttendees: row._count.attendees,
     version: row.version,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),

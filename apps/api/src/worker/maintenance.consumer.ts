@@ -23,6 +23,7 @@ import {
   type WorkerOptions,
 } from "../worker/worker-options.js";
 import { ReminderSender } from "../attendees/reminder-sender.js";
+import { TimeChangeNotifier } from "../attendees/time-change-notices.js";
 import { RetentionJob } from "../attendees/retention-job.js";
 import { DemoSeeder } from "../demo/demo-seeder.js";
 import { DEMO_SEED_VERSION } from "../demo/domain/demo-seed.js";
@@ -74,6 +75,7 @@ export class MaintenanceConsumer
     @Inject(WORKER_OPTIONS) private readonly options: WorkerOptions,
     private readonly seeder: DemoSeeder,
     private readonly reminders: ReminderSender,
+    private readonly timeChanges: TimeChangeNotifier,
     private readonly retention: RetentionJob,
     @InjectPinoLogger(MaintenanceConsumer.name)
     private readonly logger: PinoLogger,
@@ -208,6 +210,13 @@ export class MaintenanceConsumer
         const sent = await this.reminders.sendDue();
         if (sent > 0) {
           this.logger.info({ sent }, "Reminders sent");
+        }
+        const told = await this.timeChanges.sendDue();
+        if (told > 0) {
+          this.logger.info(
+            { sent: told },
+            "Emails about a change of time sent",
+          );
         }
         return;
       }

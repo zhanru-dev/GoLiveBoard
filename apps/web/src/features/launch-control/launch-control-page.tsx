@@ -24,7 +24,11 @@ import { remember } from "../onboarding/visits";
 import { AccessPolicySection } from "./access-policy-section";
 import { AllSettings, useAllSettings } from "./all-settings";
 import { AudienceSection } from "./audience-section";
-import { DetailsSection } from "./details-section";
+import {
+  DetailsSection,
+  EVENT_TIMES_ID,
+  timeChangeable,
+} from "./details-section";
 import { EventHeader } from "./event-header";
 import { HoldingSlateSection } from "./holding-slate-section";
 import { LiveSection } from "./live-section";
@@ -196,6 +200,13 @@ function Loaded({
         event={event}
         move={move}
         task={readiness.isError ? undefined : shown?.task}
+        onChangeTime={
+          control.canEdit && timeChangeable(event.status)
+            ? () => {
+                settings.show(EVENT_TIMES_ID);
+              }
+            : undefined
+        }
       />
       {readiness.isError ? (
         <div role="alert">

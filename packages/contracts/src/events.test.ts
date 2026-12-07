@@ -83,6 +83,18 @@ describe("UpdateEventRequest", () => {
   it("rejects an empty change", () => {
     expect(UpdateEventRequest.safeParse({}).success).toBe(false);
   });
+
+  it("rejects asking to notify attendees without changing anything (FR-EV-5)", () => {
+    expect(
+      UpdateEventRequest.safeParse({ notifyAttendees: true }).success,
+    ).toBe(false);
+    expect(
+      UpdateEventRequest.parse({
+        startsAt: "2026-12-01T18:00:00.000Z",
+        notifyAttendees: true,
+      }),
+    ).toEqual({ startsAt: "2026-12-01T18:00:00.000Z", notifyAttendees: true });
+  });
 });
 
 describe("ListEventsQuery", () => {

@@ -226,6 +226,7 @@ erDiagram
   Attendee ||--o{ AttendeeVerificationToken : verifies_with
   Attendee ||--o{ AttendeeSession : watches_with
   Attendee ||--o{ ReminderDelivery : receives
+  Attendee ||--o{ TimeChangeNotice : is_told
   Attendee ||--o{ DemoInboxMessage : receives_in_demo
   Attendee ||--o{ AttendanceMinute : attends
   Event ||--o{ ChatMessage : has
@@ -275,6 +276,13 @@ erDiagram
   ReminderDelivery {
     uuid attendeeId PK
     enum kind PK "DAY_BEFORE | HOUR_BEFORE"
+  }
+  TimeChangeNotice {
+    uuid id PK
+    uuid attendeeId FK
+    timestamptz startsAt "the new time"
+    timestamptz endsAt
+    timestamptz settledAt "sent, or no longer to send"
   }
   DemoInboxMessage {
     uuid id PK
@@ -459,6 +467,7 @@ The rule of thumb: **if a rule must hold under concurrency, the database enforce
 | A revoked or erased attendee loses access at once                                                           | Every attendee request reloads session, attendee, event and policy and decides again; revoking and erasing also delete their sessions and unused links. Every path takes its locks in one order: the demo workspace lock (demo events), the event's row, the attendee's row, then links and sessions. Registration, verification and reminders decide under the event's lock, so a policy change, a cancellation or a revoked invitation that commits first is the one they see, and none of them can deadlock with a Manager's change |
 | An attendee's status and its timestamps agree                                                               | Check constraints on `attendees` (`VERIFIED` has `verifiedAt`, `REVOKED` has `revokedAt`, `ERASED` exactly when `erasedAt`)                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Each reminder is sent at most once                                                                          | Unique `(attendeeId, kind)` on `ReminderDelivery`, inserted before sending                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| An email about a change of time is sent at most once, and only for the time that holds                      | Each `TimeChangeNotice` is settled in the transaction that decides to send it, before sending; a change of time settles the open notices of the earlier one (FR-EV-5)                                                                                                                                                                                                                                                                                                                                                                  |
 | A webhook is delivered at most once per endpoint per message                                                | Unique `(endpointId, outboxMessageId)`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Tokens are single-use                                                                                       | Conditional `UPDATE … SET usedAt = now() WHERE tokenHash = $1 AND usedAt IS NULL AND expiresAt > now()`                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | Staff data never crosses workspaces                                                                         | Every query filters by `workspaceId`; cross-tenant tests per endpoint                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |

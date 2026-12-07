@@ -83,6 +83,11 @@ export const EventDetail = EventSummary.extend({
   expectedAttendance: z.int().nullable(),
   /** FR-RN-4: new questions wait for a moderator before others see them. */
   questionsPreModerated: z.boolean(),
+  /**
+   * Attendees who have confirmed their address: who would be told of a
+   * change of time (FR-EV-5).
+   */
+  confirmedAttendees: z.int().nonnegative(),
   version: z.int().min(1),
   createdAt: Instant,
   updatedAt: Instant,
@@ -120,11 +125,18 @@ export const UpdateEventRequest = z
     ownerUserId: z.uuid().nullable(),
     expectedAttendance: ExpectedAttendance.nullable(),
     questionsPreModerated: z.boolean(),
+    /**
+     * FR-EV-5: email the confirmed attendees the new time. Applies when the
+     * edit moves the start or the end of an event that is `CONFIGURING` or
+     * `READY`; otherwise ignored. Not a field of the event.
+     */
+    notifyAttendees: z.boolean(),
   })
   .partial()
-  .refine((body) => Object.keys(body).length > 0, {
-    error: "Change at least one field",
-  });
+  .refine(
+    (body) => Object.keys(body).some((key) => key !== "notifyAttendees"),
+    { error: "Change at least one field" },
+  );
 export type UpdateEventRequest = z.infer<typeof UpdateEventRequest>;
 
 /** `?status=` may be repeated to match any of several statuses. */

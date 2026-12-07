@@ -27,6 +27,11 @@ interface EventFormProps {
   /** Shows the owner picker (editing); creating leaves the owner empty. */
   readonly owners?: readonly EventOwner[];
   readonly disabled?: boolean;
+  /**
+   * The id of the start and end fields' group, so a link can open the form
+   * there: its first field takes the focus (All settings, `data-focus-first`).
+   */
+  readonly timesId?: string;
 }
 
 /** The event's details, used to create an event and to edit one. */
@@ -36,6 +41,7 @@ export function EventForm({
   onSubmit,
   owners,
   disabled = false,
+  timesId,
 }: EventFormProps) {
   const zones = useMemo(() => timeZones(), []);
   const [formError, setFormError] = useState("");
@@ -86,7 +92,11 @@ export function EventForm({
           error={errors.description?.message}
           {...register("description")}
         />
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div
+          id={timesId}
+          data-focus-first={timesId === undefined ? undefined : ""}
+          className="grid scroll-mt-4 gap-4 sm:grid-cols-2"
+        >
           <FormField
             label="Starts"
             type="datetime-local"

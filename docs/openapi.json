@@ -5801,6 +5801,11 @@
           "questionsPreModerated": {
             "type": "boolean"
           },
+          "confirmedAttendees": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
           "version": {
             "type": "integer",
             "minimum": 1,
@@ -5829,6 +5834,7 @@
           "allowedTransitions",
           "expectedAttendance",
           "questionsPreModerated",
+          "confirmedAttendees",
           "version",
           "createdAt",
           "updatedAt"
@@ -8759,6 +8765,9 @@
             ]
           },
           "questionsPreModerated": {
+            "type": "boolean"
+          },
+          "notifyAttendees": {
             "type": "boolean"
           }
         }
