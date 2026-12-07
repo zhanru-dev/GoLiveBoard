@@ -2,12 +2,14 @@
 
 import { Blocker, EventDetail, type EventStatus } from "@goliveboard/contracts";
 import { useMutation } from "@tanstack/react-query";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 
 import { api, ApiError } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
+import { goTo } from "@/lib/navigation";
 
 import type { LaunchControl } from "./use-launch-control";
 
@@ -25,10 +27,29 @@ function refusalFrom(error: unknown): Refusal {
 }
 
 /**
+ * The page an event's new status is run from: a live event from its
+ * operations room, an ended one at its report (the owner's walkthrough,
+ * December 2026: going live left them in Launch Control, with one more
+ * link to follow). Undefined where the page stays.
+ */
+export function pageAfterMove(eventId: string, status: EventStatus) {
+  if (status === "LIVE") {
+    return `/events/${eventId}/live`;
+  }
+  if (status === "COMPLETED") {
+    return `/events/${eventId}/report`;
+  }
+  return undefined;
+}
+
+/**
  * Moving the event through its lifecycle, from the header or the current
  * task card: one mutation, so a refusal shows once wherever it was asked.
+ * Going live opens the operations room, and completing opens the report.
  */
 export function useMove(control: LaunchControl, eventId: string) {
+  const router = useRouter();
+  const pathname = usePathname();
   const [refusal, setRefusal] = useState<Refusal | undefined>();
   const mutation = useMutation({
     mutationFn: (to: EventStatus) =>
@@ -43,6 +64,10 @@ export function useMove(control: LaunchControl, eventId: string) {
     },
     onSuccess: (updated) => {
       toast.success(`The event is now ${updated.status.toLowerCase()}.`);
+      const next = pageAfterMove(eventId, updated.status);
+      if (next !== undefined && next !== pathname) {
+        goTo(router, next);
+      }
     },
     onError: (error) => {
       setRefusal(refusalFrom(error));

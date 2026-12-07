@@ -7,7 +7,6 @@ import {
 } from "@goliveboard/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, LoaderCircle } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
@@ -23,6 +22,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { PageLink } from "@/components/page-link";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
@@ -317,9 +317,9 @@ function GuideStep({
             <span className="sr-only"> (opens in a new tab)</span>
           </a>
         ) : (
-          <Link href={step.href} className={linkClass}>
+          <PageLink href={step.href} className={linkClass}>
             {step.action}
-          </Link>
+          </PageLink>
         )}
       </span>
     </li>

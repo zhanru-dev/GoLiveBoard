@@ -89,20 +89,20 @@ export const FEATURE_GROUPS: readonly FeatureGroup[] = [
         name: "Chat and Q&A",
         what: "Attendees chat and ask; you can make questions wait for approval, answer or hide them.",
         where:
-          "Launch Control › Chat and Q&A (under All settings until the event is live)",
+          "Operations room › Chat and Q&A while the event is live; Launch Control › All settings › Chat and Q&A before and after",
         keywords: "questions chat moderation approve",
       },
       {
         name: "AI triage",
         what: "Groups duplicate questions and flags urgent ones, within a daily budget.",
-        where: "Chat and Q&A › Suggest groups",
+        where: "Chat and Q&A (Q&A tab in the operations room) › Suggest groups",
         keywords: "ai claude group duplicate urgent",
       },
       {
         name: "Live polls",
         what: "Ask the whole audience a question with 2 to 6 answers; each attendee answers once and everyone sees the counts live.",
         where:
-          "Launch Control › Chat and Q&A › Polls (under All settings until the event is live)",
+          "Operations room › Polls while the event is live; Launch Control › All settings › Chat and Q&A › Polls before",
         keywords: "poll vote survey audience answer",
       },
     ],

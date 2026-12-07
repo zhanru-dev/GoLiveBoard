@@ -3,10 +3,14 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { reloadDocument } from "@/lib/document";
 import { FakeEventSource } from "@/testing/event-source";
+import { aReadiness, anEvent } from "@/testing/events";
+import { fakeRealtimeModule } from "@/testing/live";
 import { INCIDENT, ROOM } from "@/testing/ops-room";
 import { OWNER, renderScreen } from "@/testing/render";
 import { server } from "@/testing/server";
+import { router } from "@/testing/setup";
 
 import { OpsRoomPage } from "./ops-room-page";
 import type * as MinuteChartModule from "../charts/minute-chart";
@@ -27,10 +31,84 @@ vi.mock("../charts/minute-chart", async (importOriginal) => {
 });
 
 const EVENT_ID = ROOM.event.id;
+const STREAM = "https://video.example.org/live.m3u8";
+
+vi.mock("@/features/live/realtime-connection", () => fakeRealtimeModule());
+vi.mock("@/lib/document", () => ({
+  loadDocument: vi.fn(),
+  reloadDocument: vi.fn(),
+}));
+// The picture: the player itself is tested in live/player.test.tsx.
+vi.mock("../live/player", () => ({
+  Player: ({
+    status,
+    streamUrl,
+    title,
+  }: {
+    status: string;
+    streamUrl: string | null;
+    title: string;
+  }) => (
+    <div
+      role="img"
+      aria-label={`${title}: ${status}, ${streamUrl ?? "none"}`}
+    />
+  ),
+}));
+
+/** What the room asks of the API beside its stream, as Launch Control does. */
+function serveEvent(task = aReadiness().task) {
+  server.use(
+    http.get(`*/api/v1/events/${EVENT_ID}`, () =>
+      HttpResponse.json(
+        anEvent({
+          id: EVENT_ID,
+          status: "LIVE",
+          streamUrl: STREAM,
+          allowedTransitions: ["COMPLETED"],
+        }),
+      ),
+    ),
+    http.get(`*/api/v1/events/${EVENT_ID}/readiness`, () =>
+      HttpResponse.json(aReadiness({ steps: [], task })),
+    ),
+    http.get(`*/api/v1/events/${EVENT_ID}/chat/messages`, () =>
+      HttpResponse.json({ items: [], latestSequence: 0, nextBefore: null }),
+    ),
+    http.get(`*/api/v1/events/${EVENT_ID}/questions`, () =>
+      HttpResponse.json({ items: [], latestSequence: 0 }),
+    ),
+    http.get(`*/api/v1/events/${EVENT_ID}/polls`, () =>
+      HttpResponse.json({ items: [] }),
+    ),
+    http.get(`*/api/v1/events/${EVENT_ID}/question-triage-runs/latest`, () =>
+      HttpResponse.json(
+        {
+          type: "about:blank",
+          title: "Not found",
+          status: 404,
+          code: "NOT_FOUND",
+        },
+        { status: 404 },
+      ),
+    ),
+  );
+}
+
+const COMPLETE = {
+  kind: "COMPLETE_EVENT",
+  title: "Complete the event",
+  reason: "It ended at 18:00.",
+  outcome: "Its report is ready.",
+  canAct: true,
+  section: null,
+  waiting: null,
+} as const;
 
 describe("OpsRoomPage", () => {
   beforeEach(() => {
     FakeEventSource.install();
+    serveEvent();
   });
 
   function show() {
@@ -71,7 +149,9 @@ describe("OpsRoomPage", () => {
     expect(
       screen.getByRole("heading", { name: "Operations room: Launch" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("Live");
+    expect(
+      screen.getByRole("status", { name: "Connection" }),
+    ).toHaveTextContent("Live");
     const figures = screen.getByRole("region", { name: "Figures" });
     expect(within(figures).getByText("Reachable")).toBeInTheDocument();
     expect(
@@ -89,15 +169,20 @@ describe("OpsRoomPage", () => {
 
   it("announces an incident at once, and takes it away when resolved", () => {
     const source = show();
-    const incidents = screen
-      .getByRole("heading", { name: "Open incidents" })
-      .parentElement?.querySelector("[aria-live]");
+    const section = screen.getByRole("heading", {
+      name: "Open incidents",
+    }).parentElement;
+    const incidents = section?.querySelector("[aria-live]");
     expect(incidents).toHaveAttribute("aria-live", "assertive");
+    // With none open, it is there for screen readers only: the picture
+    // comes first.
+    expect(section).toHaveClass("sr-only");
 
     act(() => {
       source.emit("incident.opened", INCIDENT);
     });
     expect(incidents).toHaveTextContent("Stream unreachable since 17:05");
+    expect(section).not.toHaveClass("sr-only");
 
     act(() => {
       source.emit("incident.resolved", {
@@ -136,13 +221,17 @@ describe("OpsRoomPage", () => {
       source.fail();
     });
 
-    expect(screen.getByRole("status")).toHaveTextContent("Reconnecting…");
+    expect(
+      screen.getByRole("status", { name: "Connection" }),
+    ).toHaveTextContent("Reconnecting…");
     // Left to the browser: not closed, no new stream, and live once back.
     expect(source.readyState).toBe(FakeEventSource.CONNECTING);
     act(() => {
       source.open();
     });
-    expect(screen.getByRole("status")).toHaveTextContent("Live");
+    expect(
+      screen.getByRole("status", { name: "Connection" }),
+    ).toHaveTextContent("Live");
     expect(FakeEventSource.opened).toHaveLength(1);
   });
 
@@ -189,7 +278,9 @@ describe("OpsRoomPage", () => {
     expect(
       await screen.findByText("The live updates stopped"),
     ).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("Disconnected");
+    expect(
+      screen.getByRole("status", { name: "Connection" }),
+    ).toHaveTextContent("Disconnected");
 
     await userEvent
       .setup()
@@ -219,5 +310,155 @@ describe("OpsRoomPage", () => {
       failing.clear();
       vi.unstubAllGlobals();
     }
+  });
+
+  describe("as the live console (the owner's walkthrough, December 2026)", () => {
+    it("shows what attendees see, with chat, questions and polls as tabs beside it", async () => {
+      show();
+
+      expect(
+        await screen.findByRole("img", { name: `Launch: LIVE, ${STREAM}` }),
+      ).toBeInTheDocument();
+      const desk = screen.getByRole("complementary", {
+        name: "Chat, questions and polls",
+      });
+      const tabs = await within(desk).findByRole("tablist", {
+        name: "Chat, questions and polls",
+      });
+      const chat = within(tabs).getByRole("tab", { name: /^Chat/ });
+      expect(chat).toHaveAttribute("aria-selected", "true");
+      expect(within(desk).getByRole("tabpanel")).toBe(
+        document.getElementById(chat.getAttribute("aria-controls") ?? ""),
+      );
+
+      // On a phone the panel follows the picture, before the figures.
+      const picture = screen.getByRole("region", {
+        name: "What attendees see",
+      });
+      const figures = screen.getByRole("region", { name: "Figures" });
+      expect(picture.compareDocumentPosition(desk)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+      expect(desk.compareDocumentPosition(figures)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+
+      // The tab names the chat; its heading is for screen readers.
+      expect(within(desk).getByRole("heading", { name: "Chat" })).toHaveClass(
+        "sr-only",
+      );
+
+      // The arrow keys move between the tabs, and the panel follows.
+      chat.focus();
+      await userEvent.keyboard("{ArrowRight}");
+      const questions = within(tabs).getByRole("tab", { name: /^Q&A/ });
+      expect(questions).toHaveFocus();
+      expect(questions).toHaveAttribute("aria-selected", "true");
+      expect(
+        within(desk).getByRole("checkbox", { name: /wait for approval/ }),
+      ).toBeVisible();
+      await userEvent.keyboard("{ArrowLeft}{ArrowLeft}");
+      expect(within(tabs).getByRole("tab", { name: /^Polls/ })).toHaveFocus();
+    });
+
+    it("offers the move the event needs now, then opens the report", async () => {
+      serveEvent(COMPLETE);
+      const moves: unknown[] = [];
+      server.use(
+        http.post(
+          `*/api/v1/events/${EVENT_ID}/transitions`,
+          async ({ request }) => {
+            moves.push(await request.json());
+            return HttpResponse.json(
+              anEvent({ id: EVENT_ID, status: "COMPLETED" }),
+            );
+          },
+        ),
+      );
+      show();
+      const user = userEvent.setup();
+
+      await user.click(
+        await screen.findByRole("button", { name: "Complete event" }),
+      );
+      // Ending the event asks first (Launch Control's ConfirmTransition).
+      const dialog = await screen.findByRole("alertdialog");
+      expect(moves).toEqual([]);
+      await user.click(
+        within(dialog).getByRole("button", { name: "Complete event" }),
+      );
+
+      await vi.waitFor(() => {
+        expect(moves).toEqual([{ to: "COMPLETED" }]);
+      });
+      await vi.waitFor(() => {
+        expect(router.push).toHaveBeenCalledWith(`/events/${EVENT_ID}/report`);
+      });
+    });
+
+    it("offers no move to an Analyst", async () => {
+      serveEvent(COMPLETE);
+      let asked = false;
+      server.use(
+        http.get(`*/api/v1/events/${EVENT_ID}/readiness`, () => {
+          asked = true;
+          return HttpResponse.json(aReadiness({ steps: [], task: COMPLETE }));
+        }),
+      );
+      renderScreen(<OpsRoomPage eventId={EVENT_ID} />, {
+        ...OWNER,
+        activeWorkspace: { ...OWNER.activeWorkspace, role: "ANALYST" },
+      });
+      act(() => {
+        FakeEventSource.last().open();
+        FakeEventSource.last().emit("snapshot", ROOM);
+      });
+
+      await screen.findByRole("tablist", { name: "Chat, questions and polls" });
+      await vi.waitFor(() => {
+        expect(asked).toBe(true);
+      });
+      // Long enough for the answer to show, as it does for the Owner.
+      await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+      expect(
+        screen.queryByRole("button", { name: "Complete event" }),
+      ).toBeNull();
+    });
+
+    it("loads itself again if reached from a page whose policy blocks the stream (the real-live run, December 2026)", () => {
+      const loaded = vi.spyOn(performance, "getEntriesByType").mockReturnValue([
+        {
+          name: "https://goliveboard.example/events",
+        } as PerformanceNavigationTiming,
+      ]);
+      try {
+        show();
+
+        expect(reloadDocument).toHaveBeenCalledTimes(1);
+      } finally {
+        loaded.mockRestore();
+      }
+    });
+
+    it("says how long the event has been live, every second", () => {
+      vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+      vi.setSystemTime(new Date("2026-12-01T18:02:05.000Z"));
+      try {
+        show();
+        // Live since 17:00:00 (the snapshot's timeline).
+        expect(screen.getByText(/^Live for/)).toHaveTextContent(
+          "Live for 1:02:05",
+        );
+
+        act(() => {
+          vi.advanceTimersByTime(1000);
+        });
+        expect(screen.getByText(/^Live for/)).toHaveTextContent(
+          "Live for 1:02:06",
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 });

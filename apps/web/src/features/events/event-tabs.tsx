@@ -1,7 +1,7 @@
 import type { EventStatus } from "@goliveboard/contracts";
 import { cn } from "cn";
-import Link from "next/link";
 import type { ReactNode } from "react";
+import { PageLink } from "@/components/page-link";
 
 export type EventPage = "launch-control" | "ops-room" | "report";
 
@@ -116,14 +116,14 @@ function Tab({
       {content}
     </a>
   ) : (
-    <Link
+    <PageLink
       href={href}
       aria-current={current ? "page" : undefined}
       aria-describedby={hintId}
       className={className}
     >
       {content}
-    </Link>
+    </PageLink>
   );
 }
 

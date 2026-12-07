@@ -1,8 +1,15 @@
 "use client";
 
-import type { LiveOps, LiveOpsMoment } from "@goliveboard/contracts";
+import type {
+  EventDetail,
+  EventStatus,
+  LiveOps,
+  LiveOpsMoment,
+  PublicEventStatus,
+} from "@goliveboard/contracts";
+import { cn } from "cn";
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -14,12 +21,28 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { timeInZone } from "@/lib/time";
+import { useStreamPolicy } from "@/lib/navigation";
 
 import { MinuteChart } from "../charts/minute-chart";
 import { EventTabs } from "../events/event-tabs";
 import { remember } from "../onboarding/visits";
 import { useMe } from "../shell/me-context";
-import { EventStatusBadge, STATUS_LABELS } from "../events/event-status";
+import {
+  EventStatusBadge,
+  STATUS_LABELS,
+  transitionLabel,
+} from "../events/event-status";
+import { ConfirmTransition } from "../launch-control/confirm-transition";
+import { CONFIRM } from "../launch-control/event-header";
+import { LiveDesk } from "../launch-control/live-section";
+import { useReadiness } from "../launch-control/readiness-panel";
+import { offeredMove } from "../launch-control/task-card";
+import {
+  type LaunchControl,
+  useLaunchControl,
+} from "../launch-control/use-launch-control";
+import { useMove } from "../launch-control/use-move";
+import { Player } from "../live/player";
 import { type Connection, useLiveOps } from "./use-live-ops";
 import { ErrorBoundary } from "@/components/error-boundary";
 
@@ -33,6 +56,9 @@ const CONNECTION_TEXT: Record<Connection, string> = {
 /** FR-RN-7: the live state of an event, for every role. */
 export function OpsRoomPage({ eventId }: Readonly<{ eventId: string }>) {
   const { room, connection, retry } = useLiveOps(eventId);
+  // The event as Launch Control has it: its stream, and what the viewer may do.
+  const control = useLaunchControl(eventId);
+  useStreamPolicy();
   const { workspaceId } = useMe().activeWorkspace;
   // For the getting-started checklist: this browser has seen an ops room.
   useEffect(() => {
@@ -41,7 +67,7 @@ export function OpsRoomPage({ eventId }: Readonly<{ eventId: string }>) {
   return (
     // The control room is dark (docs/design/ui-direction.md): `.ink` turns
     // every component inside it dark.
-    <div className="ink grid gap-8 rounded-3xl bg-background p-5 text-foreground sm:p-8">
+    <div className="ink grid gap-6 rounded-3xl bg-background p-5 text-foreground sm:p-8">
       <header className="grid gap-2">
         {room === undefined ? (
           <Link
@@ -71,9 +97,18 @@ export function OpsRoomPage({ eventId }: Readonly<{ eventId: string }>) {
           {room === undefined ? null : (
             <EventStatusBadge status={room.event.status} />
           )}
-          <p role="status" className="ml-auto text-sm text-muted-foreground">
+          {room === undefined ? null : <LiveFor room={room} />}
+          <p
+            role="status"
+            aria-label="Connection"
+            className="ml-auto text-sm text-muted-foreground"
+          >
             {CONNECTION_TEXT[connection]}
           </p>
+          {/* The move the event needs now, as Launch Control's card offers it. */}
+          {control.event.data === undefined ? null : (
+            <MainMove control={control} event={control.event.data} />
+          )}
         </div>
       </header>
       {connection === "LOST" ? (
@@ -90,7 +125,7 @@ export function OpsRoomPage({ eventId }: Readonly<{ eventId: string }>) {
           </AlertDescription>
         </Alert>
       ) : null}
-      {room !== undefined ? <Room room={room} /> : null}
+      {room !== undefined ? <Room room={room} control={control} /> : null}
       {room === undefined && connection !== "LOST" ? <p>Loading…</p> : null}
     </div>
   );
@@ -101,126 +136,273 @@ export function OpsRoomPage({ eventId }: Readonly<{ eventId: string }>) {
  * the timeline each fail on their own (error-boundary.tsx), so a broken
  * chart never hides an incident.
  */
-function Room({ room }: Readonly<{ room: LiveOps }>) {
+function Room({
+  room,
+  control,
+}: Readonly<{ room: LiveOps; control: LaunchControl }>) {
   const zone = room.event.timeZone;
+  const event = control.event.data;
   return (
     <>
-      <section aria-labelledby="incidents-heading" className="grid gap-2">
-        <h2 id="incidents-heading" className="text-lg font-semibold">
-          Open incidents
-        </h2>
-        {/* Incidents are announced at once (docs/05, accessibility). */}
-        <div aria-live="assertive" aria-atomic="true">
-          {room.incidents.length === 0 ? (
-            <p className="text-muted-foreground">None.</p>
-          ) : (
-            <ul className="grid gap-2">
-              {room.incidents.map((incident) => (
-                <li key={incident.id}>
-                  <Alert variant="destructive">
-                    <AlertTitle>
-                      Stream unreachable since{" "}
-                      {timeInZone(incident.openedAt, zone)}
-                    </AlertTitle>
-                  </Alert>
-                </li>
-              ))}
-            </ul>
-          )}
+      {/* On a wide screen the picture and the figures are on the left and
+          chat, questions and polls beside them; on a phone the panel comes
+          right after the picture, before the figures (the owner's
+          walkthrough, December 2026). */}
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,53fr)_minmax(0,47fr)] lg:grid-rows-[auto_1fr]">
+        <div className="grid min-w-0 gap-6 lg:col-start-1 lg:row-start-1">
+          {/* With none open, only screen readers hear "None"; one that
+              opens shows above the picture, and is announced at once. */}
+          <section
+            aria-labelledby="incidents-heading"
+            className={cn(
+              "grid gap-2",
+              room.incidents.length === 0 && "sr-only",
+            )}
+          >
+            <h2 id="incidents-heading" className="text-lg font-semibold">
+              Open incidents
+            </h2>
+            {/* Incidents are announced at once (docs/05, accessibility). */}
+            <div aria-live="assertive" aria-atomic="true">
+              {room.incidents.length === 0 ? (
+                <p className="text-muted-foreground">None.</p>
+              ) : (
+                <ul className="grid gap-2">
+                  {room.incidents.map((incident) => (
+                    <li key={incident.id}>
+                      <Alert variant="destructive">
+                        <AlertTitle>
+                          Stream unreachable since{" "}
+                          {timeInZone(incident.openedAt, zone)}
+                        </AlertTitle>
+                      </Alert>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </section>
+          <ErrorBoundary what="the picture">
+            <Preview room={room} streamUrl={event?.streamUrl ?? null} />
+          </ErrorBoundary>
         </div>
-      </section>
-      <ErrorBoundary what="the figures">
-        <section
-          aria-label="Figures"
-          className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+        <aside
+          aria-label="Chat, questions and polls"
+          className="grid min-w-0 gap-3 self-start rounded-2xl border p-4 lg:sticky lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto"
         >
-          <Tile title="Stream">
-            {room.stream === null ? (
-              <p>Not checked yet</p>
-            ) : (
-              <>
-                <p
-                  className={`flex items-center gap-2 text-2xl font-semibold ${room.stream.ok ? "" : "text-danger"}`}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`size-2.5 rounded-full ${room.stream.ok ? "bg-success" : "bg-live"}`}
-                  />
-                  {room.stream.ok ? "Reachable" : "Unreachable"}
+          {event === undefined ? (
+            <p role="status">Loading chat and questions…</p>
+          ) : (
+            <ErrorBoundary what="chat and questions">
+              <LiveDesk control={control} event={event} />
+            </ErrorBoundary>
+          )}
+        </aside>
+        <div className="grid min-w-0 gap-6 lg:col-start-1 lg:row-start-2">
+          <ErrorBoundary what="the figures">
+            <section aria-label="Figures" className="grid gap-3 sm:grid-cols-2">
+              <Tile title="Stream">
+                {room.stream === null ? (
+                  <p>Not checked yet</p>
+                ) : (
+                  <>
+                    <p
+                      className={`flex items-center gap-2 text-2xl font-semibold ${room.stream.ok ? "" : "text-danger"}`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`size-2.5 rounded-full ${room.stream.ok ? "bg-success" : "bg-live"}`}
+                      />
+                      {room.stream.ok ? "Reachable" : "Unreachable"}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      {room.stream.ok
+                        ? `${String(room.stream.latencyMs)} ms, `
+                        : ""}
+                      checked at {timeInZone(room.stream.checkedAt, zone)}
+                    </p>
+                  </>
+                )}
+              </Tile>
+              <Tile title="Watching now">
+                <p className="figures text-3xl font-semibold">
+                  {room.audience.current}
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  {room.stream.ok
-                    ? `${String(room.stream.latencyMs)} ms, `
-                    : ""}
-                  checked at {timeInZone(room.stream.checkedAt, zone)}
+                  Peak {room.audience.peak}
                 </p>
-              </>
-            )}
-          </Tile>
-          <Tile title="Watching now">
-            <p className="figures text-3xl font-semibold">
-              {room.audience.current}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              Peak {room.audience.peak}
-            </p>
-          </Tile>
-          <Tile title="Chat">
-            <p className="figures text-3xl font-semibold">
-              {room.rates.messagesPerMinute}
-            </p>
-            <p className="text-sm text-muted-foreground">messages a minute</p>
-          </Tile>
-          <Tile title="Questions">
-            <p className="figures text-3xl font-semibold">
-              {room.rates.questionsPerMinute}
-            </p>
-            <p className="text-sm text-muted-foreground">questions a minute</p>
-          </Tile>
-        </section>
-      </ErrorBoundary>
-      <ErrorBoundary what="the audience chart">
-        <section aria-labelledby="audience-heading" className="grid gap-2">
-          <h2 id="audience-heading" className="text-lg font-semibold">
-            Audience
-          </h2>
-          <MinuteChart
-            label="Viewers per minute"
-            unit="viewers"
-            timeZone={zone}
-            points={room.audience.series.map(({ minute, viewers }) => ({
-              minute,
-              value: viewers,
-            }))}
-          />
-        </section>
-      </ErrorBoundary>
-      <ErrorBoundary what="the timeline">
-        <section aria-labelledby="timeline-heading" className="grid gap-2">
-          <h2 id="timeline-heading" className="text-lg font-semibold">
-            Timeline
-          </h2>
-          {room.timeline.length === 0 ? (
-            <p className="text-muted-foreground">Nothing yet.</p>
-          ) : (
-            <ol className="grid gap-1">
-              {room.timeline.map((moment, index) => (
-                // The timeline only grows at its end.
-                <li key={index}>
-                  <time
-                    dateTime={moment.at}
-                    className="figures mr-2 text-muted-foreground"
-                  >
-                    {timeInZone(moment.at, zone)}
-                  </time>{" "}
-                  {describe(moment)}
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
-      </ErrorBoundary>
+              </Tile>
+              <Tile title="Chat">
+                <p className="figures text-3xl font-semibold">
+                  {room.rates.messagesPerMinute}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  messages a minute
+                </p>
+              </Tile>
+              <Tile title="Questions">
+                <p className="figures text-3xl font-semibold">
+                  {room.rates.questionsPerMinute}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  questions a minute
+                </p>
+              </Tile>
+            </section>
+          </ErrorBoundary>
+          <ErrorBoundary what="the audience chart">
+            <section aria-labelledby="audience-heading" className="grid gap-2">
+              <h2 id="audience-heading" className="text-lg font-semibold">
+                Audience
+              </h2>
+              <MinuteChart
+                label="Viewers per minute"
+                unit="viewers"
+                timeZone={zone}
+                points={room.audience.series.map(({ minute, viewers }) => ({
+                  minute,
+                  value: viewers,
+                }))}
+              />
+            </section>
+          </ErrorBoundary>
+          <ErrorBoundary what="the timeline">
+            <section aria-labelledby="timeline-heading" className="grid gap-2">
+              <h2 id="timeline-heading" className="text-lg font-semibold">
+                Timeline
+              </h2>
+              {room.timeline.length === 0 ? (
+                <p className="text-muted-foreground">Nothing yet.</p>
+              ) : (
+                <ol className="grid gap-1">
+                  {room.timeline.map((moment, index) => (
+                    // The timeline only grows at its end.
+                    <li key={index}>
+                      <time
+                        dateTime={moment.at}
+                        className="figures mr-2 text-muted-foreground"
+                      >
+                        {timeInZone(moment.at, zone)}
+                      </time>{" "}
+                      {describe(moment)}
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </section>
+          </ErrorBoundary>
+        </div>
+      </div>
     </>
+  );
+}
+
+/** The page plays the stream to staff as attendees see it. */
+const PUBLIC_STATUS: Readonly<Record<EventStatus, PublicEventStatus>> = {
+  DRAFT: "UPCOMING",
+  CONFIGURING: "UPCOMING",
+  READY: "UPCOMING",
+  LIVE: "LIVE",
+  COMPLETED: "ENDED",
+  ARCHIVED: "ENDED",
+  CANCELLED: "CANCELLED",
+};
+
+/**
+ * What attendees see, beside chat and questions (the owner's walkthrough,
+ * December 2026: the operations room showed figures but no picture).
+ */
+function Preview({
+  room,
+  streamUrl,
+}: Readonly<{ room: LiveOps; streamUrl: string | null }>) {
+  return (
+    <section aria-labelledby="picture-heading" className="grid gap-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="picture-heading" className="text-lg font-semibold">
+          What attendees see
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Muted, a few seconds behind the stream
+        </p>
+      </div>
+      <Player
+        status={PUBLIC_STATUS[room.event.status]}
+        streamUrl={streamUrl}
+        slate={null}
+        title={room.event.title}
+      />
+    </section>
+  );
+}
+
+/** How long the event has been live, every second. */
+function LiveFor({ room }: Readonly<{ room: LiveOps }>) {
+  const wentLive = room.timeline.findLast(
+    (moment) => moment.kind === "STATUS_CHANGED" && moment.to === "LIVE",
+  )?.at;
+  const elapsed = useElapsed(
+    room.event.status === "LIVE" ? wentLive : undefined,
+  );
+  return elapsed === undefined ? null : (
+    <p className="text-sm text-muted-foreground">
+      Live for <span className="figures text-foreground">{elapsed}</span>
+    </p>
+  );
+}
+
+/** Hours, minutes and seconds since `since`, every second; undefined without it. */
+function useElapsed(since: string | undefined): string | undefined {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (since === undefined) {
+      return;
+    }
+    const timer = setInterval(() => {
+      setNow(Date.now());
+    }, 1000);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [since]);
+  if (since === undefined) {
+    return undefined;
+  }
+  const seconds = Math.max(0, Math.floor((now - Date.parse(since)) / 1000));
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${String(Math.floor(seconds / 3600))}:${pad(Math.floor(seconds / 60) % 60)}:${pad(seconds % 60)}`;
+}
+
+function MainMove({
+  control,
+  event,
+}: Readonly<{ control: LaunchControl; event: EventDetail }>) {
+  const readiness = useReadiness(control, event.id);
+  const move = useMove(control, event.id);
+  const to = offeredMove(readiness.data?.task, event, control.canEdit);
+  if (to === undefined) {
+    return null;
+  }
+  const label = transitionLabel(event.status, to);
+  return CONFIRM.has(to) ? (
+    <ConfirmTransition
+      label={label}
+      variant="default"
+      disabled={move.isPending}
+      onConfirm={() => {
+        move.to(to);
+      }}
+    />
+  ) : (
+    <Button
+      variant={to === "LIVE" ? "destructive" : "default"}
+      disabled={move.isPending}
+      onClick={() => {
+        move.to(to);
+      }}
+    >
+      {label}
+    </Button>
   );
 }
 

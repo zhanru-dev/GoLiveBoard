@@ -4,6 +4,7 @@ import {
   errorReportingOrigin,
   errorReportingSettings,
 } from "./lib/error-reporting";
+import { isStreamPage } from "./lib/stream-pages";
 
 /**
  * A strict Content Security Policy (docs/02, section 7.1). Scripts run only if
@@ -17,11 +18,11 @@ export function proxy(request: NextRequest) {
   const storage = storageOrigin();
   const errors = errorReportingOrigin(errorReportingSettings());
   const reporting = errors === null ? "" : ` ${errors}`;
-  // The watch page plays the event's stream, from wherever its Manager
-  // hosts it (any HTTPS origin): hls.js fetches the playlist and segments
-  // and hands them to the video element as a blob. Every other page keeps
-  // the narrow policy.
-  const watching = WATCH_PAGE.test(request.nextUrl.pathname);
+  // The watch page and the operations room play the event's stream, from
+  // wherever its Manager hosts it (any HTTPS origin): hls.js fetches the
+  // playlist and segments and hands them to the video element as a blob.
+  // Every other page keeps the narrow policy.
+  const watching = isStreamPage(request.nextUrl.pathname);
   const streams = watching ? " https:" : "";
   const policy = [
     "default-src 'self'",
@@ -50,9 +51,6 @@ export function proxy(request: NextRequest) {
   response.headers.set("Content-Security-Policy", policy);
   return response;
 }
-
-/** `/e/<slug>/watch`, the only page that plays a stream. */
-const WATCH_PAGE = /^\/e\/[^/]+\/watch\/?$/;
 
 /**
  * The object store browsers upload to and download from (the API's

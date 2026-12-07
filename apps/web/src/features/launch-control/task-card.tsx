@@ -11,7 +11,6 @@ import type {
 } from "@goliveboard/contracts";
 import { cn } from "cn";
 import { Check, CircleAlert, LoaderCircle } from "lucide-react";
-import Link from "next/link";
 import {
   type ReactNode,
   type RefObject,
@@ -21,6 +20,7 @@ import {
 } from "react";
 
 import { formatInZone } from "@/lib/time";
+import { PageLink } from "@/components/page-link";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -43,8 +43,11 @@ const MOVES: Partial<Readonly<Record<CurrentTaskKind, EventStatus>>> = {
   COMPLETE_EVENT: "COMPLETED",
 };
 
-/** The move the card offers for a task, if the viewer may make it now. */
-function offeredMove(
+/**
+ * The move the card offers for a task, if the viewer may make it now; the
+ * operations room offers the same one (ops-room-page.tsx).
+ */
+export function offeredMove(
   task: CurrentTask | undefined,
   event: EventDetail,
   canEdit: boolean,
@@ -299,12 +302,12 @@ function Action({
   }
   return (
     <div>
-      <Link
+      <PageLink
         href={`/events/${event.id}/${link.page}`}
         className={cn(buttonVariants(), "min-h-11")}
       >
         {link.label}
-      </Link>
+      </PageLink>
     </div>
   );
 }

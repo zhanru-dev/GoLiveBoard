@@ -20,9 +20,16 @@ import {
 import { OWNER, renderScreen } from "@/testing/render";
 import { FakeRealtimeConnection, fakeRealtimeModule } from "@/testing/live";
 import { server } from "@/testing/server";
+import { loadDocument } from "@/lib/document";
+import { router } from "@/testing/setup";
 
 import { LaunchControlPage } from "./launch-control-page";
 import type * as ReadinessPanelModule from "./readiness-panel";
+
+vi.mock("@/lib/document", () => ({
+  loadDocument: vi.fn(),
+  reloadDocument: vi.fn(),
+}));
 
 vi.mock("@/features/live/realtime-connection", () => fakeRealtimeModule());
 
@@ -1466,7 +1473,7 @@ describe("LaunchControlPage", () => {
       ).toBeVisible();
     });
 
-    it("opens live chat and Q&A without entering settings", async () => {
+    it("leaves live chat and Q&A to the operations room (the owner's walkthrough, December 2026)", async () => {
       serveEvent(
         anEvent({ status: "LIVE", allowedTransitions: ["COMPLETED"] }),
         aReadiness({
@@ -1484,13 +1491,41 @@ describe("LaunchControlPage", () => {
       );
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
 
-      await userEvent.click(
-        await screen.findByText("Chat and Q&A", { selector: "summary" }),
-      );
       expect(
-        await screen.findByRole("heading", { name: "Chat and Q&A" }),
-      ).toBeVisible();
-      expect(screen.queryByRole("heading", { name: "Runbook" })).toBeNull();
+        await screen.findByRole("link", { name: "Open the operations room" }),
+      ).toHaveAttribute("href", `/events/${EVENT_ID}/live`);
+      expect(
+        screen.queryByText("Chat and Q&A", { selector: "summary" }),
+      ).toBeNull();
+      expect(loadDocument).not.toHaveBeenCalled();
+
+      // Looked for among the settings, they are there too.
+      await openSettings();
+      expect(
+        within(
+          screen.getByRole("navigation", { name: "Settings sections" }),
+        ).getByRole("link", { name: "Interaction" }),
+      ).toHaveAttribute("href", `/events/${EVENT_ID}/live`);
+      expect(
+        screen.queryByRole("heading", { name: "Chat and Q&A" }),
+      ).toBeNull();
+    });
+
+    it("sends a link to live chat and Q&A to the operations room", async () => {
+      window.location.hash = "#live-interaction";
+      try {
+        serveEvent(anEvent({ status: "LIVE" }));
+        renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+
+        await vi.waitFor(() => {
+          expect(loadDocument).toHaveBeenCalledWith(
+            `/events/${EVENT_ID}/live`,
+            { replace: true },
+          );
+        });
+      } finally {
+        window.location.hash = "";
+      }
     });
 
     it("offers the move that does the task once, in the card", async () => {
@@ -1534,6 +1569,8 @@ describe("LaunchControlPage", () => {
       await vi.waitFor(() => {
         expect(moves).toEqual([{ to: "READY" }]);
       });
+      expect(router.push).not.toHaveBeenCalled();
+      expect(loadDocument).not.toHaveBeenCalled();
     });
 
     it("shows an Analyst the task, who owns it, and the task in words to send", async () => {
@@ -1719,6 +1756,13 @@ describe("LaunchControlPage", () => {
 
       await vi.waitFor(() => {
         expect(moves).toEqual([{ to: "LIVE" }]);
+      });
+      // Live, the event is run from its operations room, loaded as a
+      // document so its policy lets the stream play.
+      await vi.waitFor(() => {
+        expect(loadDocument).toHaveBeenCalledWith(`/events/${EVENT_ID}/live`, {
+          replace: false,
+        });
       });
     });
 
