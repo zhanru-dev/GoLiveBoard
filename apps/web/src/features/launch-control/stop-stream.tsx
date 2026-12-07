@@ -10,7 +10,12 @@ import { streamProvider } from "../live/stream-provider";
  */
 export function StopStreamNote({
   streamUrl,
-}: Readonly<{ streamUrl: string | null }>) {
+  backupStreamUrl = null,
+}: Readonly<{
+  streamUrl: string | null;
+  /** FR-ST-5: its encoder is stopped on its own, maybe elsewhere. */
+  backupStreamUrl?: string | null;
+}>) {
   const provider = streamProvider(streamUrl);
   return (
     <div className="grid gap-2 rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning">
@@ -20,6 +25,15 @@ export function StopStreamNote({
         for it, until you stop it there.
       </p>
       <StopStreamLink streamUrl={streamUrl} />
+      {backupStreamUrl === null ? null : (
+        <>
+          <p>
+            So does the backup stream&apos;s encoder, to{" "}
+            {streamProvider(backupStreamUrl)?.name ?? "its streaming provider"}.
+          </p>
+          <StopStreamLink streamUrl={backupStreamUrl} backup />
+        </>
+      )}
     </div>
   );
 }
@@ -27,7 +41,12 @@ export function StopStreamNote({
 /** Where to stop the stream: the provider's page, or what to do. */
 export function StopStreamLink({
   streamUrl,
-}: Readonly<{ streamUrl: string | null }>) {
+  backup = false,
+}: Readonly<{
+  streamUrl: string | null;
+  /** FR-ST-5: the link is for the backup stream. */
+  backup?: boolean;
+}>) {
   const provider = streamProvider(streamUrl);
   if (provider === undefined) {
     return <p>{"Stop it in your encoder, or in your provider's dashboard."}</p>;
@@ -39,7 +58,7 @@ export function StopStreamLink({
       rel="noreferrer"
       className="inline-flex w-fit items-center gap-1 font-medium underline underline-offset-4"
     >
-      Stop the stream at {provider.name}
+      Stop the {backup ? "backup stream" : "stream"} at {provider.name}
       <ExternalLink aria-hidden="true" className="size-3.5" />
       <span className="sr-only"> (opens in a new tab)</span>
     </a>

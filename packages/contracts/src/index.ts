@@ -119,6 +119,7 @@ export {
   SetStreamRequest,
   StreamCheck,
   StreamAfterEnd,
+  StreamAfterEndState,
   StreamCheckPage,
   StreamUrl,
 } from "./streams.js";

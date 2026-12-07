@@ -17,7 +17,11 @@ import { lockWritableEvent } from "../events/event-lock.queries.js";
 import { APP_CONFIG, type AppConfig } from "../config/app-config.js";
 import { assertDemoStream } from "../demo/demo-workspace.js";
 import { EventsService } from "../events/events.service.js";
-import type { Prisma, PrismaClient } from "../generated/prisma/client.js";
+import type {
+  Prisma,
+  PrismaClient,
+  StreamRole,
+} from "../generated/prisma/client.js";
 import { decodeCursor, encodeCursor } from "../http/cursor.js";
 import { SafeHttpClient, SafeHttpError } from "../net/safe-http.js";
 import { writeOutbox } from "../outbox/outbox.js";
@@ -253,38 +257,56 @@ export class StreamsService {
 
   /**
    * #11: once the event has completed, whether its stream still runs at the
-   * provider, from the checks made since (afterEndState).
+   * provider, from the checks made since (afterEndState); and its backup's
+   * (FR-ST-5), each from its own checks.
    *
    * @throws DomainError NOT_FOUND for an event outside the workspace
    */
   async afterEnd(actor: Actor, eventId: string): Promise<StreamAfterEnd> {
     const event = await this.prisma.event.findFirst({
       where: { id: eventId, workspaceId: actor.workspaceId },
-      select: { status: true, completedAt: true, streamUrl: true },
+      select: {
+        status: true,
+        completedAt: true,
+        streamUrl: true,
+        backupStreamUrl: true,
+      },
     });
     if (event === null) {
       throw new DomainError("NOT_FOUND");
     }
-    const { completedAt, streamUrl: url } = event;
+    const { completedAt, streamUrl: url, backupStreamUrl } = event;
     if (event.status !== "COMPLETED" || completedAt === null || url === null) {
-      return { state: "NONE", url, checkedAt: null, checkingUntil: null };
+      return {
+        state: "NONE",
+        url,
+        checkedAt: null,
+        checkingUntil: null,
+        backup: null,
+      };
     }
     const checkingUntil = new Date(completedAt.getTime() + AFTER_END_MS);
-    const latest = await this.prisma.streamCheck.findFirst({
-      where: { eventId, role: "MAIN", url, checkedAt: { gt: completedAt } },
-      orderBy: [{ checkedAt: "desc" }, { id: "desc" }],
-      select: { ok: true, playlist: true, checkedAt: true },
-    });
+    const now = this.clock.now();
+    const judge = async (role: StreamRole, checked: string) => {
+      const latest = await this.prisma.streamCheck.findFirst({
+        where: { eventId, role, url: checked, checkedAt: { gt: completedAt } },
+        orderBy: [{ checkedAt: "desc" }, { id: "desc" }],
+        select: { ok: true, playlist: true, checkedAt: true },
+      });
+      return {
+        state: afterEndState(completedAt, checkingUntil, latest, now),
+        url: checked,
+        checkedAt: latest?.checkedAt.toISOString() ?? null,
+      };
+    };
+    const [main, backup] = await Promise.all([
+      judge("MAIN", url),
+      backupStreamUrl === null ? null : judge("BACKUP", backupStreamUrl),
+    ]);
     return {
-      state: afterEndState(
-        completedAt,
-        checkingUntil,
-        latest,
-        this.clock.now(),
-      ),
-      url,
-      checkedAt: latest?.checkedAt.toISOString() ?? null,
+      ...main,
       checkingUntil: checkingUntil.toISOString(),
+      backup,
     };
   }
 
