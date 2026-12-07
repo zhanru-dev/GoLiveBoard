@@ -26,7 +26,7 @@ export function welcomeEmail(
 export function accountExistsEmail(to: string, appOrigin: string): MailMessage {
   return {
     to,
-    subject: "You already have an GoLiveBoard account",
+    subject: "You already have a GoLiveBoard account",
     text: [
       "Someone, probably you, tried to sign up to GoLiveBoard with this email address.",
       "You already have an account. Sign in here:",
@@ -79,6 +79,27 @@ export function invitationEmail(input: {
       `${input.inviterName} invited you to join ${input.workspaceName} as ${input.role.toLowerCase()}.`,
       "Accept within 7 days:",
       linkWithToken(input.appOrigin, "/invitations/accept", input.token),
+    ].join("\n"),
+  };
+}
+
+/**
+ * FR-AUTH-6: the password was changed while signed in. Says so to the
+ * account's inbox, in case it was not its owner who did it.
+ */
+export function passwordChangedEmail(
+  to: string,
+  appOrigin: string,
+): MailMessage {
+  return {
+    to,
+    subject: "Your GoLiveBoard password was changed",
+    text: [
+      "The password of your GoLiveBoard account was just changed, and its other sessions were signed out.",
+      "",
+      "If this was you, there is nothing to do.",
+      "If it was not, reset your password now:",
+      `${appOrigin}/forgot-password`,
     ].join("\n"),
   };
 }

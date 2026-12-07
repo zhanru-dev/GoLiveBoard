@@ -212,6 +212,11 @@ export function AppShell({
                     {me.user.email}
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
+                  {me.activeWorkspace.isDemo ? null : (
+                    <DropdownMenuItem asChild>
+                      <Link href="/settings/account">Account</Link>
+                    </DropdownMenuItem>
+                  )}
                   <DropdownMenuItem onSelect={() => void signOut()}>
                     Sign out
                   </DropdownMenuItem>

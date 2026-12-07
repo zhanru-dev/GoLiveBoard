@@ -120,7 +120,7 @@ describe("authentication", () => {
       expect(users.rows[0]).toEqual({ n: 1 });
       expect(
         mailer.to(email.toUpperCase()).map((message) => message.subject),
-      ).toEqual(["You already have an GoLiveBoard account"]);
+      ).toEqual(["You already have a GoLiveBoard account"]);
     });
 
     it("rejects a short password with a field error", async () => {

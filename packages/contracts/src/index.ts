@@ -122,6 +122,7 @@ export {
   InvitationPreview,
   InvitationTokenRequest,
   Member,
+  ChangePasswordRequest,
   PasswordResetConfirmRequest,
   PasswordResetRequest,
   RETENTION_DAYS_MAX,

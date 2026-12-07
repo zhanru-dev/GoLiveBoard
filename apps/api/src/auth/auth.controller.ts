@@ -10,6 +10,7 @@ import {
 } from "@nestjs/common";
 import {
   type Accepted,
+  ChangePasswordRequest,
   type Me,
   PasswordResetConfirmRequest,
   PasswordResetRequest,
@@ -27,6 +28,7 @@ import {
   setSessionCookies,
 } from "./cookies.js";
 import { MeService } from "./me.service.js";
+import { PasswordChangeService } from "./password-change.service.js";
 import { PasswordResetService } from "./password-reset.service.js";
 import { DomainError } from "../shared/domain/domain-error.js";
 
@@ -143,7 +145,10 @@ export class AuthController {
 
 @Controller("me")
 export class MeController {
-  constructor(private readonly me: MeService) {}
+  constructor(
+    private readonly me: MeService,
+    private readonly passwordChange: PasswordChangeService,
+  ) {}
 
   @Get()
   describe(@CurrentActor() actor: Actor): Promise<Me> {
@@ -157,6 +162,16 @@ export class MeController {
     @Body({ schema: SwitchWorkspaceRequest }) body: SwitchWorkspaceRequest,
   ): Promise<Me> {
     return this.me.switchWorkspace(actor, body.workspaceId);
+  }
+
+  /** FR-AUTH-6: this session stays signed in; the others are signed out. */
+  @Put("password")
+  @HttpCode(204)
+  async changePassword(
+    @CurrentActor() actor: Actor,
+    @Body({ schema: ChangePasswordRequest }) body: ChangePasswordRequest,
+  ): Promise<void> {
+    await this.passwordChange.change(actor, body);
   }
 }
 
