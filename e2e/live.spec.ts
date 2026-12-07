@@ -217,6 +217,43 @@ test("a dropped connection loses and duplicates no chat message (FR-RN-2)", asyn
   await grace.context.close();
 });
 
+test("the chat log follows new messages, and keeps the place of someone reading back (the owner's walkthrough, December 2026)", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(60_000);
+  const event = await openEvent(page.request);
+  const ada = await attendee(browser, event, "Ada Lovelace");
+  const grace = await attendee(browser, event, "Grace Hopper");
+  await openWatchPage(ada.page, event);
+  await openWatchPage(grace.page, event);
+  const log = chatLog(ada.page);
+  const line = (n: number) =>
+    log.getByText(`Line ${String(n)}`, { exact: true });
+
+  // More than the log shows at once: the newest stays in view.
+  for (let n = 1; n <= 12; n += 1) {
+    await sayStored(grace.page, `Line ${String(n)}`);
+  }
+  await expect(line(12)).toBeInViewport();
+
+  // Ada reads back: her place is kept, and she is told what arrived.
+  await log.evaluate((element) => {
+    element.scrollTop = 0;
+  });
+  await sayStored(grace.page, "Line 13");
+  const pill = ada.page.getByRole("button", { name: "1 new message" });
+  await expect(pill).toBeVisible();
+  await expect(line(1)).toBeInViewport();
+
+  await pill.click();
+  await expect(line(13)).toBeInViewport();
+  await expect(pill).toHaveCount(0);
+
+  await ada.context.close();
+  await grace.context.close();
+});
+
 test("questions wait for a moderator, then everyone sees them and votes live (FR-RN-4, FR-RN-5)", async ({
   page,
   browser,
