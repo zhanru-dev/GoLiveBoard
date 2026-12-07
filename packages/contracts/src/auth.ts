@@ -80,6 +80,8 @@ export const Me = z.object({
   user: z.object({ id: z.uuid(), name: z.string(), email: z.string() }),
   activeWorkspace: MembershipSummary,
   memberships: z.array(MembershipSummary),
+  /** The deployment's platform admin (FR-ADM-1): invite codes. */
+  platformAdmin: z.boolean(),
 });
 export type Me = z.infer<typeof Me>;
 

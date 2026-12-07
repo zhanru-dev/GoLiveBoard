@@ -25,6 +25,7 @@ export const OWNER: Me = {
       isDemo: false,
     },
   ],
+  platformAdmin: false,
 };
 
 /**

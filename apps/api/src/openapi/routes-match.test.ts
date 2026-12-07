@@ -17,6 +17,7 @@ import {
 import { RouteParamtypes } from "@nestjs/common/enums/route-paramtypes.enum.js";
 import { describe, expect, it } from "vitest";
 
+import { PlatformAdminGuard } from "../admin/platform-admin.js";
 import { AttendeeGuard } from "../attendees/attendee.guard.js";
 import { IS_PUBLIC, REQUIRED_ROLE } from "../auth/actor.js";
 import { IfMatchVersion } from "../http/concurrency.js";
@@ -55,6 +56,11 @@ function guards(target: object): unknown[] {
 }
 
 function accessOf(handler: object, controller: object): string {
+  if (
+    [...guards(controller), ...guards(handler)].includes(PlatformAdminGuard)
+  ) {
+    return "platform-admin";
+  }
   if (metadata(IS_PUBLIC, handler, controller) !== true) {
     const role = metadata(REQUIRED_ROLE, handler, controller) as
       Role | undefined;

@@ -7,7 +7,7 @@ import { PRISMA } from "../database/prisma.js";
 import { DEMO_PEOPLE, DEMO_WORKSPACE } from "../demo/demo-accounts.js";
 import { DemoSeeder } from "../demo/demo-seeder.js";
 import { limitDemoSessions } from "../demo/demo-workspace.js";
-import { Prisma, type PrismaClient } from "../generated/prisma/client.js";
+import type { Prisma, PrismaClient } from "../generated/prisma/client.js";
 import { RealtimeSignals } from "../live/realtime-signals.js";
 import { Mailer, mailDeliveryError, type MailMessage } from "../mail/mailer.js";
 import { RATE_LIMITS, RateLimiter } from "../rate-limit/rate-limiter.js";
@@ -16,7 +16,13 @@ import { DomainError } from "../shared/domain/domain-error.js";
 import { type AccessTokenKeys, signAccessToken } from "./access-token.js";
 import { REFRESH_TOKEN_TTL_MS, type SessionTokens } from "./cookies.js";
 import { accountExistsEmail, welcomeEmail } from "./emails.js";
-import { matchSignUpCode } from "./sign-up-codes.js";
+import { isUniqueViolation } from "../database/errors.js";
+import {
+  claimSignUpCode,
+  findSignUpCode,
+  isUsable,
+  type SignUpCodeRef,
+} from "./sign-up-code.queries.js";
 import { PasswordHasher } from "./password-hasher.js";
 import { generateToken, hashToken } from "./tokens.js";
 
@@ -37,8 +43,6 @@ export const REFRESH_REUSE_GRACE_MS = 10_000;
 export type RefreshResult =
   | { readonly kind: "rotated"; readonly tokens: SessionTokens }
   | { readonly kind: "superseded" };
-
-const UNIQUE_VIOLATION = "P2002";
 
 @Injectable()
 export class AuthService {
@@ -69,23 +73,47 @@ export class AuthService {
   async signUp(input: SignUpRequest, ip: string): Promise<void> {
     // The limit comes first, so it also caps guesses at invite codes.
     await this.rateLimiter.consumeOrThrow(RATE_LIMITS.signUpPerIp, ip);
-    this.checkSignUpCode(input.inviteCode);
+    const code = await this.usableSignUpCode(input.inviteCode);
     // Hash first and always, so both outcomes take the same time.
     const passwordHash = await this.passwords.hash(input.password);
     const origin = this.config.app.origin;
     try {
-      await this.prisma.user.create({
-        data: {
-          email: input.email,
-          name: input.name,
-          passwordHash,
-          memberships: {
-            create: {
-              role: "OWNER",
-              workspace: { create: { name: `${input.name}'s workspace` } },
+      await this.prisma.$transaction(async (tx) => {
+        // Decided again under the code's lock, so two sign-ups at once
+        // cannot both take its last use.
+        if (
+          code !== undefined &&
+          !(await claimSignUpCode(tx, code, this.clock.now()))
+        ) {
+          throw new DomainError("SIGN_UP_CODE_INVALID");
+        }
+        const user = await tx.user.create({
+          data: {
+            email: input.email,
+            name: input.name,
+            passwordHash,
+            memberships: {
+              create: {
+                role: "OWNER",
+                workspace: { create: { name: `${input.name}'s workspace` } },
+              },
             },
           },
-        },
+          select: { id: true },
+        });
+        if (code !== undefined) {
+          await tx.signUpCodeUse.create({
+            data: {
+              codeId: code.id,
+              userId: user.id,
+              usedAt: this.clock.now(),
+            },
+          });
+          this.logger.info(
+            { signUpCode: code.label },
+            "sign-up with an invite code",
+          );
+        }
       });
     } catch (error) {
       if (!isUniqueViolation(error)) {
@@ -98,21 +126,28 @@ export class AuthService {
   }
 
   /**
-   * When the deployment sets invite codes, sign-up needs one of them. The
-   * label is logged, so it is known who signed up with which code; the code
-   * itself never is.
+   * When the deployment requires invite codes, sign-up needs a usable one
+   * (FR-WS-1): not withdrawn, not expired, not used up. A code given where
+   * none is needed is ignored. The label is logged, so it is known who
+   * signed up with which code; the code itself never is.
+   *
+   * @throws DomainError `SIGN_UP_CODE_INVALID`
    */
-  private checkSignUpCode(code: string | undefined): void {
-    const digests = this.config.signUp.codes;
-    if (digests === undefined) {
-      return;
+  private async usableSignUpCode(
+    code: string | undefined,
+  ): Promise<SignUpCodeRef | undefined> {
+    if (!this.config.signUp.required) {
+      return undefined;
     }
-    const label =
-      code === undefined ? undefined : matchSignUpCode(digests, code);
-    if (label === undefined) {
+    const found =
+      code === undefined ? undefined : await findSignUpCode(this.prisma, code);
+    if (
+      found === undefined ||
+      !(await isUsable(this.prisma, found, this.clock.now()))
+    ) {
       throw new DomainError("SIGN_UP_CODE_INVALID");
     }
-    this.logger.info({ signUpCode: label }, "sign-up with an invite code");
+    return found;
   }
 
   /**
@@ -361,11 +396,4 @@ export class AuthService {
       );
     });
   }
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  return (
-    error instanceof Prisma.PrismaClientKnownRequestError &&
-    error.code === UNIQUE_VIOLATION
-  );
 }

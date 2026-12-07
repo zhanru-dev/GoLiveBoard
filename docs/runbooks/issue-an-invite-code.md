@@ -2,7 +2,7 @@
 
 **When:** someone (an interviewer, a client trying GoLiveBoard) should be able to create their own workspace on a deployment where sign-up is by invitation (FR-WS-1); or a code they were given should stop working.
 
-The API reads `SIGN_UP_CODES`: comma-separated `label:sha256` entries, the SHA-256 digests of the codes, each with a short lower-case label naming who it was given to. Only the digests are stored, so reading the parameter does not reveal a code. Unset, anyone can sign up (local development and tests); set, sign-up needs one of the codes, and the web form asks for it. Sign-ups are limited to 10 an hour per address, which also limits guesses at a code.
+Codes are made in the app by the platform admin (FR-ADM-1): the account whose address is the deployment's `PLATFORM_ADMIN_EMAIL`. Only a SHA-256 digest of each code is stored, so neither the database nor its backups reveal a code. Sign-up needs a code while `SIGN_UP_CODE_REQUIRED` is on (the default in AWS); sign-ups are limited to 10 an hour per address, which also limits guesses at a code.
 
 ## Symptoms
 
@@ -12,37 +12,43 @@ The API reads `SIGN_UP_CODES`: comma-separated `label:sha256` entries, the SHA-2
 
 ## Checks
 
-1. **What is in force?** The log line `sign-up with an invite code` carries the label of each code used (Loki in AWS: `{service="api"} |= "signUpCode"`).
-2. **In AWS:** `aws ssm get-parameter --name /goliveboard/demo/SIGN_UP_CODES --with-decryption --query Parameter.Value --output text` lists the labels in force.
+1. **Which codes work, and who used them?** Sign in as the platform admin and open **Invite codes** in the menu: each code's status (works, used up, expired, withdrawn), its sign-ups, its end date, and who signed up with it and when.
+2. **The log:** `sign-up with an invite code` carries the label of each code used (Loki in AWS: `{service="api"} |= "signUpCode"`).
+3. **No Invite codes in the menu?** The account's address is not `PLATFORM_ADMIN_EMAIL` (compared without regard to case), or the parameter is not set: in AWS, `aws ssm get-parameter --name /goliveboard/demo/PLATFORM_ADMIN_EMAIL --query Parameter.Value --output text`.
 
 ## Actions
 
 ### Issue a code
 
-1. Make a code that cannot be guessed, and its digest:
-
-   ```sh
-   code="$(openssl rand -base64 18 | tr -d '/+=' | cut -c1-20)"
-   printf '%s\n' "$code"                                   # give this to the person
-   printf '%s' "$code" | shasum -a 256 | cut -d' ' -f1     # store this
-   ```
-
-2. Choose a label: lower case, digits and hyphens, up to 40 characters, not used yet (`acme-interview`).
-3. **Locally:** add `SIGN_UP_CODES=acme-interview:<digest>` to `.env` and restart the API (`npm run stack:up` on the production-like stack). Also restart the web server, so the form shows the field.
-4. **In AWS:** add the entry to the SecureString parameter `/goliveboard/demo/SIGN_UP_CODES`, after a comma if there are others (create it on first use, by hand: never through Terraform or CI, docs/runbooks/rotate-a-secret.md). Then redeploy the current release, because the host reads parameters at each deploy: **Actions → Deploy → Run workflow**, with **sha** set to the release running now ([Deploy and roll back](deploy-and-roll-back.md)).
-5. Send the code to the person by a channel only they read. Do not keep a copy.
+1. As the platform admin, open **Invite codes**.
+2. Under **New invite code**, give a label naming who it is for (lower case, digits and hyphens, up to 40 characters, not used yet: `acme-interview`), how many sign-ups it allows (1 for one person) and how long it works (30 days unless there is a reason).
+3. **Make a code.** The code is shown once: copy it and send it to the person by a channel only they read. Do not keep a copy; if it is lost, make another.
 
 ### Withdraw a code
 
-Remove its entry from the parameter and redeploy, as above. Accounts already created stay; to remove one too, its workspace's Owner can be disabled (docs/01, FR-WS-4). Removing the whole parameter opens sign-up to everyone.
+On **Invite codes**, **Withdraw** the code and confirm. It stops working at once. Accounts already made with it stay; to remove one too, its workspace's Owner can be disabled (docs/01, FR-WS-4).
+
+### Let anyone sign up, or stop that
+
+Set the String parameter `/goliveboard/demo/SIGN_UP_CODE_REQUIRED` to `false` (or delete it to need codes again) and redeploy the current release: **Actions → Deploy → Run workflow**, with **sha** set to the release running now ([Deploy and roll back](deploy-and-roll-back.md)). Locally, set `SIGN_UP_CODE_REQUIRED=true` in `.env` to try the codes.
+
+### The admin cannot sign in
+
+1. Use **Forgot password** on the sign-in page: the link goes to the admin's own inbox (keep two-step verification on that mailbox).
+2. As a last resort, name another address of the owner's in `/goliveboard/demo/PLATFORM_ADMIN_EMAIL`, sign up or sign in with it, and redeploy as above. Change it back once the old account is recovered.
+
+### The old `SIGN_UP_CODES` parameter
+
+Codes from before they were kept in the database were digests in the SecureString parameter `/goliveboard/demo/SIGN_UP_CODES`. The API imports them as it starts, each label once (a withdrawn one does not come back), and they show as **From the old parameter**. Once they are listed, the parameter can be deleted; then redeploy.
 
 ## Verification
 
-- Without a code, or with a wrong one, the sign-up form shows **That invite code is not valid** and no account is created.
-- With the new code, sign-up works, and the API log shows its label.
-- After a withdrawal, the old code gets the error.
+- Without a code, or with a wrong, withdrawn, expired or used-up one, the sign-up form shows **That invite code is not valid** and no account is created.
+- With the new code, sign-up works, the code's list shows who used it, and the API log shows its label.
+- After a withdrawal, the code gets the error.
 
 ## Rehearsals
 
-| Date | Where | Result |
-| ---- | ----- | ------ |
+| Date       | Where                                                     | Result                                                                                                                                                                                      |
+| ---------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 6 Dec 2026 | AWS (`SIGN_UP_CODES`, before codes moved to the database) | Code `interview-1` issued; release 971c64b redeployed. Sign-up without a code or with a wrong one: 403 `SIGN_UP_CODE_INVALID`; the sign-up page asks for the code; Try the demo unaffected. |

@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash, randomInt } from "node:crypto";
 
 /**
  * Invite codes for sign-up (FR-WS-1). The deployment keeps only their
@@ -43,20 +43,38 @@ export function digestSignUpCode(code: string): Buffer {
   return createHash("sha256").update(code.trim(), "utf8").digest();
 }
 
+/** Crockford's base 32: no I, L, O or U, so nothing reads as another. */
+const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+
 /**
- * The label of the code that matches, if any. Every digest is compared, in
- * constant time, so the response time says nothing about which came close.
+ * A new invite code: 20 characters in groups of five, 100 random bits
+ * (`K7QX2-9MDTR-4WZB8-HNC3P`). Long enough that it cannot be guessed
+ * within the sign-up limit, short enough to read out.
  */
-export function matchSignUpCode(
-  digests: readonly SignUpCodeDigest[],
-  code: string,
-): string | undefined {
-  const candidate = digestSignUpCode(code);
-  let found: string | undefined;
-  for (const digest of digests) {
-    if (timingSafeEqual(digest.sha256, candidate) && found === undefined) {
-      found = digest.label;
+export function generateSignUpCode(): string {
+  const groups: string[] = [];
+  for (let group = 0; group < 4; group += 1) {
+    let text = "";
+    for (let character = 0; character < 5; character += 1) {
+      text += ALPHABET.charAt(randomInt(ALPHABET.length));
     }
+    groups.push(text);
   }
-  return found;
+  return groups.join("-");
+}
+
+/**
+ * The digests a code typed at sign-up may be stored under: as typed
+ * (trimmed), for codes imported from SIGN_UP_CODES, and the way new codes
+ * are stored, so case, spaces and hyphens do not matter for those.
+ */
+export function signUpCodeDigests(code: string): Buffer[] {
+  const asTyped = digestSignUpCode(code);
+  const normalised = digestSignUpCode(normaliseSignUpCode(code));
+  return asTyped.equals(normalised) ? [asTyped] : [asTyped, normalised];
+}
+
+/** How a new code is stored: upper case, without spaces or hyphens. */
+export function normaliseSignUpCode(code: string): string {
+  return code.toUpperCase().replace(/[\s-]/g, "");
 }

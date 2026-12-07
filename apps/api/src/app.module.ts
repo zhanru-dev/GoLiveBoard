@@ -3,6 +3,7 @@ import { APP_FILTER, APP_PIPE } from "@nestjs/core";
 import { LoggerModule } from "nestjs-pino";
 import type { DestinationStream } from "pino";
 
+import { AdminModule } from "./admin/admin.module.js";
 import { AuditModule } from "./audit/audit.module.js";
 import { BrowserTelemetryModule } from "./browser-telemetry/browser-telemetry.module.js";
 import { LiveOpsModule } from "./live-ops/live-ops.module.js";
@@ -73,6 +74,7 @@ export class AppModule {
         BrowserTelemetryModule,
         WebhooksModule,
         DemoApiModule,
+        AdminModule,
         OpenApiModule,
       ],
       providers: [

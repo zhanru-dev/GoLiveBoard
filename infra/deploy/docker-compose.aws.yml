@@ -41,6 +41,9 @@ x-api: &api
     TRUST_PROXY_HOPS: "1"
     VALKEY_URL: redis://valkey:6379
     SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-demo}
+    # Sign-up needs an invite code unless the parameter says "false", as
+    # the web server is told below (FR-WS-1).
+    SIGN_UP_CODE_REQUIRED: ${SIGN_UP_CODE_REQUIRED:-true}
   volumes:
     - ${RDS_CA:?the database CA bundle}:/etc/goliveboard/rds-ca.pem:ro
 
@@ -145,9 +148,9 @@ services:
       DEMO_MODE: ${DEMO_MODE:-false}
       # The one stream the demo may use; public, not a secret.
       DEMO_STREAM_URL: ${DEMO_STREAM_URL:-}
-      # "true" when the API has invite codes, so the sign-up form asks for
-      # one; the codes themselves stay with the API.
-      SIGN_UP_CODE_REQUIRED: ${SIGN_UP_CODES:+true}
+      # Sign-up needs an invite code unless the parameter says "false"; the
+      # form asks for one. The codes stay with the API.
+      SIGN_UP_CODE_REQUIRED: ${SIGN_UP_CODE_REQUIRED:-true}
       SENTRY_DSN: ${SENTRY_DSN:-}
       SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-demo}
       SENTRY_RELEASE: ${SENTRY_RELEASE:-}

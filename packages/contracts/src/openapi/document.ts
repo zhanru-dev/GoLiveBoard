@@ -47,6 +47,8 @@ const ACCESS_TEXT: Readonly<Record<Access["kind"], string>> = {
   attendee: "Needs an attendee session.",
   public: "No session needed.",
   refresh: "Acts on the session named by the refresh cookie.",
+  "platform-admin":
+    "The deployment's platform admin only (PLATFORM_ADMIN_EMAIL); to anyone else, `404`.",
 };
 
 const ROLE_TEXT = {
@@ -60,6 +62,7 @@ const SECURITY: Readonly<Record<Access["kind"], Json[]>> = {
   attendee: [{ attendeeSession: [] }],
   public: [],
   refresh: [{ refreshSession: [] }],
+  "platform-admin": [{ staffSession: [] }],
 };
 
 function isRaw(response: RouteSpec["response"]): response is RawBody {

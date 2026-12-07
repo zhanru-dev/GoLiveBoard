@@ -49,8 +49,46 @@ model User {
   questions           Question[]
   triageRequests      TriageRun[]          @relation("TriageRequestedBy")
   triageDecisions     TriageRun[]          @relation("TriageDecidedBy")
+  signUpCodesMade     SignUpCode[]
+  signUpCodeUse       SignUpCodeUse?
 
   @@map("users")
+}
+
+/// An invite code for sign-up (FR-WS-1), made by the platform admin or
+/// imported from SIGN_UP_CODES. Only the code's SHA-256 digest is kept: the
+/// code is shown once, when it is made.
+model SignUpCode {
+  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  /// Who it was given to: lower case, digits and hyphens.
+  label       String    @unique
+  digest      Bytes     @unique
+  /// How many sign-ups it allows; null for no limit.
+  maxUses     Int?      @map("max_uses")
+  expiresAt   DateTime? @map("expires_at") @db.Timestamptz(3)
+  /// The admin who made it; null for one imported from SIGN_UP_CODES.
+  createdById String?   @map("created_by_id") @db.Uuid
+  createdAt   DateTime  @map("created_at") @db.Timestamptz(3)
+  withdrawnAt DateTime? @map("withdrawn_at") @db.Timestamptz(3)
+
+  createdBy User?           @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  uses      SignUpCodeUse[]
+
+  @@map("sign_up_codes")
+}
+
+/// A sign-up with a code: who, and when. One per account.
+model SignUpCodeUse {
+  id     String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  codeId String   @map("code_id") @db.Uuid
+  userId String   @unique @map("user_id") @db.Uuid
+  usedAt DateTime @map("used_at") @db.Timestamptz(3)
+
+  code SignUpCode @relation(fields: [codeId], references: [id], onDelete: Cascade)
+  user User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([codeId])
+  @@map("sign_up_code_uses")
 }
 
 model Workspace {
