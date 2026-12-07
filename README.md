@@ -144,6 +144,7 @@ Claims you can check in this repository:
 | **Accessibility**   | WCAG 2.2 AA audit, criterion by criterion; a keyboard-only walkthrough of the golden flow, and reflow at 320 px, in CI ([audit](docs/accessibility-audit.md))                                                                                                                                                            |
 | **Security**        | OWASP ASVS 5.0 level 2 review with ZAP scans ([review](docs/security-review.md)); SSRF protection on every outbound call; dependency audit, secret scan and image scan in CI                                                                                                                                             |
 | **Operations**      | <ul><li>Six runbooks, each rehearsed: rollback, point-in-time restore, secret rotation, failing webhooks, false stream outages, failed demo reset ([runbooks](docs/runbooks/README.md)).</li><li>Five alert rules, each tested to fire past its threshold.</li></ul>                                                     |
+| **Live streaming**  | A real live stream on the live site: an encoder on a laptop, checked from AWS every 30 s and watched on a phone. The encoder cut: an incident in 72 s, closed 40 s after it came back. After the event, the report saw the stream stop in 29 s ([record](docs/acceptance/2026-12-07-real-live-stream.md))                |
 
 ---
 
