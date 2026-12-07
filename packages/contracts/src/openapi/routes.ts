@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import {
+  ChangePasswordRequest,
   AcceptInvitationRequest,
   Accepted,
   AccessPolicy,
@@ -322,6 +323,17 @@ export const ROUTES: readonly RouteSpec[] = [
     body: SwitchWorkspaceRequest,
     status: 200,
     response: Me,
+  },
+  {
+    method: "put",
+    path: "/me/password",
+    operationId: "changePassword",
+    tag: "Auth",
+    summary:
+      "Change the password, given the current one; signs out the other sessions",
+    access: ANALYST,
+    body: ChangePasswordRequest,
+    status: 204,
   },
 
   // Workspace and team

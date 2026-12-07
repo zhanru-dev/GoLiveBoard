@@ -503,6 +503,45 @@
         }
       }
     },
+    "/me/password": {
+      "put": {
+        "operationId": "changePassword",
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Change the password, given the current one; signs out the other sessions",
+        "description": "Any member of the workspace.",
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "x-required-role": "ANALYST",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/workspace": {
       "get": {
         "operationId": "getWorkspace",
@@ -5281,6 +5320,25 @@
         },
         "required": [
           "measurements"
+        ]
+      },
+      "ChangePasswordRequest": {
+        "type": "object",
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "newPassword": {
+            "type": "string",
+            "minLength": 12,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "currentPassword",
+          "newPassword"
         ]
       },
       "ChatMessage": {

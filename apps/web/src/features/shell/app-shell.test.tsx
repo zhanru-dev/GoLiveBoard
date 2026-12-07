@@ -1,4 +1,5 @@
 import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import { OWNER, renderScreen } from "@/testing/render";
@@ -23,6 +24,35 @@ describe("AppShell", () => {
     expect(screen.getByRole("note")).toHaveTextContent(
       "Resets daily at 03:00 UK time",
     );
+  });
+
+  it("links to the account from the user's menu, outside the demo (FR-AUTH-6)", async () => {
+    const real = renderScreen(<AppShell me={OWNER}>Content</AppShell>);
+    await userEvent.click(
+      screen.getByRole("button", { name: OWNER.user.name }),
+    );
+    expect(
+      await screen.findByRole("menuitem", { name: "Account" }),
+    ).toHaveAttribute("href", "/settings/account");
+    real.unmount();
+
+    renderScreen(
+      <AppShell
+        me={{
+          ...OWNER,
+          activeWorkspace: { ...OWNER.activeWorkspace, isDemo: true },
+        }}
+      >
+        Content
+      </AppShell>,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: OWNER.user.name }),
+    );
+    expect(
+      await screen.findByRole("menuitem", { name: "Sign out" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Account" })).toBeNull();
   });
 
   it("shows no such warning in a real workspace", () => {

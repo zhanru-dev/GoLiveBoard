@@ -88,3 +88,16 @@ export const PasswordResetConfirmRequest = z.object({
 export type PasswordResetConfirmRequest = z.infer<
   typeof PasswordResetConfirmRequest
 >;
+
+/**
+ * `PUT /me/password` (FR-AUTH-6): a new password, with the current one.
+ * The current one is only compared, so any length is accepted here.
+ */
+export const ChangePasswordRequest = z.object({
+  currentPassword: z
+    .string()
+    .min(1, { error: "Enter your current password" })
+    .max(1_000),
+  newPassword: Password,
+});
+export type ChangePasswordRequest = z.infer<typeof ChangePasswordRequest>;

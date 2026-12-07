@@ -126,6 +126,16 @@ export const RATE_LIMITS = {
     windowMs: HOUR_MS,
   },
   /**
+   * Attempts to change a password while signed in (FR-AUTH-6): each checks
+   * the current password, so a session left open cannot be used to guess
+   * it.
+   */
+  passwordChangesPerUser: {
+    name: "password-change:user",
+    limit: 5,
+    windowMs: 15 * MINUTE_MS,
+  },
+  /**
    * Real-time connections opened from one address. Clients reconnect with a
    * backoff (1 s doubling to 30 s), so a person needs a few per minute.
    */
