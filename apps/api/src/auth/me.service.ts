@@ -41,7 +41,12 @@ export class MeService {
       throw new Error("Active workspace membership disappeared");
     }
     return {
-      user: { id: user.id, name: user.name, email: user.email },
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        twoStep: user.totpEnabledAt !== null,
+      },
       activeWorkspace,
       memberships,
       platformAdmin: isPlatformAdmin(this.config, user.email),

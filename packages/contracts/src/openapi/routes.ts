@@ -1,6 +1,9 @@
 import { z } from "zod";
 
 import {
+  TwoStepEnabled,
+  TwoStepRequest,
+  TwoStepSetup,
   InviteRequestInput,
   InviteRequestList,
   InviteRequestView,
@@ -355,6 +358,39 @@ export const ROUTES: readonly RouteSpec[] = [
       "Change the password, given the current one; signs out the other sessions",
     access: ANALYST,
     body: ChangePasswordRequest,
+    status: 204,
+  },
+  {
+    method: "post",
+    path: "/me/two-step/setup",
+    operationId: "setUpTwoStep",
+    tag: "Auth",
+    summary:
+      "A new secret for an authenticator app, as a QR code; not in force until confirmed",
+    access: ANALYST,
+    status: 200,
+    response: TwoStepSetup,
+  },
+  {
+    method: "post",
+    path: "/me/two-step/confirm",
+    operationId: "confirmTwoStep",
+    tag: "Auth",
+    summary:
+      "Turn two-step verification on with the app's code; the recovery codes are in this response only",
+    access: ANALYST,
+    body: TwoStepRequest,
+    status: 200,
+    response: TwoStepEnabled,
+  },
+  {
+    method: "post",
+    path: "/me/two-step/disable",
+    operationId: "disableTwoStep",
+    tag: "Auth",
+    summary: "Turn two-step verification off, with the password and a code",
+    access: ANALYST,
+    body: TwoStepRequest,
     status: 204,
   },
 

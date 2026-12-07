@@ -63,6 +63,12 @@ export type SignUpRequest = z.infer<typeof SignUpRequest>;
 export const SignInRequest = z.object({
   email: Email,
   password: z.string().min(1).max(PASSWORD_MAX_LENGTH),
+  /**
+   * FR-AUTH-7: the code from the authenticator app, or a recovery code,
+   * for an account with two-step verification on. Without it, such an
+   * account gets `401 SECOND_FACTOR_REQUIRED`.
+   */
+  code: z.string().trim().max(32).optional(),
 });
 export type SignInRequest = z.infer<typeof SignInRequest>;
 
@@ -77,7 +83,13 @@ export type MembershipSummary = z.infer<typeof MembershipSummary>;
 
 /** Body of `GET /me`, also returned by sign-in. */
 export const Me = z.object({
-  user: z.object({ id: z.uuid(), name: z.string(), email: z.string() }),
+  user: z.object({
+    id: z.uuid(),
+    name: z.string(),
+    email: z.string(),
+    /** Two-step verification is on (FR-AUTH-7). */
+    twoStep: z.boolean(),
+  }),
   activeWorkspace: MembershipSummary,
   memberships: z.array(MembershipSummary),
   /** The deployment's platform admin (FR-ADM-1): invite codes. */

@@ -101,3 +101,32 @@ export const ChangePasswordRequest = z.object({
   newPassword: Password,
 });
 export type ChangePasswordRequest = z.infer<typeof ChangePasswordRequest>;
+
+/**
+ * `POST /me/two-step/setup` (FR-AUTH-7): the secret for an authenticator
+ * app, as a QR code (an image's data URL) and as text to type in. Nothing
+ * changes at sign-in until it is confirmed.
+ */
+export const TwoStepSetup = z.object({
+  qrCode: z.string(),
+  /** The secret in base 32, in groups of four, for typing in. */
+  secret: z.string(),
+});
+export type TwoStepSetup = z.infer<typeof TwoStepSetup>;
+
+/** Confirming or turning off: the password, and a code from the app. */
+export const TwoStepRequest = z.object({
+  password: z.string().min(1, { error: "Enter your password" }).max(1_000),
+  code: z
+    .string()
+    .trim()
+    .min(1, { error: "Enter the code from your app" })
+    .max(32),
+});
+export type TwoStepRequest = z.infer<typeof TwoStepRequest>;
+
+/** `200` of `POST /me/two-step/confirm`: the recovery codes, this once. */
+export const TwoStepEnabled = z.object({
+  recoveryCodes: z.array(z.string()).length(10),
+});
+export type TwoStepEnabled = z.infer<typeof TwoStepEnabled>;

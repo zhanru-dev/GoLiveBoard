@@ -111,6 +111,23 @@ describe("InvitesPage (FR-ADM-1)", () => {
         /Creating a workspace on this deployment needs an invite code/,
       ),
     ).toBeInTheDocument();
+    // The admin is asked to protect the account (FR-AUTH-7).
+    expect(
+      screen.getByRole("link", { name: "Turn on two-step verification" }),
+    ).toHaveAttribute("href", "/settings/account");
+  });
+
+  it("does not ask an admin who has two-step verification on", async () => {
+    serveCodes({ required: true, items: [] });
+    renderScreen(<InvitesPage />, {
+      ...ADMIN,
+      user: { ...ADMIN.user, twoStep: true },
+    });
+
+    expect(await screen.findByText("No codes yet.")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Turn on two-step verification" }),
+    ).toBeNull();
   });
 
   it("makes a code and shows it this once", async () => {

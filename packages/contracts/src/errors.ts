@@ -17,6 +17,10 @@ export const ErrorCode = z.enum([
   "DEMO_RESTRICTED",
   "SIGN_UP_CODE_INVALID",
   "INVITE_REQUEST_ANSWERED",
+  "SECOND_FACTOR_REQUIRED",
+  "SECOND_FACTOR_INVALID",
+  "TWO_STEP_NOT_STARTED",
+  "TWO_STEP_ALREADY_ON",
   "OWNER_REQUIRED",
   "MEMBERSHIP_EXISTS",
   "WORKSPACE_CHANGED",
@@ -97,6 +101,22 @@ export const ERROR_DEFINITIONS = {
   INVITE_REQUEST_ANSWERED: {
     status: 409,
     title: "This request has already been answered",
+  },
+  SECOND_FACTOR_REQUIRED: {
+    status: 401,
+    title: "Enter the code from your authenticator app",
+  },
+  SECOND_FACTOR_INVALID: {
+    status: 401,
+    title: "That code is not right",
+  },
+  TWO_STEP_NOT_STARTED: {
+    status: 409,
+    title: "Start setting up two-step verification first",
+  },
+  TWO_STEP_ALREADY_ON: {
+    status: 409,
+    title: "Two-step verification is already on",
   },
   OWNER_REQUIRED: {
     status: 409,

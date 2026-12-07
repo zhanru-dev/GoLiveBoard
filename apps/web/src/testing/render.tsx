@@ -10,6 +10,7 @@ export const OWNER: Me = {
     id: "0195f0a0-0000-7000-8000-000000000001",
     name: "Ada Lovelace",
     email: "ada@example.com",
+    twoStep: false,
   },
   activeWorkspace: {
     workspaceId: "0195f0a0-0000-7000-8000-0000000000aa",

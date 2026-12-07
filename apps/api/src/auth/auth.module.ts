@@ -14,6 +14,7 @@ import { MeService } from "./me.service.js";
 import { PasswordHasherModule } from "./password-hasher.js";
 import { PasswordChangeService } from "./password-change.service.js";
 import { PasswordResetService } from "./password-reset.service.js";
+import { TwoStepService } from "./two-step.service.js";
 import { OriginGuard } from "./origin.guard.js";
 import { SessionGuard } from "./session.guard.js";
 
@@ -33,6 +34,7 @@ import { SessionGuard } from "./session.guard.js";
     MeService,
     PasswordResetService,
     PasswordChangeService,
+    TwoStepService,
     // Global guards run in this order: reject forged cross-site requests
     // before doing any work, then require a session unless @Public(), then
     // count changes to the demo workspace against its budget.

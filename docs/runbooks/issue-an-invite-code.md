@@ -43,8 +43,14 @@ Set the String parameter `/goliveboard/demo/SIGN_UP_CODE_REQUIRED` to `false` (o
 
 ### The admin cannot sign in
 
-1. Use **Forgot password** on the sign-in page: the link goes to the admin's own inbox (keep two-step verification on that mailbox).
-2. As a last resort, name another address of the owner's in `/goliveboard/demo/PLATFORM_ADMIN_EMAIL`, sign up or sign in with it, and redeploy as above. Change it back once the old account is recovered.
+1. Use **Forgot password** on the sign-in page: the link goes to the admin's own inbox (keep two-step verification on that mailbox). With two-step verification on in GoLiveBoard, the new password still needs a code: a recovery code if the phone is lost.
+2. Phone and recovery codes both lost: on the host, turn it off for that account only, then set it up again from the Account page. In the release's directory:
+
+   ```sh
+   docker compose exec -T worker node dist/admin/turn-off-two-step.js admin@example.com
+   ```
+
+3. As a last resort, name another address of the owner's in `/goliveboard/demo/PLATFORM_ADMIN_EMAIL`, sign up or sign in with it, and redeploy as above. Change it back once the old account is recovered.
 
 ### The old `SIGN_UP_CODES` parameter
 

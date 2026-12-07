@@ -87,6 +87,7 @@ erDiagram
   User ||--o{ Session : signs_in_with
   Workspace ||--o{ TeamInvitation : sends
   User ||--o{ PasswordResetToken : requests
+  User ||--o{ RecoveryCode : keeps
   SignUpCode ||--o{ SignUpCodeUse : used_by
   InviteRequest }o--o| SignUpCode : approved_with
   User ||--o| SignUpCodeUse : signed_up_with
@@ -129,6 +130,12 @@ erDiagram
     timestamptz expiresAt
     timestamptz acceptedAt
     timestamptz revokedAt
+  }
+  RecoveryCode {
+    uuid id PK
+    uuid userId FK
+    bytea digest "SHA-256 of the code"
+    timestamptz usedAt
   }
   PasswordResetToken {
     uuid id PK

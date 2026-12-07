@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { problem } from "@/testing/events";
 import { OWNER, renderScreen } from "@/testing/render";
 import { server } from "@/testing/server";
+import { router } from "@/testing/setup";
 
 import { AccountPage } from "./account-page";
 
@@ -110,5 +111,112 @@ describe("AccountPage (FR-AUTH-6)", () => {
       screen.getByText(/Everyone shares the demo's accounts/),
     ).toBeInTheDocument();
     expect(screen.queryByLabelText("Current password")).toBeNull();
+  });
+
+  describe("two-step verification (FR-AUTH-7)", () => {
+    const CODES = Array.from(
+      { length: 10 },
+      (_, index) => `abcde-${String(10_000 + index)}`,
+    );
+
+    it("is set up from a QR code, and gives the recovery codes once", async () => {
+      const confirmations: unknown[] = [];
+      server.use(
+        http.post("*/api/v1/me/two-step/setup", () =>
+          HttpResponse.json({
+            qrCode: "data:image/png;base64,AAAA",
+            secret: "JBSW Y3DP EHPK 3PXP",
+          }),
+        ),
+        http.post("*/api/v1/me/two-step/confirm", async ({ request }) => {
+          confirmations.push(await request.json());
+          return HttpResponse.json({ recoveryCodes: CODES });
+        }),
+      );
+      renderScreen(<AccountPage />, OWNER);
+      const user = userEvent.setup();
+
+      expect(
+        screen.getByText(/so a stolen password is not enough/),
+      ).toBeInTheDocument();
+      await user.click(
+        screen.getByRole("button", { name: "Set up two-step verification" }),
+      );
+      expect(
+        await screen.findByRole("img", {
+          name: "QR code for your authenticator app",
+        }),
+      ).toHaveAttribute("src", "data:image/png;base64,AAAA");
+      expect(screen.getByText("JBSW Y3DP EHPK 3PXP")).toBeInTheDocument();
+      await user.type(
+        screen.getByLabelText("Code from your authenticator app"),
+        "123456",
+      );
+      await user.type(screen.getByLabelText("Your password"), "my password");
+      await user.click(
+        screen.getByRole("button", { name: "Turn on two-step verification" }),
+      );
+
+      const codes = await screen.findByRole("list", { name: "Recovery codes" });
+      expect(confirmations).toEqual([
+        { code: "123456", password: "my password" },
+      ]);
+      expect(codes.querySelectorAll("li")).toHaveLength(10);
+      expect(codes).toHaveTextContent("abcde-10000");
+      expect(router.refresh).toHaveBeenCalled();
+      await user.click(
+        screen.getByRole("button", { name: "I have kept them" }),
+      );
+      expect(screen.queryByRole("list", { name: "Recovery codes" })).toBeNull();
+      expect(
+        screen.getByText(/Each sign-in asks for the code/),
+      ).toBeInTheDocument();
+    });
+
+    it("is turned off with the password and a code", async () => {
+      const bodies: unknown[] = [];
+      server.use(
+        http.post("*/api/v1/me/two-step/disable", async ({ request }) => {
+          bodies.push(await request.json());
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      renderScreen(<AccountPage />, {
+        ...OWNER,
+        user: { ...OWNER.user, twoStep: true },
+      });
+      const user = userEvent.setup();
+
+      await user.type(
+        screen.getByLabelText("Code from your authenticator app"),
+        "abcde-10000",
+      );
+      await user.type(screen.getByLabelText("Your password"), "my password");
+      await user.click(
+        screen.getByRole("button", { name: "Turn off two-step verification" }),
+      );
+
+      await vi.waitFor(() => {
+        expect(bodies).toEqual([
+          { code: "abcde-10000", password: "my password" },
+        ]);
+      });
+      expect(
+        await screen.findByRole("button", {
+          name: "Set up two-step verification",
+        }),
+      ).toBeInTheDocument();
+    });
+
+    it("is not offered to the demo's shared accounts", () => {
+      renderScreen(<AccountPage />, {
+        ...OWNER,
+        activeWorkspace: { ...OWNER.activeWorkspace, isDemo: true },
+      });
+
+      expect(
+        screen.queryByRole("heading", { name: "Two-step verification" }),
+      ).toBeNull();
+    });
   });
 });
