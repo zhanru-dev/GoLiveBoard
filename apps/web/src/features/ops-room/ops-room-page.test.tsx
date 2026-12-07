@@ -707,6 +707,226 @@ describe("OpsRoomPage", () => {
       });
     });
 
+    describe("the backup stream (FR-ST-5)", () => {
+      const BACKUP = "https://backup.example.org/live.m3u8";
+      const MOVED = {
+        ...ROOM,
+        event: { ...ROOM.event, onBackup: true },
+        stream: {
+          ok: false,
+          checkedAt: "2026-12-01T17:31:00.000Z",
+          latencyMs: 30,
+          failure: "The stream did not answer",
+        },
+        timeline: [
+          ...ROOM.timeline,
+          {
+            kind: "BACKUP_STARTED" as const,
+            at: "2026-12-01T17:31:00.000Z",
+            automatic: true,
+          },
+        ],
+      };
+
+      /** The event with a backup, and the switch's answers. */
+      function serveBackup(answer?: () => Response) {
+        const asked: unknown[] = [];
+        server.use(
+          http.get(`*/api/v1/events/${EVENT_ID}`, () =>
+            HttpResponse.json(
+              anEvent({
+                id: EVENT_ID,
+                status: "LIVE",
+                streamUrl: STREAM,
+                backupStreamUrl: BACKUP,
+                allowedTransitions: ["COMPLETED"],
+              }),
+            ),
+          ),
+          http.put(
+            `*/api/v1/events/${EVENT_ID}/backup`,
+            async ({ request }) => {
+              const body = (await request.json()) as { onBackup: boolean };
+              asked.push(body);
+              return (
+                answer?.() ??
+                HttpResponse.json({
+                  onBackup: body.onBackup,
+                  since: body.onBackup ? "2026-12-01T17:31:00.000Z" : null,
+                })
+              );
+            },
+          ),
+        );
+        return asked;
+      }
+
+      it("shows what attendees see, moved there by itself, and moves them back in one click", async () => {
+        const asked = serveBackup();
+        const source = show();
+        const user = userEvent.setup();
+        expect(
+          await screen.findByRole("img", { name: `Launch: LIVE, ${STREAM}` }),
+        ).toBeInTheDocument();
+
+        act(() => {
+          source.emit("snapshot", MOVED);
+        });
+
+        expect(
+          screen.getByText(/^Attendees are watching the backup stream/),
+        ).toHaveTextContent(
+          "Attendees are watching the backup stream, moved automatically when the main stream went down at 17:31. The main stream is still down.",
+        );
+        expect(
+          screen.getByRole("img", { name: `Launch: LIVE, ${BACKUP}` }),
+        ).toBeInTheDocument();
+        const timeline = screen
+          .getByRole("heading", { name: "Timeline" })
+          .parentElement?.querySelector("ol");
+        expect(timeline).toHaveTextContent(
+          "17:31 Attendees moved to the backup stream automatically",
+        );
+
+        await user.click(
+          screen.getByRole("button", { name: "Back to the main stream" }),
+        );
+
+        await vi.waitFor(() => {
+          expect(asked).toEqual([{ onBackup: false }]);
+        });
+        // Said at once, before the room's stream brings it.
+        expect(
+          screen.queryByText(/Attendees are watching the backup stream/),
+        ).toBeNull();
+      });
+
+      it("moves them to the backup by hand, in one click", async () => {
+        const asked = serveBackup();
+        const source = show();
+        const user = userEvent.setup();
+
+        await user.click(
+          await screen.findByRole("button", {
+            name: "Move attendees to the backup",
+          }),
+        );
+
+        expect(
+          await screen.findByText(/^Attendees are watching the backup stream/),
+        ).toBeVisible();
+        await vi.waitFor(() => {
+          expect(asked).toEqual([{ onBackup: true }]);
+        });
+        act(() => {
+          source.emit("snapshot", {
+            ...ROOM,
+            event: { ...ROOM.event, onBackup: true },
+            timeline: [
+              ...ROOM.timeline,
+              {
+                kind: "BACKUP_STARTED",
+                at: "2026-12-01T17:33:00.000Z",
+                automatic: false,
+              },
+            ],
+          });
+        });
+        expect(
+          screen.getByText(/^Attendees are watching the backup stream/),
+        ).toHaveTextContent(
+          "Attendees are watching the backup stream, moved by the team at 17:33.",
+        );
+      });
+
+      it("warns before a move to a backup that is down too", async () => {
+        serveBackup();
+        const source = show();
+        await screen.findByRole("button", {
+          name: "Move attendees to the backup",
+        });
+
+        act(() => {
+          source.emit("snapshot", {
+            ...ROOM,
+            backupStream: {
+              ok: false,
+              checkedAt: "2026-12-01T17:31:00.000Z",
+              latencyMs: 30,
+              failure: "The stream did not answer",
+            },
+          });
+        });
+
+        expect(
+          screen.getByText(
+            "The backup stream is down too: attendees moved there would see nothing until it plays.",
+          ),
+        ).toBeVisible();
+      });
+
+      it("puts the switch back when the move is refused", async () => {
+        serveBackup(() =>
+          HttpResponse.json(
+            problem(409, "BACKUP_STREAM_NOT_SET", {
+              title: "No backup stream",
+              detail: "This event has no backup stream to move attendees to.",
+            }),
+            { status: 409 },
+          ),
+        );
+        show();
+        const user = userEvent.setup();
+
+        await user.click(
+          await screen.findByRole("button", {
+            name: "Move attendees to the backup",
+          }),
+        );
+
+        expect(
+          await screen.findByText(
+            "This event has no backup stream to move attendees to.",
+          ),
+        ).toBeVisible();
+        expect(
+          await screen.findByRole("button", {
+            name: "Move attendees to the backup",
+          }),
+        ).toBeEnabled();
+      });
+
+      it("shows an Analyst where attendees are, with no switch", async () => {
+        serveBackup();
+        renderScreen(<OpsRoomPage eventId={EVENT_ID} />, {
+          ...OWNER,
+          activeWorkspace: { ...OWNER.activeWorkspace, role: "ANALYST" },
+        });
+        act(() => {
+          FakeEventSource.last().open();
+          FakeEventSource.last().emit("snapshot", MOVED);
+        });
+
+        expect(
+          await screen.findByText(/^Attendees are watching the backup stream/),
+        ).toBeVisible();
+        expect(
+          screen.queryByRole("button", { name: "Back to the main stream" }),
+        ).toBeNull();
+      });
+
+      it("offers nothing without a backup stream", async () => {
+        show();
+
+        await screen.findByRole("img", { name: `Launch: LIVE, ${STREAM}` });
+        expect(
+          screen.queryByRole("button", {
+            name: "Move attendees to the backup",
+          }),
+        ).toBeNull();
+      });
+    });
+
     it("says how long the event has been live, every second", () => {
       vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
       vi.setSystemTime(new Date("2026-12-01T18:02:05.000Z"));

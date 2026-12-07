@@ -4401,6 +4401,61 @@
         }
       }
     },
+    "/events/{eventId}/backup": {
+      "put": {
+        "operationId": "putBackup",
+        "tags": [
+          "Live"
+        ],
+        "summary": "Move attendees of a live event to its backup stream, or back to the main one",
+        "description": "Managers and Owners.",
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "x-required-role": "MANAGER",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutBackupRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupState"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/events/{eventId}/live-ops/stream": {
       "get": {
         "operationId": "streamLiveOps",
@@ -5532,6 +5587,30 @@
         "required": [
           "items",
           "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "BackupState": {
+        "type": "object",
+        "properties": {
+          "onBackup": {
+            "type": "boolean"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "onBackup",
+          "since"
         ],
         "additionalProperties": false
       },
@@ -7261,6 +7340,9 @@
               "onHold": {
                 "type": "boolean"
               },
+              "onBackup": {
+                "type": "boolean"
+              },
               "expectedAttendance": {
                 "anyOf": [
                   {
@@ -7283,6 +7365,7 @@
               "endsAt",
               "timeZone",
               "onHold",
+              "onBackup",
               "expectedAttendance"
             ],
             "additionalProperties": false
@@ -7569,6 +7652,31 @@
                   "required": [
                     "kind",
                     "at"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "BACKUP_STARTED",
+                        "BACKUP_ENDED"
+                      ]
+                    },
+                    "at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "automatic": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "at",
+                    "automatic"
                   ],
                   "additionalProperties": false
                 }
@@ -8088,6 +8196,7 @@
               "EVENT_NOT_LIVE",
               "CHECKLIST_LOCKED",
               "STREAM_NOT_SET",
+              "BACKUP_STREAM_NOT_SET",
               "UPLOAD_NOT_FOUND",
               "ASSET_REJECTED",
               "VERSION_CONFLICT",
@@ -8277,6 +8386,17 @@
         "required": [
           "mode",
           "privacyNoticeVersion"
+        ]
+      },
+      "PutBackupRequest": {
+        "type": "object",
+        "properties": {
+          "onBackup": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "onBackup"
         ]
       },
       "PutHoldRequest": {
@@ -10051,6 +10171,9 @@
           "onHold": {
             "type": "boolean"
           },
+          "onBackup": {
+            "type": "boolean"
+          },
           "streamUrl": {
             "type": [
               "string",
@@ -10099,6 +10222,7 @@
           "title",
           "status",
           "onHold",
+          "onBackup",
           "streamUrl",
           "liveSince",
           "slate"

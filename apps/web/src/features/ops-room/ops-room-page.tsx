@@ -44,6 +44,7 @@ import {
 } from "../launch-control/test-stream";
 import { Player } from "../live/player";
 import { ofExpected } from "../reports/figures";
+import { BackupSwitch } from "./backup-switch";
 import { HoldSwitch } from "./hold-switch";
 import { type Connection, useLiveOps } from "./use-live-ops";
 import { ErrorBoundary } from "@/components/error-boundary";
@@ -204,6 +205,7 @@ function Room({
               room={room}
               control={control}
               streamUrl={event?.streamUrl ?? null}
+              backupStreamUrl={event?.backupStreamUrl ?? null}
             />
           </ErrorBoundary>
         </div>
@@ -331,12 +333,17 @@ function Preview({
   room,
   control,
   streamUrl,
+  backupStreamUrl,
 }: Readonly<{
   room: LiveOps;
   control: LaunchControl;
   streamUrl: string | null;
+  /** FR-ST-5: the backup's address, if the event has one. */
+  backupStreamUrl: string | null;
 }>) {
   const live = room.event.status === "LIVE";
+  // What attendees are given: the backup while they are on it.
+  const watched = room.event.onBackup ? backupStreamUrl : streamUrl;
   const testStream = useShowsTestStream({ streamUrl });
   return (
     <section aria-labelledby="picture-heading" className="grid gap-2">
@@ -355,10 +362,13 @@ function Preview({
           onHold={room.event.onHold}
         />
       ) : null}
+      {live && backupStreamUrl !== null ? (
+        <BackupSwitch control={control} room={room} />
+      ) : null}
       <Player
         status={PUBLIC_STATUS[room.event.status]}
         onHold={live && room.event.onHold}
-        streamUrl={streamUrl}
+        streamUrl={watched}
         liveSince={live ? (wentLiveAt(room) ?? null) : null}
         slate={null}
         title={room.event.title}
@@ -484,5 +494,11 @@ function describe(moment: LiveOpsMoment): string {
       return "Holding slate shown to attendees";
     case "HOLD_ENDED":
       return "Stream shown again";
+    case "BACKUP_STARTED":
+      return moment.automatic
+        ? "Attendees moved to the backup stream automatically"
+        : "Attendees moved to the backup stream";
+    case "BACKUP_ENDED":
+      return "Attendees back on the main stream";
   }
 }

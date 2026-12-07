@@ -499,6 +499,96 @@ describe("stream checks and incidents (FR-ST-2)", () => {
       });
       expect((await room()).backupStream).toBeNull();
     });
+
+    describe("moving attendees to it when the main stream goes down", () => {
+      // Each check moves the clock on: a fresh session each time, so the
+      // access token never expires part way.
+      beforeEach(async () => {
+        owner = await api.newOwner();
+      });
+
+      /** Live, set directly: going live is not what these tests are about. */
+      async function liveWithBackup() {
+        const event = await eventWithBackup();
+        await database.query(
+          "UPDATE events SET status = 'LIVE' WHERE id = $1",
+          [event.id],
+        );
+        return event;
+      }
+
+      const onBackupSince = async (eventId: string) =>
+        (
+          await database.query<{ on_backup_since: Date | null }>(
+            "SELECT on_backup_since FROM events WHERE id = $1",
+            [eventId],
+          )
+        )[0]?.on_backup_since ?? null;
+
+      const moves = (eventId: string) =>
+        database.query<{ action: string; actor_kind: string; after: unknown }>(
+          `SELECT action, actor_kind, after FROM audit_entries
+           WHERE event_id = $1 AND action LIKE 'event.backup_%' ORDER BY id`,
+          [eventId],
+        );
+
+      it("moves them as the incident opens, and never back by itself", async () => {
+        const event = await liveWithBackup();
+        await checkNow(event.id);
+        stream.behaviour = "NOT_FOUND";
+        expect((await checkNow(event.id)).incident).toBe("NONE");
+        expect(await onBackupSince(event.id)).toBeNull();
+
+        expect((await checkNow(event.id)).incident).toBe("OPEN");
+
+        expect(await onBackupSince(event.id)).toEqual(clock.now());
+        expect(await moves(event.id)).toEqual([
+          {
+            action: "event.backup_started",
+            actor_kind: "SYSTEM",
+            after: { onBackup: true, automatic: true },
+          },
+        ]);
+        const room = LiveOps.parse(
+          (await api.get(owner, `/events/${event.id}/live-ops`)).body,
+        );
+        expect(room.event.onBackup).toBe(true);
+        expect(room.timeline.at(-1)).toMatchObject({
+          kind: "BACKUP_STARTED",
+          automatic: true,
+        });
+
+        // The main stream comes back: moving back is the team's call.
+        stream.behaviour = "OK";
+        await checkNow(event.id);
+        expect((await checkNow(event.id)).incident).toBe("RESOLVE");
+        expect(await onBackupSince(event.id)).not.toBeNull();
+        expect(await moves(event.id)).toHaveLength(1);
+      });
+
+      it("leaves them on the main stream when the backup is down too", async () => {
+        const event = await liveWithBackup();
+        stream.behaviour = "NOT_FOUND";
+        stream.backupBehaviour = "NOT_FOUND";
+
+        await checkNow(event.id);
+        expect((await checkNow(event.id)).incident).toBe("OPEN");
+
+        expect(await onBackupSince(event.id)).toBeNull();
+        expect(await moves(event.id)).toEqual([]);
+      });
+
+      it("moves no one before the event is live", async () => {
+        const event = await eventWithBackup();
+        await checkNow(event.id);
+        stream.behaviour = "NOT_FOUND";
+
+        await checkNow(event.id);
+        expect((await checkNow(event.id)).incident).toBe("OPEN");
+
+        expect(await onBackupSince(event.id)).toBeNull();
+      });
+    });
   });
 
   describe("a live stream that stopped or ended (the owner's real-live test, December 2026)", () => {

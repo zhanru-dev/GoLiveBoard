@@ -21,13 +21,15 @@ import { realtimeFailureReporter } from "@/lib/browser-telemetry";
 
 /**
  * The page's connection to one event. It lives as long as the component
- * that holds it; `status` and `onHold` (FR-RN-9) follow `event.status`.
+ * that holds it; `status`, `onHold` (FR-RN-9) and `onBackup` (FR-ST-5)
+ * follow `event.status`.
  */
 export function useLiveConnection(
   slug: string,
   options: {
     readonly initialStatus?: PublicEventStatus;
     readonly initialOnHold?: boolean;
+    readonly initialOnBackup?: boolean;
     readonly refreshSession?: () => Promise<boolean>;
   } = {},
 ) {
@@ -35,6 +37,7 @@ export function useLiveConnection(
   const [state, setState] = useState<ConnectionState>("connecting");
   const [status, setStatus] = useState(options.initialStatus);
   const [onHold, setOnHold] = useState(options.initialOnHold);
+  const [onBackup, setOnBackup] = useState(options.initialOnBackup);
   const [joined, setJoined] = useState<ReadonlySet<RealtimeChannel>>(new Set());
   const refreshSession = useRef(options.refreshSession);
 
@@ -47,6 +50,10 @@ export function useLiveConnection(
       onStatus: (event: EventStatusChanged) => {
         setStatus(event.status);
         setOnHold(event.onHold);
+        // An older API says nothing of it: nothing changed then.
+        if (event.onBackup !== undefined) {
+          setOnBackup(event.onBackup);
+        }
       },
       onJoined: (channel) => {
         setJoined((current) => new Set(current).add(channel));
@@ -60,7 +67,7 @@ export function useLiveConnection(
     };
   }, [slug]);
 
-  return { connection, state, status, onHold, joined };
+  return { connection, state, status, onHold, onBackup, joined };
 }
 
 /** What chat needs from the API, for attendees or for staff. */
