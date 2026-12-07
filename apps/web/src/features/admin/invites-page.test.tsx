@@ -1,4 +1,9 @@
-import type { SignUpCodeList, SignUpCodeView } from "@goliveboard/contracts";
+import type {
+  InviteRequestList,
+  InviteRequestView,
+  SignUpCodeList,
+  SignUpCodeView,
+} from "@goliveboard/contracts";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -20,6 +25,7 @@ const CODE: SignUpCodeView = {
   createdAt: "2026-12-01T12:00:00.000Z",
   withdrawnAt: null,
   imported: false,
+  email: null,
   status: "ACTIVE",
   uses: [
     {
@@ -30,11 +36,27 @@ const CODE: SignUpCodeView = {
   ],
 };
 
-function serveCodes(list: SignUpCodeList) {
+function serveCodes(
+  list: SignUpCodeList,
+  requests: InviteRequestList = { items: [] },
+) {
   server.use(
     http.get("*/api/v1/admin/sign-up-codes", () => HttpResponse.json(list)),
+    http.get("*/api/v1/admin/invite-requests", () =>
+      HttpResponse.json(requests),
+    ),
   );
 }
+
+const REQUEST: InviteRequestView = {
+  id: "0195f0a0-0000-7000-8000-0000000000d1",
+  name: "Grace Hopper",
+  email: "grace@example.com",
+  reason: "Our launch in March.",
+  status: "PENDING",
+  createdAt: "2026-12-07T09:00:00.000Z",
+  decidedAt: null,
+};
 
 describe("InvitesPage (FR-ADM-1)", () => {
   it("is not there for anyone but the platform admin", () => {
@@ -199,5 +221,77 @@ describe("InvitesPage (FR-ADM-1)", () => {
     await vi.waitFor(() => {
       expect(withdrawn).toEqual([CODE.id]);
     });
+  });
+
+  it("answers a waiting request: approving emails a code, declining sends nothing (FR-ADM-2)", async () => {
+    serveCodes(
+      { required: true, items: [] },
+      {
+        items: [
+          REQUEST,
+          {
+            ...REQUEST,
+            id: "0195f0a0-0000-7000-8000-0000000000d2",
+            name: "Alan Turing",
+            email: "alan@example.com",
+            reason: "",
+          },
+          {
+            ...REQUEST,
+            id: "0195f0a0-0000-7000-8000-0000000000d3",
+            name: "Ada Byron",
+            email: "ada@example.com",
+            status: "DECLINED",
+            decidedAt: "2026-12-06T09:00:00.000Z",
+          },
+        ],
+      },
+    );
+    const answers: string[] = [];
+    server.use(
+      http.post(
+        "*/api/v1/admin/invite-requests/:requestId/:decision",
+        ({ params }) => {
+          answers.push(
+            `${String(params.decision)} ${String(params.requestId)}`,
+          );
+          return HttpResponse.json({
+            ...REQUEST,
+            status: params.decision === "approve" ? "APPROVED" : "DECLINED",
+            decidedAt: "2026-12-07T10:00:00.000Z",
+          });
+        },
+      ),
+    );
+    renderScreen(<InvitesPage />, ADMIN);
+    const user = userEvent.setup();
+
+    expect(
+      await screen.findByRole("heading", { name: "Requests (2)" }),
+    ).toBeInTheDocument();
+    const waiting = screen.getByRole("list", { name: "Waiting requests" });
+    expect(waiting).toHaveTextContent("Grace Hopper (grace@example.com)");
+    expect(waiting).toHaveTextContent("Our launch in March.");
+    expect(waiting).not.toHaveTextContent("Ada Byron");
+    await user.click(
+      within(waiting).getByRole("button", {
+        name: "Approve the request from Grace Hopper",
+      }),
+    );
+    await user.click(
+      within(waiting).getByRole("button", {
+        name: "Decline the request from Alan Turing",
+      }),
+    );
+
+    await vi.waitFor(() => {
+      expect(answers).toEqual([
+        `approve ${REQUEST.id}`,
+        "decline 0195f0a0-0000-7000-8000-0000000000d2",
+      ]);
+    });
+    expect(
+      await screen.findByText("A code is on its way to grace@example.com"),
+    ).toBeInTheDocument();
   });
 });

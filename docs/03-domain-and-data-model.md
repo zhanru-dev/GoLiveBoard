@@ -88,6 +88,7 @@ erDiagram
   Workspace ||--o{ TeamInvitation : sends
   User ||--o{ PasswordResetToken : requests
   SignUpCode ||--o{ SignUpCodeUse : used_by
+  InviteRequest }o--o| SignUpCode : approved_with
   User ||--o| SignUpCodeUse : signed_up_with
 
   User {
@@ -143,6 +144,15 @@ erDiagram
     int maxUses "null: no limit"
     timestamptz expiresAt
     timestamptz withdrawnAt
+    citext email "an approved request's address, or null"
+  }
+  InviteRequest {
+    uuid id PK
+    text name
+    citext email "one waiting per address"
+    text reason
+    enum status "PENDING | APPROVED | DECLINED"
+    timestamptz decidedAt
   }
   SignUpCodeUse {
     uuid id PK

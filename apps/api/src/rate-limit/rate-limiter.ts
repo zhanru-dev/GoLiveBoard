@@ -37,6 +37,21 @@ export const RATE_LIMITS = {
   },
   signUpPerIp: { name: "sign-up:ip", limit: 10, windowMs: HOUR_MS },
   /**
+   * Requests for an invite code (FR-ADM-2): per address, refused beyond
+   * the limit; per email, quietly ignored beyond it, so nobody can make the
+   * admin's inbox overflow with one person's name.
+   */
+  inviteRequestsPerIp: {
+    name: "invite-requests:ip",
+    limit: 5,
+    windowMs: HOUR_MS,
+  },
+  inviteRequestsPerEmail: {
+    name: "invite-requests:email",
+    limit: 3,
+    windowMs: 24 * HOUR_MS,
+  },
+  /**
    * Measurements from browsers: a page view sends a few. Beyond the limit
    * they are dropped quietly, and while Valkey cannot count, too: losing
    * some telemetry is better than letting anyone fill the metrics.

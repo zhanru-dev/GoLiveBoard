@@ -359,6 +359,42 @@
         }
       }
     },
+    "/auth/invite-requests": {
+      "post": {
+        "operationId": "requestInviteCode",
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Ask the platform admin for an invite code; always the same answer",
+        "description": "No session needed.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteRequestInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Accepted"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/auth/password-reset/request": {
       "post": {
         "operationId": "requestPasswordReset",
@@ -644,6 +680,118 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SignUpCodeView"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/admin/invite-requests": {
+      "get": {
+        "operationId": "listInviteRequests",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Requests for an invite code: waiting ones first, then answered ones",
+        "description": "The deployment's platform admin only (PLATFORM_ADMIN_EMAIL); to anyone else, `404`.",
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteRequestList"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/admin/invite-requests/{requestId}/approve": {
+      "post": {
+        "operationId": "approveInviteRequest",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Email the applicant a code for their address, used once within 14 days",
+        "description": "The deployment's platform admin only (PLATFORM_ADMIN_EMAIL); to anyone else, `404`.",
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteRequestView"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/admin/invite-requests/{requestId}/decline": {
+      "post": {
+        "operationId": "declineInviteRequest",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Decline a request; nothing is sent",
+        "description": "The deployment's platform admin only (PLATFORM_ADMIN_EMAIL); to anyone else, `404`.",
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteRequestView"
                 }
               }
             }
@@ -5659,6 +5807,12 @@
               "imported": {
                 "type": "boolean"
               },
+              "email": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "status": {
                 "type": "string",
                 "enum": [
@@ -5701,6 +5855,7 @@
               "createdAt",
               "withdrawnAt",
               "imported",
+              "email",
               "status",
               "uses"
             ],
@@ -6781,6 +6936,148 @@
           "token"
         ]
       },
+      "InviteRequestInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254
+          },
+          "reason": {
+            "default": "",
+            "type": "string",
+            "maxLength": 500
+          },
+          "website": {
+            "default": "",
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "name",
+          "email"
+        ]
+      },
+      "InviteRequestList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "PENDING",
+                    "APPROVED",
+                    "DECLINED"
+                  ]
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "decidedAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "email",
+                "reason",
+                "status",
+                "createdAt",
+                "decidedAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "InviteRequestView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "DECLINED"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decidedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "reason",
+          "status",
+          "createdAt",
+          "decidedAt"
+        ],
+        "additionalProperties": false
+      },
       "LivenessReport": {
         "type": "object",
         "properties": {
@@ -7606,6 +7903,7 @@
               "ORIGIN_FORBIDDEN",
               "DEMO_RESTRICTED",
               "SIGN_UP_CODE_INVALID",
+              "INVITE_REQUEST_ANSWERED",
               "OWNER_REQUIRED",
               "MEMBERSHIP_EXISTS",
               "WORKSPACE_CHANGED",
@@ -8652,6 +8950,12 @@
                 "imported": {
                   "type": "boolean"
                 },
+                "email": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "status": {
                   "type": "string",
                   "enum": [
@@ -8694,6 +8998,7 @@
                 "createdAt",
                 "withdrawnAt",
                 "imported",
+                "email",
                 "status",
                 "uses"
               ],
@@ -8758,6 +9063,12 @@
           "imported": {
             "type": "boolean"
           },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -8800,6 +9111,7 @@
           "createdAt",
           "withdrawnAt",
           "imported",
+          "email",
           "status",
           "uses"
         ],

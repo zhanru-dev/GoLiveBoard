@@ -35,6 +35,7 @@ const CODE_SELECT = {
   createdAt: true,
   createdById: true,
   withdrawnAt: true,
+  email: true,
   uses: {
     select: { usedAt: true, user: { select: { name: true, email: true } } },
     orderBy: { usedAt: "asc" },
@@ -162,6 +163,7 @@ interface CodeRow {
   readonly createdAt: Date;
   readonly createdById: string | null;
   readonly withdrawnAt: Date | null;
+  readonly email: string | null;
   readonly uses: readonly {
     readonly usedAt: Date;
     readonly user: { readonly name: string; readonly email: string };
@@ -177,6 +179,7 @@ function view(code: CodeRow, now: Date): SignUpCodeView {
     createdAt: code.createdAt.toISOString(),
     withdrawnAt: code.withdrawnAt?.toISOString() ?? null,
     imported: code.createdById === null,
+    email: code.email,
     status: signUpCodeStatus(
       {
         max_uses: code.maxUses,

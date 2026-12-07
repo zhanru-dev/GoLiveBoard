@@ -1,6 +1,9 @@
 import { z } from "zod";
 
 import {
+  InviteRequestInput,
+  InviteRequestList,
+  InviteRequestView,
   CreatedSignUpCode,
   CreateSignUpCodeRequest,
   SignUpCodeList,
@@ -291,6 +294,18 @@ export const ROUTES: readonly RouteSpec[] = [
   },
   {
     method: "post",
+    path: "/auth/invite-requests",
+    operationId: "requestInviteCode",
+    tag: "Auth",
+    summary:
+      "Ask the platform admin for an invite code; always the same answer",
+    access: PUBLIC,
+    body: InviteRequestInput,
+    status: 202,
+    response: Accepted,
+  },
+  {
+    method: "post",
     path: "/auth/password-reset/request",
     operationId: "requestPasswordReset",
     tag: "Auth",
@@ -375,6 +390,40 @@ export const ROUTES: readonly RouteSpec[] = [
     params: ids("codeId"),
     status: 200,
     response: SignUpCodeView,
+  },
+  {
+    method: "get",
+    path: "/admin/invite-requests",
+    operationId: "listInviteRequests",
+    tag: "Admin",
+    summary:
+      "Requests for an invite code: waiting ones first, then answered ones",
+    access: PLATFORM_ADMIN,
+    status: 200,
+    response: InviteRequestList,
+  },
+  {
+    method: "post",
+    path: "/admin/invite-requests/{requestId}/approve",
+    operationId: "approveInviteRequest",
+    tag: "Admin",
+    summary:
+      "Email the applicant a code for their address, used once within 14 days",
+    access: PLATFORM_ADMIN,
+    params: ids("requestId"),
+    status: 200,
+    response: InviteRequestView,
+  },
+  {
+    method: "post",
+    path: "/admin/invite-requests/{requestId}/decline",
+    operationId: "declineInviteRequest",
+    tag: "Admin",
+    summary: "Decline a request; nothing is sent",
+    access: PLATFORM_ADMIN,
+    params: ids("requestId"),
+    status: 200,
+    response: InviteRequestView,
   },
 
   // Workspace and team
