@@ -1,4 +1,5 @@
-import { screen } from "@testing-library/react";
+import type { ChatMessage } from "@goliveboard/contracts";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -75,6 +76,114 @@ describe("ChatPanel", () => {
     expect(screen.getByRole("heading", { name: "Chat" })).toHaveClass(
       "sr-only",
     );
+  });
+});
+
+describe("the chat log following new messages (the owner's walkthrough, December 2026)", () => {
+  const message = (sequence: number): ChatMessage => ({
+    id: `10000000-0000-4000-8000-${String(sequence).padStart(12, "0")}`,
+    sequence,
+    author: { kind: "ATTENDEE", name: "Ada" },
+    body: `Message ${String(sequence)}`,
+    deleted: false,
+    createdAt: "2026-11-15T12:00:00.000Z",
+  });
+  const messages = (count: number) =>
+    Array.from({ length: count }, (_, index) => message(index + 1));
+  const props = { pending: [], onSend: vi.fn(), onRetry: vi.fn() };
+
+  /** jsdom lays nothing out: the log's heights are given here. */
+  function lay(log: HTMLElement, height: { content: number; view: number }) {
+    Object.defineProperty(log, "scrollHeight", {
+      configurable: true,
+      get: () => height.content,
+    });
+    Object.defineProperty(log, "clientHeight", {
+      configurable: true,
+      get: () => height.view,
+    });
+  }
+
+  it("shows the newest message, and follows new ones while the reader is at the end", () => {
+    const { rerender } = render(
+      <ChatPanel {...props} messages={messages(10)} />,
+    );
+    const log = screen.getByRole("log", { name: "Chat messages" });
+    const height = { content: 1000, view: 300 };
+    lay(log, height);
+    rerender(<ChatPanel {...props} messages={messages(11)} />);
+    expect(log.scrollTop).toBe(1000);
+
+    height.content = 1100;
+    rerender(<ChatPanel {...props} messages={messages(12)} />);
+
+    expect(log.scrollTop).toBe(1100);
+    expect(screen.queryByRole("button", { name: /new message/ })).toBeNull();
+  });
+
+  it("keeps the place of a reader who scrolled up, and counts what arrived", async () => {
+    const { rerender } = render(
+      <ChatPanel {...props} messages={messages(10)} />,
+    );
+    const log = screen.getByRole("log", { name: "Chat messages" });
+    const height = { content: 1000, view: 300 };
+    lay(log, height);
+    log.scrollTop = 200;
+    fireEvent.scroll(log);
+
+    height.content = 1200;
+    rerender(<ChatPanel {...props} messages={messages(12)} />);
+
+    expect(log.scrollTop).toBe(200);
+    const pill = screen.getByRole("button", { name: "2 new messages" });
+
+    await userEvent.click(pill);
+
+    expect(log.scrollTop).toBe(1200);
+    expect(screen.queryByRole("button", { name: /new message/ })).toBeNull();
+  });
+
+  it("stops counting once the reader is back at the end by themselves", () => {
+    const { rerender } = render(
+      <ChatPanel {...props} messages={messages(10)} />,
+    );
+    const log = screen.getByRole("log", { name: "Chat messages" });
+    const height = { content: 1000, view: 300 };
+    lay(log, height);
+    log.scrollTop = 200;
+    fireEvent.scroll(log);
+    rerender(<ChatPanel {...props} messages={messages(11)} />);
+    expect(screen.getByRole("button", { name: "1 new message" })).toBeVisible();
+
+    log.scrollTop = 690;
+    fireEvent.scroll(log);
+
+    expect(screen.queryByRole("button", { name: /new message/ })).toBeNull();
+  });
+
+  it("shows the writer what they sent, even scrolled up", async () => {
+    const { rerender } = render(
+      <ChatPanel {...props} messages={messages(10)} />,
+    );
+    const log = screen.getByRole("log", { name: "Chat messages" });
+    const height = { content: 1000, view: 300 };
+    lay(log, height);
+    log.scrollTop = 200;
+    fireEvent.scroll(log);
+    const user = userEvent.setup();
+
+    await user.type(screen.getByLabelText("Your message"), "Mine");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    height.content = 1050;
+    rerender(
+      <ChatPanel
+        {...props}
+        messages={messages(10)}
+        pending={[{ clientMessageId: "c1", body: "Mine", failed: false }]}
+      />,
+    );
+
+    expect(log.scrollTop).toBe(1050);
   });
 });
 
