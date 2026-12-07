@@ -22,6 +22,7 @@ export function QuestionsPanel({
   disabledReason,
   error,
   titled = true,
+  fill = false,
 }: Readonly<{
   questions: readonly Question[];
   /** Resolves true once the question is stored. */
@@ -31,6 +32,8 @@ export function QuestionsPanel({
   error?: string;
   /** False where a tab already names it: the heading is for screen readers. */
   titled?: boolean;
+  /** True in a panel of fixed height: the list scrolls under the form. */
+  fill?: boolean;
 }>) {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -49,7 +52,10 @@ export function QuestionsPanel({
   }
 
   return (
-    <section aria-labelledby="questions-heading" className="grid gap-3">
+    <section
+      aria-labelledby="questions-heading"
+      className={fill ? "flex min-h-0 flex-1 flex-col gap-3" : "grid gap-3"}
+    >
       <h2
         id="questions-heading"
         className={titled ? "text-lg font-semibold" : "sr-only"}
@@ -89,7 +95,14 @@ export function QuestionsPanel({
           {error}
         </p>
       )}
-      <ol aria-label="Questions" className="grid gap-2">
+      <ol
+        aria-label="Questions"
+        className={
+          fill
+            ? "grid min-h-0 flex-1 content-start gap-2 overflow-y-auto"
+            : "grid gap-2"
+        }
+      >
         {questions.length === 0 ? (
           <li className="text-sm text-muted-foreground">No questions yet.</li>
         ) : null}

@@ -228,12 +228,15 @@ test("the chat log follows new messages, and keeps the place of someone reading 
   await openWatchPage(ada.page, event);
   await openWatchPage(grace.page, event);
   const log = chatLog(ada.page);
-  const line = (n: number) =>
-    log.getByText(`Line ${String(n)}`, { exact: true });
+  // Long lines (each wraps several times): more than a panel as tall as
+  // the window shows, without more messages than a chat allows at once.
+  const text = (n: number) =>
+    `Line ${String(n)}: ${"and the talk goes on ".repeat(12)}`.trim();
+  const line = (n: number) => log.getByText(text(n), { exact: true });
 
   // More than the log shows at once: the newest stays in view.
   for (let n = 1; n <= 12; n += 1) {
-    await sayStored(grace.page, `Line ${String(n)}`);
+    await sayStored(grace.page, text(n));
   }
   await expect(line(12)).toBeInViewport();
 
@@ -241,7 +244,7 @@ test("the chat log follows new messages, and keeps the place of someone reading 
   await log.evaluate((element) => {
     element.scrollTop = 0;
   });
-  await sayStored(grace.page, "Line 13");
+  await sayStored(grace.page, text(13));
   const pill = ada.page.getByRole("button", { name: "1 new message" });
   await expect(pill).toBeVisible();
   await expect(line(1)).toBeInViewport();
@@ -444,11 +447,21 @@ test("the watch page puts chat and questions beside the picture, and below it on
   const wide = await box();
   expect(wide.right.x).toBeGreaterThanOrEqual(wide.left.x + wide.left.width);
   expect(wide.right.y).toBeLessThan(wide.left.y + wide.left.height);
+  // As tall as the window, whatever is said (the owner, December 2026: the
+  // chat grew with every message), with the input in view.
+  expect(wide.right.height).toBeCloseTo(900 - 32, -1);
+  for (let n = 1; n <= 3; n += 1) {
+    await sayStored(ada.page, `Hello ${String(n)}`);
+  }
+  expect((await box()).right.height).toBe(wide.right.height);
+  await expect(panel.getByLabel("Your message")).toBeInViewport();
 
   await ada.page.setViewportSize({ width: 390, height: 844 });
   const narrow = await box();
   expect(narrow.right.y).toBeGreaterThanOrEqual(
     narrow.left.y + narrow.left.height,
   );
+  // On a phone, a height of its own: 36rem, or 80% of a short screen.
+  expect(narrow.right.height).toBeCloseTo(576, -1);
   await ada.context.close();
 });

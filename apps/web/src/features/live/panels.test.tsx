@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { renderScreen } from "@/testing/render";
 
-import { ChatPanel } from "./chat-panel";
+import { ChatPanel, SHOWN_MESSAGES } from "./chat-panel";
 import { QuestionsPanel } from "./questions-panel";
 
 describe("ChatPanel", () => {
@@ -187,6 +187,102 @@ describe("the chat log following new messages (the owner's walkthrough, December
   });
 });
 
+describe("the chat log's size (the owner, December 2026)", () => {
+  const message = (sequence: number): ChatMessage => ({
+    id: `20000000-0000-4000-8000-${String(sequence).padStart(12, "0")}`,
+    sequence,
+    author: { kind: "ATTENDEE", name: "Ada" },
+    body: `Message ${String(sequence)}`,
+    deleted: false,
+    createdAt: "2026-11-15T12:00:00.000Z",
+  });
+  const messages = (from: number, to: number) =>
+    Array.from({ length: to - from + 1 }, (_, index) => message(from + index));
+  const props = { pending: [], onSend: vi.fn(), onRetry: vi.fn() };
+  const shownTexts = () =>
+    screen
+      .getAllByRole("listitem")
+      .map((item) => item.textContent.replace("Ada", ""));
+
+  it("shows the newest messages only while following, however many there are", () => {
+    render(<ChatPanel {...props} messages={messages(1, 500)} />);
+
+    const texts = shownTexts();
+    expect(texts).toHaveLength(SHOWN_MESSAGES);
+    expect(texts[0]).toBe(`Message ${String(500 - SHOWN_MESSAGES + 1)}`);
+    expect(texts.at(-1)).toBe("Message 500");
+  });
+
+  it("keeps what a reader scrolled up to, adds what arrives below, and goes back to the newest after", async () => {
+    const { rerender } = render(
+      <ChatPanel {...props} messages={messages(1, 300)} />,
+    );
+    const log = screen.getByRole("log", { name: "Chat messages" });
+    Object.defineProperty(log, "scrollHeight", { get: () => 5000 });
+    Object.defineProperty(log, "clientHeight", { get: () => 300 });
+    log.scrollTop = 100;
+    fireEvent.scroll(log);
+
+    rerender(<ChatPanel {...props} messages={messages(1, 350)} />);
+
+    const texts = shownTexts();
+    expect(texts[0]).toBe("Message 101");
+    expect(texts.at(-1)).toBe("Message 350");
+    expect(texts).toHaveLength(250);
+    expect(
+      screen.getByRole("button", { name: "50 new messages" }),
+    ).toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "50 new messages" }),
+    );
+
+    expect(shownTexts()).toHaveLength(SHOWN_MESSAGES);
+    expect(shownTexts()[0]).toBe("Message 151");
+  });
+
+  it("counts what arrived by order, not by how many are kept", () => {
+    const { rerender } = render(
+      <ChatPanel {...props} messages={messages(1, 300)} />,
+    );
+    const log = screen.getByRole("log", { name: "Chat messages" });
+    Object.defineProperty(log, "scrollHeight", { get: () => 5000 });
+    Object.defineProperty(log, "clientHeight", { get: () => 300 });
+    log.scrollTop = 100;
+    fireEvent.scroll(log);
+
+    // As many as before, all newer: the oldest were let go.
+    rerender(<ChatPanel {...props} messages={messages(11, 310)} />);
+
+    expect(
+      screen.getByRole("button", { name: "10 new messages" }),
+    ).toBeInTheDocument();
+  });
+
+  it("can be scrolled from the keyboard", () => {
+    render(<ChatPanel {...props} messages={messages(1, 3)} />);
+
+    expect(screen.getByRole("log", { name: "Chat messages" })).toHaveAttribute(
+      "tabindex",
+      "0",
+    );
+  });
+
+  it("has a height of its own, or the height its panel leaves, never the messages'", () => {
+    const { rerender } = render(
+      <ChatPanel {...props} messages={messages(1, 3)} />,
+    );
+    const log = screen.getByRole("log", { name: "Chat messages" });
+    expect(log).toHaveClass("h-96", "overflow-y-auto");
+    expect(log.className).not.toMatch(/max-h/);
+
+    rerender(<ChatPanel {...props} messages={messages(1, 3)} fill />);
+
+    expect(log).toHaveClass("h-full", "overflow-y-auto");
+    expect(log.parentElement).toHaveClass("min-h-0", "flex-1");
+  });
+});
+
 describe("QuestionsPanel", () => {
   const base = {
     author: { kind: "ATTENDEE" as const, name: "Ada" },
@@ -283,6 +379,16 @@ describe("QuestionsPanel", () => {
       screen.queryByRole("button", { name: "Vote for: Merged" }),
     ).toBeNull();
     expect(screen.getByText(/Merged with a similar question/)).toBeVisible();
+  });
+
+  it("scrolls its list under the form in a panel of fixed height", () => {
+    render(<QuestionsPanel questions={[]} onAsk={vi.fn()} fill />);
+
+    expect(screen.getByRole("list", { name: "Questions" })).toHaveClass(
+      "min-h-0",
+      "flex-1",
+      "overflow-y-auto",
+    );
   });
 
   it("asks, and keeps the text when the question was not stored", async () => {

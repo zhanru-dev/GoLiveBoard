@@ -199,7 +199,7 @@ export function WatchRoom({ info }: Readonly<{ info: WatchInfo }>) {
         </div>
         <aside
           aria-label="Chat and questions"
-          className="grid min-w-0 gap-3 rounded-lg border p-4 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto"
+          className="flex h-[min(36rem,80dvh)] min-w-0 flex-col gap-3 rounded-lg border p-4 lg:sticky lg:top-4 lg:h-[calc(100dvh-2rem)]"
         >
           <PanelTabs
             label="Chat and questions"
@@ -207,10 +207,12 @@ export function WatchRoom({ info }: Readonly<{ info: WatchInfo }>) {
               {
                 id: "chat",
                 label: "Chat",
-                count: chat.messages.length,
+                count: chat.count,
+                layout: "fill",
                 panel: (
                   <ErrorBoundary what="the chat">
                     <ChatPanel
+                      fill
                       messages={chat.messages}
                       pending={chat.pending}
                       onSend={chat.send}
@@ -225,9 +227,11 @@ export function WatchRoom({ info }: Readonly<{ info: WatchInfo }>) {
                 id: "questions",
                 label: "Q&A",
                 count: qa.questions.length,
+                layout: "fill",
                 panel: (
                   <ErrorBoundary what="the questions">
                     <QuestionsPanel
+                      fill
                       questions={qa.questions}
                       onAsk={ask}
                       onVote={(question) => void vote(question)}
