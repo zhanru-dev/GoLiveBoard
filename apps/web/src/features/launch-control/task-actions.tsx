@@ -146,7 +146,7 @@ function CriticalChecks({
           onShowSetting("runbook");
         }}
       >
-        View the full runbook
+        View the full checklist
       </Button>
     </div>
   );

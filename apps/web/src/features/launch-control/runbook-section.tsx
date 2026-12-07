@@ -241,7 +241,7 @@ export function TaskDetails({
   timeZone,
 }: Readonly<{ task: RunbookTask; timeZone: string }>) {
   const parts = [
-    task.owner === null ? null : `Owner: ${task.owner.name}`,
+    task.owner === null ? null : `Assigned to ${task.owner.name}`,
     task.dueAt === null ? null : `Due ${formatInZone(task.dueAt, timeZone)}`,
     task.completedBy === null ? null : `Done by ${task.completedBy.name}`,
   ].filter((part) => part !== null);

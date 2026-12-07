@@ -404,9 +404,9 @@ describe("LaunchControlPage", () => {
       await openSettings();
       const user = userEvent.setup();
 
-      const details = await screen.findByText(/Owner: Grace Hopper/);
+      const details = await screen.findByText(/Assigned to Grace Hopper/);
       expect(details).toHaveTextContent(
-        "Owner: Grace Hopper · Due Tue, 1 Dec 2026, 17:00 GMT",
+        "Assigned to Grace Hopper · Due Tue, 1 Dec 2026, 17:00 GMT",
       );
       await user.click(
         screen.getByRole("button", { name: "Edit Rehearse the opening" }),
@@ -1402,7 +1402,7 @@ describe("LaunchControlPage", () => {
           .map((item) => item.textContent),
       ).toEqual(["Rehearse the opening"]);
       await userEvent.click(
-        within(now).getByRole("button", { name: "View the full runbook" }),
+        within(now).getByRole("button", { name: "View the full checklist" }),
       );
       expect(
         await screen.findByRole("heading", { name: "Checklist" }),

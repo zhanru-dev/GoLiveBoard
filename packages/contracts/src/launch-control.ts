@@ -33,7 +33,7 @@ export type RunbookTask = z.infer<typeof RunbookTask>;
 const TaskTitle = z
   .string()
   .trim()
-  .min(1, { error: "Enter what needs doing" })
+  .min(1, { error: "Enter what needs checking" })
   .max(TASK_TITLE_MAX_LENGTH);
 
 /** New tasks go to the end of the runbook. */
