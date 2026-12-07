@@ -163,7 +163,7 @@ export const EVIDENCE: readonly Evidence[] = [
   {
     title: "A real live stream",
     detail:
-      "On the live site, watched on a phone: the encoder cut, an incident in 72 s, resolved 40 s after it came back.",
+      "On the live site, watched on a phone: the encoder cut, an incident within about a minute, resolved within a minute of it coming back.",
     path: "docs/acceptance/2026-12-07-real-live-stream.md",
   },
   {
