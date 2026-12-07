@@ -37,6 +37,22 @@ export const StreamCheck = z.object({
 export type StreamCheck = z.infer<typeof StreamCheck>;
 
 export const StreamCheckPage = pageOf(StreamCheck);
+
+/**
+ * `GET /events/:id/stream/after-end` (#11): once the event has completed,
+ * whether its stream is still running at the provider, which may still be
+ * billing for it. Checked for 30 minutes after the end.
+ */
+export const StreamAfterEnd = z.object({
+  state: z.enum(["NONE", "CHECKING", "STILL_LIVE", "STOPPED"]),
+  /** The stream checked, to name its provider and where to stop it. */
+  url: z.string().nullable(),
+  /** The latest check since the event completed. */
+  checkedAt: z.iso.datetime().nullable(),
+  /** Until when the stream is checked after the end. */
+  checkingUntil: z.iso.datetime().nullable(),
+});
+export type StreamAfterEnd = z.infer<typeof StreamAfterEnd>;
 export type StreamCheckPage = z.infer<typeof StreamCheckPage>;
 
 export const IncidentKind = z.enum(["STREAM_UNREACHABLE"]);

@@ -6,6 +6,7 @@ import {
   CheckStreamJob,
   Incident,
   Readiness,
+  StreamAfterEnd,
   StreamCheckPage,
 } from "@goliveboard/contracts";
 import { type Queue } from "bullmq";
@@ -486,6 +487,105 @@ describe("stream checks and incidents (FR-ST-2)", () => {
         httpStatus: 404,
         failure: "Variant playlist: HTTP 404",
       });
+    });
+  });
+
+  describe("after the end: a stream left running (#11)", () => {
+    beforeEach(async () => {
+      owner = await api.newOwner();
+    });
+
+    afterEach(() => {
+      stream.behaviour = "OK";
+      stream.media = "LIVE";
+    });
+
+    /** Completed now, as the lifecycle would leave it. */
+    async function completedEvent() {
+      const event = await monitoredEvent();
+      await database.query(
+        "UPDATE events SET status = 'COMPLETED', completed_at = $2 WHERE id = $1",
+        [event.id, clock.now()],
+      );
+      return event;
+    }
+
+    const afterEnd = async (eventId: string) =>
+      StreamAfterEnd.parse(
+        (await api.get(owner, `/events/${eventId}/stream/after-end`)).body,
+      );
+
+    it("says whether the stream still runs, and opens no incident when it stops", async () => {
+      const event = await completedEvent();
+      expect(await afterEnd(event.id)).toMatchObject({
+        state: "CHECKING",
+        url: stream.url(),
+        checkedAt: null,
+      });
+
+      await checkNow(event.id);
+      expect((await afterEnd(event.id)).state).toBe("STILL_LIVE");
+
+      // Stopped at the encoder: what should happen, not an incident.
+      stream.media = "FROZEN";
+      await checkNow(event.id);
+      expect((await checkNow(event.id)).incident).toBe("NONE");
+      expect((await afterEnd(event.id)).state).toBe("STOPPED");
+      expect(await incidents(event.id)).toEqual([]);
+    });
+
+    it("says nothing of a recording, which nobody streams", async () => {
+      stream.media = "RECORDING";
+      const event = await completedEvent();
+
+      await checkNow(event.id);
+
+      expect((await afterEnd(event.id)).state).toBe("NONE");
+    });
+
+    it("says nothing before the event has completed", async () => {
+      const event = await monitoredEvent();
+
+      expect(await afterEnd(event.id)).toEqual({
+        state: "NONE",
+        url: stream.url(),
+        checkedAt: null,
+        checkingUntil: null,
+      });
+    });
+
+    it("is scheduled for 30 minutes after the end, and no longer", async () => {
+      const scheduledOwner = await api.newOwner("after-end");
+      const event = await createEvent(api, scheduledOwner);
+      await api.send(scheduledOwner, "put", `/events/${event.id}/stream`, {
+        url: stream.url(),
+      });
+      await database.query(
+        "UPDATE events SET stream_url = NULL WHERE id <> $1 AND status = 'COMPLETED'",
+        [event.id],
+      );
+      const scheduler = worker.get(StreamCheckScheduler);
+      const due = async (minutesAgo: number) => {
+        await database.query(
+          "UPDATE events SET status = 'COMPLETED', completed_at = $2 WHERE id = $1",
+          [
+            event.id,
+            new Date(clock.now().getTime() - minutesAgo * 60 * SECOND),
+          ],
+        );
+        const queue = worker
+          .get<ReadonlyMap<QueueName, Queue>>(QUEUES)
+          .get("stream-checks");
+        await queue?.drain();
+        await scheduler.scheduleDueChecks();
+        const jobs = ((await queue?.getJobs(["waiting"])) ?? []).map((job) =>
+          CheckStreamJob.parse(job.data),
+        );
+        return jobs.some((job) => job.eventId === event.id);
+      };
+
+      expect(await due(10)).toBe(true);
+      expect(await due(31)).toBe(false);
     });
   });
 

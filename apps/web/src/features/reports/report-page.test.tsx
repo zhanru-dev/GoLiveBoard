@@ -9,6 +9,7 @@ import { OWNER, renderScreen } from "@/testing/render";
 import { server } from "@/testing/server";
 
 import { ReportPage } from "./report-page";
+import { AFTER_END_POLL_MS } from "./stream-after-end";
 
 const EVENT_ID = "0195f0a0-0000-7000-8000-0000000000e0";
 
@@ -176,5 +177,66 @@ describe("ReportPage", () => {
     await expect.poll(() => clicked).toEqual(["report-launch-ab12.csv"]);
     expect(await saved[0]?.text()).toBe("metric,value\r\n");
     click.mockRestore();
+  });
+
+  describe("a stream left running after the end (#11)", () => {
+    const MUX = "https://stream.mux.com/abc123.m3u8";
+
+    function serveAfterEnd(...states: object[]) {
+      let call = 0;
+      server.use(
+        http.get(`*/api/v1/events/${EVENT_ID}/report`, () =>
+          HttpResponse.json(REPORT),
+        ),
+        http.get(`*/api/v1/events/${EVENT_ID}/stream/after-end`, () => {
+          const state = states[Math.min(call, states.length - 1)];
+          call += 1;
+          return HttpResponse.json({
+            url: MUX,
+            checkedAt: "2026-12-01T17:04:00.000Z",
+            checkingUntil: "2026-12-01T17:33:05.000Z",
+            ...state,
+          });
+        }),
+      );
+    }
+
+    it("says the stream is still live at the provider, with where to stop it, until it has stopped", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        serveAfterEnd({ state: "STILL_LIVE" }, { state: "STOPPED" });
+        renderScreen(<ReportPage eventId={EVENT_ID} />, OWNER);
+
+        expect(
+          await screen.findByText(
+            "Your stream is still live at Mux (checked at 17:04).",
+          ),
+        ).toBeVisible();
+        expect(
+          screen.getByText(/Mux may still be billing for it/),
+        ).toBeVisible();
+        expect(
+          screen.getByRole("link", { name: /Stop the stream at Mux/ }),
+        ).toHaveAttribute("href", "https://dashboard.mux.com");
+
+        await vi.advanceTimersByTimeAsync(AFTER_END_POLL_MS);
+
+        expect(
+          await screen.findByText(/The stream has stopped at Mux/),
+        ).toBeVisible();
+        expect(screen.queryByText(/still live at Mux/)).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("says nothing while there is nothing to say", async () => {
+      serveAfterEnd({ state: "CHECKING", checkedAt: null });
+      renderScreen(<ReportPage eventId={EVENT_ID} />, OWNER);
+
+      await screen.findByRole("region", { name: "Polls" });
+      expect(screen.queryByText(/still live/)).toBeNull();
+      expect(screen.queryByText(/has stopped/)).toBeNull();
+    });
   });
 });

@@ -1773,6 +1773,51 @@
         }
       }
     },
+    "/events/{eventId}/stream/after-end": {
+      "get": {
+        "operationId": "getStreamAfterEnd",
+        "tags": [
+          "Stream"
+        ],
+        "summary": "Whether a completed event's stream is still running at the provider",
+        "description": "Any member of the workspace.",
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "x-required-role": "ANALYST",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamAfterEnd"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/events/{eventId}/stream/checks": {
       "get": {
         "operationId": "listStreamChecks",
@@ -8267,6 +8312,55 @@
           "remindersOptIn",
           "registeredAt",
           "verifiedAt"
+        ],
+        "additionalProperties": false
+      },
+      "StreamAfterEnd": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "CHECKING",
+              "STILL_LIVE",
+              "STOPPED"
+            ]
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "checkedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "checkingUntil": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "state",
+          "url",
+          "checkedAt",
+          "checkingUntil"
         ],
         "additionalProperties": false
       },

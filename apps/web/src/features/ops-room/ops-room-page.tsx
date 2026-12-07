@@ -33,6 +33,7 @@ import {
   transitionLabel,
 } from "../events/event-status";
 import { ConfirmTransition } from "../launch-control/confirm-transition";
+import { StopStreamNote } from "../launch-control/stop-stream";
 import { CONFIRM } from "../launch-control/event-header";
 import { LiveDesk } from "../launch-control/live-section";
 import { useReadiness } from "../launch-control/readiness-panel";
@@ -415,6 +416,11 @@ function MainMove({
       label={label}
       variant="default"
       disabled={move.isPending}
+      note={
+        to === "COMPLETED" ? (
+          <StopStreamNote streamUrl={event.streamUrl} />
+        ) : undefined
+      }
       onConfirm={() => {
         move.to(to);
       }}

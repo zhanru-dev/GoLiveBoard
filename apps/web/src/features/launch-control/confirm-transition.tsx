@@ -1,5 +1,7 @@
 "use client";
 
+import type { ReactNode } from "react";
+
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,6 +22,7 @@ export function ConfirmTransition({
   onConfirm,
   variant = "outline",
   description = "This cannot be undone.",
+  note,
 }: Readonly<{
   label: string;
   disabled: boolean;
@@ -27,6 +30,8 @@ export function ConfirmTransition({
   variant?: "outline" | "default";
   /** What confirming does, shown in the dialog. */
   description?: string;
+  /** What else to know before confirming, below the description. */
+  note?: ReactNode;
 }>) {
   return (
     <AlertDialog>
@@ -40,6 +45,7 @@ export function ConfirmTransition({
           <AlertDialogTitle>{label}?</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
+        {note}
         <AlertDialogFooter>
           <AlertDialogCancel>Keep it</AlertDialogCancel>
           <AlertDialogAction onClick={onConfirm}>{label}</AlertDialogAction>

@@ -396,8 +396,15 @@ describe("OpsRoomPage", () => {
       await user.click(
         await screen.findByRole("button", { name: "Complete event" }),
       );
-      // Ending the event asks first (Launch Control's ConfirmTransition).
+      // Ending the event asks first (Launch Control's ConfirmTransition),
+      // saying the stream keeps running at the provider (#11).
       const dialog = await screen.findByRole("alertdialog");
+      expect(dialog).toHaveTextContent(
+        "Your encoder keeps sending the stream to your streaming provider, which may keep billing for it, until you stop it there.",
+      );
+      expect(dialog).toHaveTextContent(
+        "Stop it in your encoder, or in your provider's dashboard.",
+      );
       expect(moves).toEqual([]);
       await user.click(
         within(dialog).getByRole("button", { name: "Complete event" }),

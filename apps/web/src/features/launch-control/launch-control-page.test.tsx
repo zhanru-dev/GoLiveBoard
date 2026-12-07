@@ -1509,6 +1509,42 @@ describe("LaunchControlPage", () => {
       ).toBeNull();
     });
 
+    it("says, before completing, that the stream keeps running at the provider, and where to stop it (#11)", async () => {
+      serveEvent(
+        anEvent({
+          status: "LIVE",
+          streamUrl: "https://stream.mux.com/abc123.m3u8",
+          allowedTransitions: ["COMPLETED"],
+        }),
+        aReadiness({
+          steps: [],
+          task: {
+            kind: "COMPLETE_EVENT",
+            title: "Complete the event",
+            reason: "It ended at 18:00.",
+            outcome: "Its report is ready.",
+            canAct: true,
+            section: null,
+            waiting: null,
+          },
+        }),
+      );
+      renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+      const user = userEvent.setup();
+
+      await user.click(
+        within(await card()).getByRole("button", { name: "Complete event" }),
+      );
+
+      const dialog = await screen.findByRole("alertdialog");
+      expect(dialog).toHaveTextContent(
+        "Your encoder keeps sending the stream to Mux, which may keep billing for it, until you stop it there.",
+      );
+      expect(
+        within(dialog).getByRole("link", { name: /Stop the stream at Mux/ }),
+      ).toHaveAttribute("href", "https://dashboard.mux.com");
+    });
+
     it("sends a link to live chat and Q&A to the operations room", async () => {
       window.location.hash = "#live-interaction";
       try {

@@ -121,7 +121,12 @@ export class StreamMonitor {
       }
       return {
         recorded: true,
-        incident: await this.updateIncident(tx, eventId, url, checkedAt),
+        // After the end a stream that stops is what should happen: the
+        // checks only say whether it did (stream-after-end.ts).
+        incident:
+          locked.status === "COMPLETED"
+            ? "NONE"
+            : await this.updateIncident(tx, eventId, url, checkedAt),
       };
     });
     describeSpan({

@@ -28,6 +28,7 @@ import { buttonVariants } from "@/components/ui/button-variants";
 
 import { transitionLabel } from "../events/event-status";
 import { ConfirmTransition } from "./confirm-transition";
+import { StopStreamNote } from "./stop-stream";
 import { CONFIRM } from "./event-header";
 import { SECTION_IDS } from "./readiness-panel";
 import type { Move } from "./use-move";
@@ -275,6 +276,11 @@ function Action({
             label={label}
             variant="default"
             disabled={move.isPending}
+            note={
+              to === "COMPLETED" ? (
+                <StopStreamNote streamUrl={event.streamUrl} />
+              ) : undefined
+            }
             onConfirm={() => {
               move.to(to);
             }}

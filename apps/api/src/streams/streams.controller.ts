@@ -11,6 +11,7 @@ import {
   Res,
 } from "@nestjs/common";
 import {
+  type StreamAfterEnd,
   type EventDetail,
   type Incident,
   PageQuery,
@@ -57,6 +58,14 @@ export class StreamsController {
     @Param("eventId", ParseUUIDPipe) eventId: string,
   ): Promise<void> {
     return this.streams.requestCheck(actor, eventId);
+  }
+
+  @Get("stream/after-end")
+  afterEnd(
+    @CurrentActor() actor: Actor,
+    @Param("eventId", ParseUUIDPipe) eventId: string,
+  ): Promise<StreamAfterEnd> {
+    return this.streams.afterEnd(actor, eventId);
   }
 
   @Get("incidents")
