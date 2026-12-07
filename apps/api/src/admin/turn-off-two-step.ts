@@ -13,7 +13,7 @@ import { WorkerModule } from "../worker/worker.module.js";
  * route for it. Prints the outcome, not to the logs.
  */
 const [email] = process.argv.slice(2);
-if (email === undefined || !email.includes("@")) {
+if (!email?.includes("@")) {
   process.stderr.write("Usage: turn-off-two-step.js <email>\n");
   process.exit(2);
 }

@@ -13,11 +13,11 @@ export async function turnOffTwoStep(
   email: string,
 ): Promise<boolean> {
   return prisma.$transaction(async (tx) => {
-    const user = await tx.user.findUnique({
-      where: { email },
-      select: { id: true, totpSecret: true },
+    const user = await tx.user.findFirst({
+      where: { email, totpSecret: { not: null } },
+      select: { id: true },
     });
-    if (user === null || user.totpSecret === null) {
+    if (user === null) {
       return false;
     }
     await tx.user.update({
