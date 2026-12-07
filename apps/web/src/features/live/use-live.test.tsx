@@ -12,6 +12,9 @@ import {
   orderQuestions,
   useChat,
   useQuestions,
+  type ChatStore,
+  KEEP_MESSAGES,
+  withMessage,
 } from "./use-live";
 
 const question = (id: string, changes: Partial<Question> = {}): Question => ({
@@ -151,6 +154,57 @@ describe("orderQuestions", () => {
       "Question 2",
       "Question 1",
     ]);
+  });
+});
+
+describe("withMessage: the chat kept in memory (the owner, December 2026)", () => {
+  const empty = { messages: new Map(), dropped: 0 };
+  const kept = (store: ChatStore) =>
+    [...store.messages.values()]
+      .map(({ sequence }) => sequence)
+      .sort((a, b) => a - b);
+
+  it("keeps the newest, and counts those let go", () => {
+    let store: ChatStore = empty;
+    for (const sequence of [1, 2, 3, 4, 5]) {
+      store = withMessage(store, message(sequence), 3);
+    }
+
+    expect(kept(store)).toEqual([3, 4, 5]);
+    expect(store.dropped).toBe(2);
+  });
+
+  it("changes a message it keeps, without letting another go", () => {
+    let store: ChatStore = empty;
+    for (const sequence of [1, 2, 3]) {
+      store = withMessage(store, message(sequence), 3);
+    }
+
+    store = withMessage(store, message(2, { body: "", deleted: true }), 3);
+
+    expect(kept(store)).toEqual([1, 2, 3]);
+    expect(store.messages.get(message(2).id)?.deleted).toBe(true);
+    expect(store.dropped).toBe(0);
+  });
+
+  it("does not bring back a message it let go when it changes", () => {
+    let store: ChatStore = empty;
+    for (const sequence of [1, 2, 3, 4]) {
+      store = withMessage(store, message(sequence), 3);
+    }
+
+    const after = withMessage(
+      store,
+      message(1, { body: "", deleted: true }),
+      3,
+    );
+
+    expect(after).toBe(store);
+    expect(kept(after)).toEqual([2, 3, 4]);
+  });
+
+  it("keeps a couple of thousand by default", () => {
+    expect(KEEP_MESSAGES).toBe(2_000);
   });
 });
 

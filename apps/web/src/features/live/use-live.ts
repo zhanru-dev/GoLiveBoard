@@ -76,6 +76,57 @@ export interface PendingMessage {
 }
 
 /**
+ * The newest messages kept in memory: enough for a reader who scrolled up
+ * for a while in a busy chat, and bounded for a long event (the owner,
+ * December 2026: at 20 messages a second an hour is 72,000).
+ */
+export const KEEP_MESSAGES = 2_000;
+
+/** The chat as kept: the newest messages by ID, and how many were let go. */
+export interface ChatStore {
+  readonly messages: ReadonlyMap<string, ChatMessage>;
+  readonly dropped: number;
+}
+
+/**
+ * The store with a new or changed message: past {@link KEEP_MESSAGES} the
+ * oldest goes. A change to a message already let go (a moderator deleting
+ * an old one) is not shown: it would come back at the top of the log.
+ */
+export function withMessage(
+  store: ChatStore,
+  message: ChatMessage,
+  keep = KEEP_MESSAGES,
+): ChatStore {
+  const known = store.messages.has(message.id);
+  if (!known && store.dropped > 0) {
+    let oldest = Infinity;
+    for (const each of store.messages.values()) {
+      oldest = Math.min(oldest, each.sequence);
+    }
+    if (message.sequence < oldest) {
+      return store;
+    }
+  }
+  const messages = new Map(store.messages).set(message.id, message);
+  if (messages.size <= keep) {
+    return { messages, dropped: store.dropped };
+  }
+  let oldestId: string | undefined;
+  let oldest = Infinity;
+  for (const [id, each] of messages) {
+    if (each.sequence < oldest) {
+      oldest = each.sequence;
+      oldestId = id;
+    }
+  }
+  if (oldestId !== undefined) {
+    messages.delete(oldestId);
+  }
+  return { messages, dropped: store.dropped + 1 };
+}
+
+/**
  * Live chat (FR-RN-2): the messages in order, each once, and sending with
  * retries that never duplicate (the same client message ID every time).
  */
@@ -84,9 +135,10 @@ export function useChat(
   slug: string,
   source: ChatSource,
 ) {
-  const [messages, setMessages] = useState<ReadonlyMap<string, ChatMessage>>(
-    new Map(),
-  );
+  const [store, setStore] = useState<ChatStore>({
+    messages: new Map(),
+    dropped: 0,
+  });
   const [pending, setPending] = useState<readonly PendingMessage[]>([]);
   const pendingRef = useRef(pending);
   useEffect(() => {
@@ -95,7 +147,7 @@ export function useChat(
   const sourceRef = useRef(source);
 
   const upsert = useCallback((message: ChatMessage) => {
-    setMessages((current) => new Map(current).set(message.id, message));
+    setStore((current) => withMessage(current, message));
   }, []);
 
   useEffect(() => {
@@ -106,7 +158,15 @@ export function useChat(
       channel: "CHAT",
       loadSnapshot: async () => {
         const page = await sourceRef.current.history();
-        setMessages(new Map(page.items.map((item) => [item.id, item])));
+        setStore(
+          page.items.reduce<ChatStore>(
+            (kept, item) => withMessage(kept, item),
+            {
+              messages: new Map<string, ChatMessage>(),
+              dropped: 0,
+            },
+          ),
+        );
         return page.latestSequence;
       },
       apply: (event) => {
@@ -196,10 +256,17 @@ export function useChat(
   );
 
   const ordered = useMemo(
-    () => [...messages.values()].sort((a, b) => a.sequence - b.sequence),
-    [messages],
+    () => [...store.messages.values()].sort((a, b) => a.sequence - b.sequence),
+    [store],
   );
-  return { messages: ordered, pending, send, retry };
+  return {
+    messages: ordered,
+    /** Every message this page has had, also those let go. */
+    count: store.messages.size + store.dropped,
+    pending,
+    send,
+    retry,
+  };
 }
 
 /** What Q&A needs from the API, for attendees or for staff. */

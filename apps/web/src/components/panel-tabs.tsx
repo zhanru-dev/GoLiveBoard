@@ -10,13 +10,21 @@ export interface PanelTab {
   /** What the count counts, said after it, e.g. "open". */
   readonly countLabel?: string;
   readonly panel: ReactNode;
+  /**
+   * "scroll" (the default): the panel scrolls in the space below the tabs.
+   * "fill": the panel takes that space and scrolls a part of itself, so a
+   * form stays in view (the chat's input under its messages).
+   */
+  readonly layout?: "scroll" | "fill";
 }
 
 /**
  * Tabs (WAI-ARIA tabs pattern: the arrow keys move between them). Every
  * panel stays mounted, so a half-written message, answer or poll survives
  * a switch. The panel beside the picture, in the operations room and on
- * the watch page (the owner's walkthrough, December 2026).
+ * the watch page (the owner's walkthrough, December 2026). It fills the
+ * height its container gives it, the same however much is said (the
+ * owner, December 2026: the chat grew taller with every message).
  */
 export function PanelTabs({
   label,
@@ -32,8 +40,12 @@ export function PanelTabs({
     }
   };
   return (
-    <div className="grid min-h-0 gap-3">
-      <div role="tablist" aria-label={label} className="flex gap-1 border-b">
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <div
+        role="tablist"
+        aria-label={label}
+        className="flex shrink-0 gap-1 border-b"
+      >
         {tabs.map((tab, index) => (
           <button
             key={tab.id}
@@ -81,7 +93,10 @@ export function PanelTabs({
           role="tabpanel"
           aria-labelledby={`${baseId}-tab-${tab.id}`}
           hidden={tab.id !== selected}
-          className="min-h-0"
+          className={cn(
+            "min-h-0 flex-1",
+            tab.layout === "fill" ? "flex flex-col" : "overflow-y-auto",
+          )}
         >
           {tab.panel}
         </div>

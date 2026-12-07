@@ -351,6 +351,7 @@ function LiveRoom({
       onDelete={canEdit ? setDeleting : undefined}
       disabledReason={chatClosedReason(canEdit, open)}
       titled={!tabbed}
+      fill={tabbed}
     />
   );
   const deleteDialog = (
@@ -404,7 +405,7 @@ function LiveRoom({
       mergedIntoId === null && (status === "PENDING" || status === "PUBLISHED"),
   ).length;
   return (
-    <div className="grid min-h-0 gap-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
       {reconnectingNote}
       <PanelTabs
         label="Chat, questions and polls"
@@ -412,7 +413,8 @@ function LiveRoom({
           {
             id: "chat",
             label: "Chat",
-            count: chat.messages.length,
+            count: chat.count,
+            layout: "fill",
             panel: chatPanel,
           },
           {

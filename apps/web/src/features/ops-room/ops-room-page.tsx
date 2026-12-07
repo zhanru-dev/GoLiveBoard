@@ -209,7 +209,7 @@ function Room({
         </div>
         <aside
           aria-label="Chat, questions and polls"
-          className="grid min-w-0 gap-3 self-start rounded-2xl border p-4 lg:sticky lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto"
+          className="flex h-[min(36rem,80dvh)] min-w-0 flex-col gap-3 self-start rounded-2xl border p-4 lg:sticky lg:top-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:h-[calc(100dvh-2rem)]"
         >
           {event === undefined ? (
             <p role="status">Loading chat and questions…</p>
