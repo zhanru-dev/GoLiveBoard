@@ -1,7 +1,7 @@
 /**
  * The example on the home page, "Autumn product launch", scored exactly as
  * readiness rule version 1 scores a real event (docs/03, section 3): an
- * interviewer will open the demo and compare. 12 runbook tasks, 9 done,
+ * interviewer will open the demo and compare. 12 checks, 9 ticked,
  * one critical task open; ticking it leaves 10 of 12 done.
  */
 export const PREVIEW_TASKS = 12;
@@ -39,7 +39,7 @@ export function previewReadiness(criticalDone: boolean): PreviewReadiness {
       blocking: false,
     },
     {
-      name: "Critical tasks",
+      name: "Critical checks",
       detail: criticalDone ? "done" : "1 open",
       // All or nothing, and a hard blocker while any is open.
       score: criticalDone ? 25 : 0,
@@ -54,7 +54,7 @@ export function previewReadiness(criticalDone: boolean): PreviewReadiness {
       blocking: false,
     },
     {
-      name: "All tasks done",
+      name: "All checks done",
       detail: `${String(tasksDone)} of ${String(PREVIEW_TASKS)}`,
       // In proportion, rounded down.
       score: Math.floor((10 * tasksDone) / PREVIEW_TASKS),

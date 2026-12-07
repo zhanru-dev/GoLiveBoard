@@ -226,7 +226,7 @@ const QUESTIONS: readonly (readonly [number, string, string | null])[] = [
   [
     88,
     "What does the readiness score actually measure?",
-    "The evidence that matters for going live: access, stream, critical tasks and the holding slate.",
+    "The evidence that matters for going live: access, stream, critical checks and the holding slate.",
   ],
   [
     104,

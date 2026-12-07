@@ -120,7 +120,7 @@ function Loaded({
     {
       key: "runbook",
       node: (
-        <ErrorBoundary what="the runbook">
+        <ErrorBoundary what="the checklist">
           <RunbookSection control={control} event={event} />
         </ErrorBoundary>
       ),
@@ -292,7 +292,7 @@ function Loaded({
               {(
                 [
                   ["readiness-heading", "Readiness"],
-                  ["runbook", "Runbook"],
+                  ["runbook", "Checklist"],
                   ["access-policy", "Registration"],
                   ["stream", "Video"],
                   ["holding-slate", "Waiting image"],

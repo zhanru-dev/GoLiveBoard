@@ -110,8 +110,8 @@ function CriticalChecks({
   return (
     <div className="grid gap-3">
       {none ? <NoCriticalChecks control={control} event={event} /> : null}
-      {tasks.isPending ? <p role="status">Loading the runbook…</p> : null}
-      {tasks.isError ? <p role="alert">Could not load the runbook.</p> : null}
+      {tasks.isPending ? <p role="status">Loading the checklist…</p> : null}
+      {tasks.isError ? <p role="alert">Could not load the checklist.</p> : null}
       {tasks.isSuccess && !none && open.length === 0 ? (
         <p className="text-sm">Every critical check is done.</p>
       ) : null}
@@ -146,7 +146,7 @@ function CriticalChecks({
           onShowSetting("runbook");
         }}
       >
-        View the full runbook
+        View the full checklist
       </Button>
     </div>
   );
@@ -180,7 +180,7 @@ function NoCriticalChecks({
         });
       }
     },
-    onSuccess: () => toast.success("The usual checks are in the runbook"),
+    onSuccess: () => toast.success("The usual checks are in the checklist"),
     onError,
     onSettled: () => control.refresh(),
   });

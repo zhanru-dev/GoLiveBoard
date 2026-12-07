@@ -34,7 +34,7 @@ export default function AuthLayout({
           <dl className="grid max-w-md gap-2.5 rounded-xl border border-ink-border bg-ink-panel p-4 text-sm">
             <Criterion name="Stream reachable" points="25/25" passed />
             <Criterion name="Access policy" points="20/20" passed />
-            <Criterion name="Critical tasks" points="0/25" passed={false} />
+            <Criterion name="Critical checks" points="0/25" passed={false} />
           </dl>
         </aside>
         <main className="flex flex-col justify-center px-6 py-10">

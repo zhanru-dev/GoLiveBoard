@@ -6,7 +6,7 @@ Status: agreed, November 2026; built in steps. Mockups: the Design canvas, page 
 
 1. **Guidance lives where the work is**, not in a tour people skip: empty states, a first-run checklist, one-line explanations on each section. A short tour is optional, never forced.
 2. **Every step says why and what next.** The product already knows: readiness criteria and next actions are a checklist per event; the lifecycle says what comes after.
-3. **Plain words first, terms explained once.** Holding slate, runbook, readiness, hard blocker: a short definition the first time they appear.
+3. **Plain words first, terms explained once.** Holding slate, checklist, readiness, hard blocker: a short definition the first time they appear.
 4. **The demo teaches by doing.** An interviewer gets a two-minute guided path through the real features.
 5. Accessible as everything else: keyboard, screen readers, reduced motion; dismissible and remembered.
 

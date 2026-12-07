@@ -49,7 +49,7 @@ export function AddTaskForm({
     setError("");
     setDueError(undefined);
     if (title.trim() === "") {
-      setError("Enter what needs doing.");
+      setError("Enter what needs checking.");
       return;
     }
     const fields = planFields(plan, timeZone);
@@ -70,7 +70,7 @@ export function AddTaskForm({
       <FormAlert message={error} />
       <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
         <FormField
-          label="New task"
+          label="New check"
           value={title}
           onChange={(event) => {
             setTitle(event.target.value);

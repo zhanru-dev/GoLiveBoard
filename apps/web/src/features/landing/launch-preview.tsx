@@ -108,7 +108,7 @@ export function LaunchPreview({ intro }: Readonly<{ intro: ReactNode }>) {
 
           <ul className="grid gap-1 px-5 pb-4 text-sm">
             {criteria.map((criterion) =>
-              criterion.name === "Critical tasks" ? (
+              criterion.name === "Critical checks" ? (
                 <li
                   key={criterion.name}
                   className={cn(
@@ -127,7 +127,7 @@ export function LaunchPreview({ intro }: Readonly<{ intro: ReactNode }>) {
                       className="size-4.5 cursor-pointer accent-success"
                     />
                     <span className="flex-1 font-semibold">
-                      Critical tasks{" "}
+                      Critical checks{" "}
                       <span className="font-normal text-muted-foreground">
                         · Confirm captions provider
                       </span>
@@ -256,7 +256,7 @@ function footNote(ready: boolean, blockers: number): string {
   }
   return blockers === 0
     ? "Every hard blocker passes."
-    : "Tick the critical task to clear the blocker.";
+    : "Tick the critical check to clear the blocker.";
 }
 
 function stageStyle(index: number, current: number, ready: boolean): string {

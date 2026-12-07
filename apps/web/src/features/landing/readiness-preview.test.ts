@@ -18,7 +18,7 @@ describe("previewReadiness", () => {
 
     expect(readiness).toMatchObject({ score: 98, blockers: 0 });
     expect(
-      readiness.criteria.find((c) => c.name === "All tasks done"),
+      readiness.criteria.find((c) => c.name === "All checks done"),
     ).toMatchObject({
       detail: "10 of 12",
       score: 8,

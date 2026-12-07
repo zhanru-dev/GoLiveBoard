@@ -293,7 +293,7 @@ test("a Manager prepares an event in Launch Control until only the stream blocks
 
   // A critical task, completed, in the runbook under All settings.
   await openAllSettings(page);
-  await page.getByLabel("New task").fill("Rehearse the opening");
+  await page.getByLabel("New check").fill("Rehearse the opening");
   await page.getByLabel("Critical").check();
   await page.getByRole("button", { name: "Add task" }).click();
   const done = page.getByRole("checkbox", {
@@ -303,7 +303,7 @@ test("a Manager prepares an event in Launch Control until only the stream blocks
   await done.click();
   await expect(done).toBeChecked();
   await expect(
-    readiness.getByText("All 1 critical tasks are done."),
+    readiness.getByText("All 1 critical checks are ticked."),
   ).toBeVisible();
 
   // Who may register.
@@ -391,7 +391,7 @@ test("on a phone, Launch Control shows the task, not every setting", async ({
   await expect(
     page.getByRole("region", { name: "What to do now" }),
   ).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Runbook" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Checklist" })).toHaveCount(0);
   const height = await page.evaluate(
     () => document.documentElement.scrollHeight,
   );

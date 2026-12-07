@@ -52,6 +52,8 @@ Readiness is a **pure function** of the event's current data: `assessReadiness(i
 | All runbook tasks done                                     | 10         | —                        |
 | Owner assigned and description written                     | 10         | —                        |
 
+Staff see the runbook as the event's **checklist**, and its tasks as **checks**: one name in Launch Control, readiness, the demo guide and the docs for people (the owner's walkthrough, December 2026, found three: "Runbook", "Finish the critical checks", "Critical tasks done"). The code, the API and the data keep "runbook" and "task".
+
 Scoring details in rule version 1: "All runbook tasks done" gives points in proportion to completed tasks, rounded down, and 0 for an empty runbook (an event with no plan is not ready); "Owner assigned and description written" gives 5 points for each; the other criteria are all or nothing, and a runbook without critical tasks passes "Critical runbook tasks done". Next actions list those that remove a hard blocker first, then by points gained, then in table order. A transition to `READY` or `LIVE` stores the rule version and score in its audit entry.
 
 Stream checks count only for the URL they checked: changing the stream URL makes the stream "not checked yet" until the new URL is checked. Setting the URL queues a check at once, and Managers can ask for one at any time, because scheduled checks start only an hour before the event while readiness needs a check under 5 minutes old.
