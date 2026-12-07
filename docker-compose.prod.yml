@@ -222,7 +222,7 @@ services:
       retries: 10
 
   valkey:
-    image: valkey/valkey:9.1.3-alpine
+    image: valkey/valkey:9.2.0-alpine
     healthcheck:
       test: ["CMD", "valkey-cli", "ping"]
       interval: 5s
@@ -234,7 +234,7 @@ services:
   # for Grafana Cloud. Grafana is at http://127.0.0.1:3037 (local only, no
   # sign-in). Alert emails go to Mailpit.
   lgtm:
-    image: grafana/otel-lgtm:0.41.0@sha256:2e3290657f2f2a256c7a9175f097424a3ac5b54840741ace433e108e109348b6
+    image: grafana/otel-lgtm:0.41.1@sha256:1b852b77d7bcadb7699bfe7c78a51d059dff85168de674728cf7abf4474645e5
     environment:
       OTELCOL_EXTRA_ARGS: --config=file:/goliveboard/otelcol-readiness.yaml
       GOLIVEBOARD_READINESS_URL: http://api:4301/api/v1/health/ready
@@ -259,7 +259,7 @@ services:
   # Catches email. Its inbox (http://127.0.0.1:8037) is published so the
   # end-to-end tests can read invitation links.
   mailpit:
-    image: axllent/mailpit:v1.33.1
+    image: axllent/mailpit:v1.34.0
     ports:
       - "127.0.0.1:${STACK_MAILPIT_UI_PORT:-8037}:8025"
     healthcheck:
@@ -269,7 +269,7 @@ services:
       retries: 10
 
   s3:
-    image: chrislusf/seaweedfs:4.54
+    image: chrislusf/seaweedfs:4.55
     command:
       - server
       - -s3
