@@ -9,6 +9,7 @@ import { recordAudit } from "../audit/audit.js";
 import type { Actor } from "../auth/actor.js";
 import { PRISMA } from "../database/prisma.js";
 import { lockWritableEvent } from "../events/event-lock.queries.js";
+import { isChecklistLocked } from "./domain/checklist-lock.js";
 import type { Prisma, PrismaClient } from "../generated/prisma/client.js";
 import { CLOCK, type Clock } from "../shared/clock.js";
 import { DomainError } from "../shared/domain/domain-error.js";
@@ -52,7 +53,7 @@ export class RunbookService {
    */
   async waiveCriticalChecks(actor: Actor, eventId: string): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
-      await lockWritableEvent(tx, actor.workspaceId, eventId);
+      await lockChecklist(tx, actor.workspaceId, eventId);
       const event = await tx.event.findUniqueOrThrow({
         where: { id: eventId },
         select: { criticalChecksWaivedAt: true },
@@ -86,7 +87,7 @@ export class RunbookService {
     input: CreateRunbookTaskRequest,
   ): Promise<RunbookTask> {
     return this.prisma.$transaction(async (tx) => {
-      await lockWritableEvent(tx, actor.workspaceId, eventId);
+      await lockChecklist(tx, actor.workspaceId, eventId);
       if (input.ownerUserId !== null) {
         await assertWorkspaceMember(
           tx,
@@ -197,7 +198,7 @@ export class RunbookService {
   ): Promise<RunbookTask[]> {
     return this.prisma.$transaction(async (tx) => {
       const task = await this.findTask(tx, actor, taskId);
-      await lockWritableEvent(tx, actor.workspaceId, task.eventId);
+      await lockChecklist(tx, actor.workspaceId, task.eventId);
       const tasks = await this.orderedTasks(tx, task.eventId);
       const order = moveAfter(
         tasks.map((candidate) => candidate.id),
@@ -253,7 +254,7 @@ export class RunbookService {
     expectedVersion: number,
   ): Promise<TaskRow> {
     const found = await this.findTask(tx, actor, taskId);
-    await lockWritableEvent(tx, actor.workspaceId, found.eventId);
+    await lockChecklist(tx, actor.workspaceId, found.eventId);
     // Read again under the lock: the task may have changed or gone meanwhile.
     const current = await this.findTask(tx, actor, taskId);
     if (current.version !== expectedVersion) {
@@ -301,4 +302,22 @@ function changedFields(
     before: Object.fromEntries(changed.map((field) => [field, before[field]])),
     after: Object.fromEntries(changed.map((field) => [field, after[field]])),
   };
+}
+
+/**
+ * The event's row lock, for a change to its checklist (#7, the owner's
+ * walkthrough, December 2026): once the event has gone live, the
+ * checklist is the record of what was confirmed before, and stays so.
+ *
+ * @throws DomainError NOT_FOUND, EVENT_ARCHIVED, or `CHECKLIST_LOCKED` (409)
+ */
+async function lockChecklist(
+  tx: Prisma.TransactionClient,
+  workspaceId: string,
+  eventId: string,
+): Promise<void> {
+  const event = await lockWritableEvent(tx, workspaceId, eventId);
+  if (isChecklistLocked(event.status)) {
+    throw new DomainError("CHECKLIST_LOCKED");
+  }
 }

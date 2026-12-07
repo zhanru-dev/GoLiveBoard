@@ -30,3 +30,5 @@ Status: agreed, November 2026; built in steps. Mockups: the Design canvas, page 
 ## Constraint found
 
 The demo refuses stream URLs (stream checks fetch whatever address is entered), so a demo event can never become Ready or Live. Proposal: allow one fixed, allowlisted public test stream in the demo, so the guided path can reach Ready and Live safely. Separate decision.
+
+- The owner's walkthrough (December 2026) also found that a tick looked like an automatic check and vanished from the card. A check is now a person confirming ("Confirmed by Grace, 17:45"), stays in the card to be unticked in place, and asks first only when unticking matters: a critical check of an event that is ready. Once the event has gone live, the checklist is the record of what was confirmed, and locked.

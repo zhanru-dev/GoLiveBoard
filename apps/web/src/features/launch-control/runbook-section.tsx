@@ -19,6 +19,7 @@ import { AddTaskForm } from "./add-task-form";
 import { Section } from "./section";
 import { TaskEditor } from "./task-editor";
 import type { LaunchControl } from "./use-launch-control";
+import { CheckTick, checklistLocked } from "./check-tick";
 
 const Tasks = z.array(RunbookTask);
 
@@ -61,6 +62,7 @@ export function RunbookSection({
     onSettled: () => control.refresh(),
   });
 
+  const locked = checklistLocked(event.status);
   return (
     <Section
       id="runbook"
@@ -68,6 +70,12 @@ export function RunbookSection({
       term="checklist"
       description="What to check before going live. Ticking a check records that someone confirmed it, since GoLiveBoard cannot check these itself. Mark the ones that must be done as critical: while one is open, the event cannot be marked ready."
     >
+      {locked ? (
+        <p className="text-sm text-muted-foreground">
+          The event has gone live: this is what was confirmed before it, and it
+          no longer changes.
+        </p>
+      ) : null}
       {tasks.isPending ? <p role="status">Loading the checklist…</p> : null}
       {tasks.isError ? <p role="alert">Could not load the checklist.</p> : null}
       {tasks.isSuccess && tasks.data.length === 0 ? (
@@ -89,15 +97,11 @@ export function RunbookSection({
                 key={task.id}
                 className="flex flex-wrap items-center gap-3 rounded-lg border p-3"
               >
-                <input
-                  type="checkbox"
-                  className="size-4"
-                  checked={task.status === "DONE"}
-                  disabled={!control.canEdit || toggle.isPending}
-                  aria-label={`${task.title} done`}
-                  onChange={() => {
-                    toggle.mutate(task);
-                  }}
+                <CheckTick
+                  control={control}
+                  event={event}
+                  task={task}
+                  toggle={toggle}
                 />
                 {editing === task.id ? (
                   <TaskEditor
@@ -121,7 +125,7 @@ export function RunbookSection({
                 {task.isCritical ? (
                   <Badge variant="destructive">Critical</Badge>
                 ) : null}
-                {control.canEdit && editing !== task.id ? (
+                {control.canEdit && !locked && editing !== task.id ? (
                   <div className="flex gap-1">
                     <Button
                       variant="ghost"
@@ -173,7 +177,7 @@ export function RunbookSection({
           })}
         </ol>
       ) : null}
-      {control.canEdit ? (
+      {control.canEdit && !locked ? (
         <AddTaskForm
           control={control}
           eventId={eventId}
@@ -243,7 +247,10 @@ export function TaskDetails({
   const parts = [
     task.owner === null ? null : `Assigned to ${task.owner.name}`,
     task.dueAt === null ? null : `Due ${formatInZone(task.dueAt, timeZone)}`,
-    task.completedBy === null ? null : `Done by ${task.completedBy.name}`,
+    // A tick is a person confirming, not the system checking (#7).
+    task.completedBy === null
+      ? null
+      : `Confirmed by ${task.completedBy.name}${task.completedAt === null ? "" : `, ${formatInZone(task.completedAt, timeZone)}`}`,
   ].filter((part) => part !== null);
   if (parts.length === 0) {
     return null;

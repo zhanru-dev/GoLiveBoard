@@ -64,6 +64,20 @@ const TASK = {
   version: 4,
 };
 
+/** A critical check someone has confirmed (#7). */
+const CONFIRMED = {
+  ...TASK,
+  id: "0195f0a0-0000-7000-8000-0000000000f3",
+  title: "Test the stream",
+  status: "DONE" as const,
+  position: 3,
+  completedAt: "2026-12-01T16:45:00.000Z",
+  completedBy: {
+    userId: "0195f0a0-0000-7000-8000-000000000002",
+    name: "Grace Hopper",
+  },
+};
+
 const MARK_READY = {
   kind: "MARK_READY",
   title: "Mark the event ready",
@@ -1354,14 +1368,14 @@ describe("LaunchControlPage", () => {
       ).toBeVisible();
     });
 
-    it("hands over only the critical checks still open", async () => {
+    it("hands over the critical checks, keeping a ticked one with who confirmed it (#7)", async () => {
       serveEvent(
         anEvent(),
         aReadiness({
           task: {
             kind: "FINISH_CRITICAL_TASKS",
             title: "Finish the critical checks",
-            reason: "1 of 2 critical tasks are open.",
+            reason: "1 of 2 critical checks are open.",
             outcome: "Tick each one off as it is done.",
             canAct: true,
             section: "RUNBOOK",
@@ -1369,6 +1383,7 @@ describe("LaunchControlPage", () => {
           },
         }),
       );
+      const patched: unknown[] = [];
       server.use(
         http.get(`*/api/v1/events/${EVENT_ID}/runbook-tasks`, () =>
           HttpResponse.json([
@@ -1380,34 +1395,146 @@ describe("LaunchControlPage", () => {
               isCritical: false,
               position: 2,
             },
-            {
-              ...TASK,
-              id: "0195f0a0-0000-7000-8000-0000000000f3",
-              title: "Test the stream",
-              status: "DONE",
-              position: 3,
-            },
+            CONFIRMED,
           ]),
+        ),
+        http.patch(
+          `*/api/v1/runbook-tasks/${CONFIRMED.id}`,
+          async ({ request }) => {
+            patched.push(await request.json());
+            return HttpResponse.json({ ...CONFIRMED, status: "TODO" });
+          },
         ),
       );
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+      const user = userEvent.setup();
 
       const now = await card();
-      const open = await within(now).findByRole("list", {
-        name: "Open critical checks",
+      const checks = await within(now).findByRole("list", {
+        name: "Critical checks",
       });
       expect(
-        within(open)
+        within(checks)
           .getAllByRole("listitem")
           .map((item) => item.textContent),
-      ).toEqual(["Rehearse the opening"]);
-      await userEvent.click(
+      ).toEqual([
+        "Rehearse the opening",
+        "Test the streamConfirmed by Grace Hopper, Tue, 1 Dec 2026, 16:45 GMT",
+      ]);
+      const ticked = within(checks).getByRole("checkbox", {
+        name: "Test the stream done",
+      });
+      expect(ticked).toBeChecked();
+
+      // While preparing, a tick put back costs nothing: no question.
+      await user.click(ticked);
+      await vi.waitFor(() => {
+        expect(patched).toEqual([{ status: "TODO" }]);
+      });
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+
+      await user.click(
         within(now).getByRole("button", { name: "View the full checklist" }),
       );
       expect(
         await screen.findByRole("heading", { name: "Checklist" }),
       ).toBeVisible();
       expect(screen.getByText("Book the caterers")).toBeVisible();
+    });
+
+    it("asks before reopening a critical check of an event that is ready (#7)", async () => {
+      serveEvent(anEvent({ status: "READY" }), aReadiness({ steps: [] }));
+      const patched: unknown[] = [];
+      const ORDINARY = {
+        ...CONFIRMED,
+        id: "0195f0a0-0000-7000-8000-0000000000f4",
+        title: "Book the caterers",
+        isCritical: false,
+        position: 4,
+      };
+      const ordinary: unknown[] = [];
+      server.use(
+        http.get(`*/api/v1/events/${EVENT_ID}/runbook-tasks`, () =>
+          HttpResponse.json([CONFIRMED, ORDINARY]),
+        ),
+        http.patch(
+          `*/api/v1/runbook-tasks/${ORDINARY.id}`,
+          async ({ request }) => {
+            ordinary.push(await request.json());
+            return HttpResponse.json({ ...ORDINARY, status: "TODO" });
+          },
+        ),
+        http.patch(
+          `*/api/v1/runbook-tasks/${CONFIRMED.id}`,
+          async ({ request }) => {
+            patched.push(await request.json());
+            return HttpResponse.json({ ...CONFIRMED, status: "TODO" });
+          },
+        ),
+      );
+      renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+      const user = userEvent.setup();
+      await openSettings();
+      const tick = await screen.findByRole("checkbox", {
+        name: "Test the stream done",
+      });
+
+      await user.click(tick);
+      const dialog = await screen.findByRole("alertdialog");
+      expect(dialog).toHaveTextContent("Reopen “Test the stream”?");
+      expect(dialog).toHaveTextContent(/cannot go live/);
+      await user.click(
+        within(dialog).getByRole("button", { name: "Keep it ticked" }),
+      );
+      expect(patched).toEqual([]);
+      expect(tick).toBeChecked();
+
+      await user.click(tick);
+      await user.click(
+        within(await screen.findByRole("alertdialog")).getByRole("button", {
+          name: "Reopen",
+        }),
+      );
+      await vi.waitFor(() => {
+        expect(patched).toEqual([{ status: "TODO" }]);
+      });
+
+      // An ordinary check blocks nothing: no question.
+      await user.click(
+        screen.getByRole("checkbox", { name: "Book the caterers done" }),
+      );
+      await vi.waitFor(() => {
+        expect(ordinary).toEqual([{ status: "TODO" }]);
+      });
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+
+    it("keeps the checklist as it was once the event has gone live (#7)", async () => {
+      serveEvent(
+        anEvent({ status: "LIVE", allowedTransitions: ["COMPLETED"] }),
+        aReadiness({ steps: [] }),
+      );
+      server.use(
+        http.get(`*/api/v1/events/${EVENT_ID}/runbook-tasks`, () =>
+          HttpResponse.json([TASK, CONFIRMED]),
+        ),
+      );
+      renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+      await openSettings();
+
+      expect(
+        await screen.findByText(/this is what was confirmed before it/),
+      ).toBeVisible();
+      expect(
+        screen.getByRole("checkbox", { name: "Rehearse the opening done" }),
+      ).toBeDisabled();
+      expect(
+        screen.getByRole("checkbox", { name: "Test the stream done" }),
+      ).toBeDisabled();
+      expect(screen.queryByLabelText("New check")).toBeNull();
+      expect(
+        screen.queryByRole("button", { name: "Edit Rehearse the opening" }),
+      ).toBeNull();
     });
 
     it("keeps what was typed when the event moves on elsewhere, until the user lets it go", async () => {
