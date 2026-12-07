@@ -9,6 +9,8 @@ import { seedAttendee } from "../testing/audience-seed.js";
 import { createTestDatabase, type TestDatabase } from "../testing/database.js";
 import { CapturingMailer } from "../testing/fakes.js";
 import { createTestApp, createTestWorker } from "../testing/test-app.js";
+import { MAINTENANCE_JOBS } from "../queues/queues.js";
+import { MaintenanceConsumer } from "../worker/maintenance.consumer.js";
 import { ReminderSender } from "./reminder-sender.js";
 import { TimeChangeNotifier } from "./time-change-notices.js";
 
@@ -137,6 +139,21 @@ describe("a change of time (FR-EV-5)", () => {
       [event.id],
     );
     expect(entry?.after).toEqual({ recipients: 2, startsAt, endsAt });
+  });
+
+  it("goes out with the reminders, every minute", async () => {
+    const { owner, event } = await eventIn(72);
+    const { email } = await seedAttendee(database, event.id);
+
+    await change(owner, event.id, {
+      startsAt: hoursAhead(70),
+      notifyAttendees: true,
+    });
+    await worker
+      .get(MaintenanceConsumer)
+      .process({ name: MAINTENANCE_JOBS.reminders });
+
+    expect(subjects(email)).toEqual(["New time: Product launch"]);
   });
 
   it("tells nobody when not asked, or when the time did not change", async () => {

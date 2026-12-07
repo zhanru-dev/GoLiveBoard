@@ -10,13 +10,22 @@ interface MessageSummary {
 
 /**
  * The text of the newest email sent to an address, read from Mailpit's API.
- * Polls briefly: the API sends email after answering the request.
+ * Polls briefly: the API sends email after answering the request. With a
+ * subject, the newest email with that subject, polled for as long as asked:
+ * the worker sends some email on a schedule.
  */
-export async function latestEmailTo(address: string): Promise<string> {
+export async function latestEmailTo(
+  address: string,
+  { subject, timeout = 10_000 }: { subject?: string; timeout?: number } = {},
+): Promise<string> {
   let text = "";
+  const query =
+    subject === undefined
+      ? `to:"${address}"`
+      : `to:"${address}" subject:"${subject}"`;
   await expect(async () => {
     const search = await fetch(
-      `${MAILPIT_URL}/api/v1/search?query=${encodeURIComponent(`to:"${address}"`)}`,
+      `${MAILPIT_URL}/api/v1/search?query=${encodeURIComponent(query)}`,
     );
     const { messages } = (await search.json()) as {
       messages: MessageSummary[];
@@ -27,7 +36,7 @@ export async function latestEmailTo(address: string): Promise<string> {
       `${MAILPIT_URL}/api/v1/message/${newest?.ID ?? ""}`,
     );
     ({ Text: text } = (await message.json()) as { Text: string });
-  }).toPass({ timeout: 10_000 });
+  }).toPass({ timeout });
   return text;
 }
 
