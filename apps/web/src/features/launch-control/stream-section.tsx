@@ -112,24 +112,29 @@ function StreamUrlForm({
   onDirtyChange?: (dirty: boolean) => void;
 }>) {
   const [url, setUrl] = useState(event.streamUrl ?? demoStreamUrl ?? "");
+  const [backup, setBackup] = useState(event.backupStreamUrl ?? "");
   // What is stored: clean at once after a save, before the event reloads.
   const [saved, setSaved] = useState(event.streamUrl ?? demoStreamUrl ?? "");
-  useReportDirty(url !== saved, onDirtyChange);
+  const [savedBackup, setSavedBackup] = useState(event.backupStreamUrl ?? "");
+  useReportDirty(url !== saved || backup !== savedBackup, onDirtyChange);
   // A check already under way: asking again would only queue another.
   const waiting = useReadiness(control, event.id).data?.task.waiting;
   const checking = waiting !== undefined && waiting !== null && !waiting.stuck;
   const [error, setError] = useState("");
   const testStreamUrl = useTestStream();
   const save = useMutation({
-    mutationFn: (link: string) =>
+    mutationFn: (links: { url: string; backupUrl?: string | null }) =>
       api(`/events/${event.id}/stream`, {
         method: "PUT",
-        body: { url: link },
+        body: links,
         schema: EventDetail,
         workspaceId: control.workspaceId,
       }),
-    onSuccess: (_, link) => {
-      setSaved(link);
+    onSuccess: (_, links) => {
+      setSaved(links.url);
+      if (links.backupUrl !== undefined) {
+        setSavedBackup(links.backupUrl ?? "");
+      }
       toast.success("Stream URL saved; checking it now");
     },
     onError: (failure) => {
@@ -157,7 +162,12 @@ function StreamUrlForm({
   function submit(formEvent: SubmitEvent<HTMLFormElement>) {
     formEvent.preventDefault();
     setError("");
-    save.mutate(url);
+    // The demo has no backup field: its links are left as they are.
+    save.mutate(
+      demoStreamUrl === undefined
+        ? { url, backupUrl: backup.trim() === "" ? null : backup.trim() }
+        : { url },
+    );
   }
 
   return (
@@ -172,6 +182,18 @@ function StreamUrlForm({
           value={url}
           onChange={(changeEvent) => {
             setUrl(changeEvent.target.value);
+          }}
+        />
+      ) : null}
+      {demoStreamUrl === undefined ? (
+        <FormField
+          label="Backup playback link (optional)"
+          type="url"
+          placeholder="https://backup.example.com/live/index.m3u8"
+          hint="A second stream of the same broadcast, if your provider runs one. GoLiveBoard checks it beside the main one. Leave it empty if you have none."
+          value={backup}
+          onChange={(changeEvent) => {
+            setBackup(changeEvent.target.value);
           }}
         />
       ) : null}
@@ -196,7 +218,7 @@ function StreamUrlForm({
             onClick={() => {
               setError("");
               setUrl(testStreamUrl);
-              save.mutate(testStreamUrl);
+              save.mutate({ url: testStreamUrl });
             }}
           >
             Try a test stream
@@ -330,6 +352,7 @@ function RecentChecks({
         {checks.data?.items.map((item) => (
           <li key={item.id}>
             {formatInZone(item.checkedAt, event.timeZone)}:{" "}
+            {item.role === "BACKUP" ? "backup, " : ""}
             {item.ok
               ? `reachable (HTTP ${String(item.httpStatus)}, ${String(item.latencyMs)} ms)`
               : `failed: ${item.failure ?? "unknown"}`}

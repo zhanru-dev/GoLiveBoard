@@ -31,6 +31,7 @@ export interface EventState {
   readonly status: EventStatus;
   readonly onHold: boolean;
   readonly checkedAt: string | null;
+  readonly backupCheckedAt: string | null;
   readonly incidents: readonly Incident[];
 }
 
@@ -65,17 +66,19 @@ export class LiveOpsService {
     if (event === null) {
       throw new DomainError("NOT_FOUND");
     }
-    const [stream, audience, rates, incidents, moments] = await Promise.all([
-      this.streamStatus(eventId),
-      this.audienceWithSeries(eventId, event.startsAt, event.endsAt, now),
-      this.rates(eventId, now),
-      this.incidents(eventId),
-      this.prisma.auditEntry.findMany({
-        where: { eventId, action: { in: [...TIMELINE_ACTIONS] } },
-        select: { action: true, createdAt: true, before: true, after: true },
-        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-      }),
-    ]);
+    const [stream, backupStream, audience, rates, incidents, moments] =
+      await Promise.all([
+        this.streamStatus(eventId),
+        this.backupStreamStatus(eventId),
+        this.audienceWithSeries(eventId, event.startsAt, event.endsAt, now),
+        this.rates(eventId, now),
+        this.incidents(eventId),
+        this.prisma.auditEntry.findMany({
+          where: { eventId, action: { in: [...TIMELINE_ACTIONS] } },
+          select: { action: true, createdAt: true, before: true, after: true },
+          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        }),
+      ]);
     const timeline: LiveOpsMoment[] = [
       ...moments.flatMap((entry): LiveOpsMoment[] => {
         if (entry.action !== "event.transitioned") {
@@ -134,6 +137,7 @@ export class LiveOpsService {
         expectedAttendance: event.expectedAttendance,
       },
       stream,
+      backupStream,
       audience,
       rates,
       incidents: incidents
@@ -152,12 +156,13 @@ export class LiveOpsService {
     workspaceId: string,
     eventId: string,
   ): Promise<EventState | undefined> {
-    const [event, stream, incidents] = await Promise.all([
+    const [event, stream, backupStream, incidents] = await Promise.all([
       this.prisma.event.findFirst({
         where: { id: eventId, workspaceId },
         select: { status: true, onHoldSince: true },
       }),
       this.streamStatus(eventId),
+      this.backupStreamStatus(eventId),
       this.incidents(eventId),
     ]);
     if (event === null) {
@@ -167,24 +172,41 @@ export class LiveOpsService {
       status: event.status,
       onHold: isOnHold(event),
       checkedAt: stream?.checkedAt ?? null,
+      backupCheckedAt: backupStream?.checkedAt ?? null,
       incidents,
     };
   }
 
   async streamStatus(eventId: string): Promise<LiveOpsStreamStatus | null> {
     const check = await this.prisma.streamCheck.findFirst({
-      where: { eventId },
+      where: { eventId, role: "MAIN" },
       orderBy: [{ checkedAt: "desc" }, { id: "desc" }],
       select: { ok: true, checkedAt: true, latencyMs: true, failure: true },
     });
-    return check === null
-      ? null
-      : {
-          ok: check.ok,
-          checkedAt: check.checkedAt.toISOString(),
-          latencyMs: check.latencyMs,
-          failure: check.ok ? null : (check.failure ?? "No answer"),
-        };
+    return statusOf(check);
+  }
+
+  /**
+   * FR-ST-5: the latest check of the backup stream set now; null without
+   * one (a backup taken away leaves its old checks behind).
+   */
+  async backupStreamStatus(
+    eventId: string,
+  ): Promise<LiveOpsStreamStatus | null> {
+    const event = await this.prisma.event.findUnique({
+      where: { id: eventId },
+      select: { backupStreamUrl: true },
+    });
+    const url = event?.backupStreamUrl ?? null;
+    if (url === null) {
+      return null;
+    }
+    const check = await this.prisma.streamCheck.findFirst({
+      where: { eventId, role: "BACKUP", url },
+      orderBy: [{ checkedAt: "desc" }, { id: "desc" }],
+      select: { ok: true, checkedAt: true, latencyMs: true, failure: true },
+    });
+    return statusOf(check);
   }
 
   /**
@@ -270,4 +292,23 @@ export class LiveOpsService {
 
 function floorToMinute(date: Date): number {
   return date.getTime() - (date.getTime() % MINUTE_MS);
+}
+
+/** A stream check as the operations room shows it. */
+function statusOf(
+  check: {
+    ok: boolean;
+    checkedAt: Date;
+    latencyMs: number;
+    failure: string | null;
+  } | null,
+): LiveOpsStreamStatus | null {
+  return check === null
+    ? null
+    : {
+        ok: check.ok,
+        checkedAt: check.checkedAt.toISOString(),
+        latencyMs: check.latencyMs,
+        failure: check.ok ? null : (check.failure ?? "No answer"),
+      };
 }

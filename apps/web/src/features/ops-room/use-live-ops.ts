@@ -11,6 +11,7 @@ import { applyMessage, type StreamMessage } from "./live-ops-state";
 const EVENTS = [
   "snapshot",
   "stream.status",
+  "backup_stream.status",
   "audience.updated",
   "rates.updated",
   "incident.opened",

@@ -165,6 +165,30 @@ describe("OpsRoomPage", () => {
     expect(screen.queryByText("ON AIR")).toBeNull();
   });
 
+  it("shows the backup stream's state beside the main one, only when there is one (FR-ST-5)", () => {
+    const source = show();
+    const figures = () => screen.getByRole("region", { name: "Figures" });
+    expect(within(figures()).queryAllByText("Backup stream")).toHaveLength(0);
+
+    act(() => {
+      source.emit("backup_stream.status", {
+        ok: false,
+        checkedAt: "2026-12-01T17:05:00.000Z",
+        latencyMs: 0,
+        failure: "HTTP 404",
+      });
+    });
+
+    expect(
+      within(figures()).getAllByText("Backup stream").length,
+    ).toBeGreaterThan(0);
+    expect(within(figures()).getByText("Down")).toBeInTheDocument();
+    expect(
+      within(figures()).getByText("HTTP 404. Checked at 17:05"),
+    ).toBeInTheDocument();
+    expect(within(figures()).getByText("Reachable")).toBeInTheDocument();
+  });
+
   it("shows the room from the snapshot", () => {
     show();
 

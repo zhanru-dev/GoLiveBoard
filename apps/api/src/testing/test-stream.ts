@@ -18,6 +18,8 @@ export type StreamBehaviour = "OK" | "NOT_FOUND" | "NOT_HLS" | "HANG" | "HUGE";
 /** Names the test resolver knows; everything else fails to resolve. */
 export const TEST_HOSTS: Readonly<Record<string, readonly string[]>> = {
   "stream.test": ["127.0.0.1"],
+  // The same server, as a second stream (FR-ST-5): see backupBehaviour.
+  "backup.stream.test": ["127.0.0.1"],
   "private.test": ["10.0.0.7"],
   "metadata.test": ["169.254.169.254"],
   "mixed.test": ["93.184.215.14", "10.0.0.7"],
@@ -41,6 +43,8 @@ export type MediaBehaviour =
  */
 export class TestStream {
   behaviour: StreamBehaviour = "OK";
+  /** How the manifest answers under the host backup.stream.test. */
+  backupBehaviour: StreamBehaviour = "OK";
   media: MediaBehaviour = "LIVE";
   requests = 0;
   /** A live playlist moves on by one segment with every request. */
@@ -69,7 +73,7 @@ export class TestStream {
       "-subj",
       "/CN=stream.test",
       "-addext",
-      "subjectAltName=DNS:stream.test",
+      "subjectAltName=DNS:stream.test,DNS:backup.stream.test",
       "-keyout",
       key,
       "-out",
@@ -82,7 +86,7 @@ export class TestStream {
     const server = createServer(pem);
     const stream = new TestStream(server, pem.cert, directory);
     server.on("request", (request, response) => {
-      stream.handle(request.url ?? "/", response);
+      stream.handle(request.url ?? "/", response, request.headers.host);
     });
     await new Promise<void>((resolve) =>
       server.listen(0, "127.0.0.1", resolve),
@@ -136,7 +140,14 @@ export class TestStream {
     await rm(this.directory, { recursive: true, force: true });
   }
 
-  private handle(path: string, response: ServerResponse): void {
+  private handle(
+    path: string,
+    response: ServerResponse,
+    host: string | undefined,
+  ): void {
+    const behaviour = host?.startsWith("backup.stream.test")
+      ? this.backupBehaviour
+      : this.behaviour;
     this.requests += 1;
     const redirect = /^\/redirect\?to=(.+)$/.exec(path);
     if (redirect?.[1] !== undefined) {
@@ -152,7 +163,7 @@ export class TestStream {
       response.writeHead(404).end();
       return;
     }
-    switch (this.behaviour) {
+    switch (behaviour) {
       case "OK":
         response.writeHead(200, {
           "content-type": "application/vnd.apple.mpegurl",
@@ -173,7 +184,7 @@ export class TestStream {
       case "HANG":
         return;
       default:
-        this.behaviour satisfies never;
+        behaviour satisfies never;
     }
   }
 

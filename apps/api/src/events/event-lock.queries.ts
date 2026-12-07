@@ -74,13 +74,22 @@ export async function lockEventForStreamCheck(
   tx: Prisma.TransactionClient,
   eventId: string,
 ): Promise<
-  | { readonly status: EventStatus; readonly streamUrl: string | null }
+  | {
+      readonly status: EventStatus;
+      readonly streamUrl: string | null;
+      readonly backupStreamUrl: string | null;
+    }
   | undefined
 > {
   const rows = await tx.$queryRaw<
-    { status: EventStatus; streamUrl: string | null }[]
+    {
+      status: EventStatus;
+      streamUrl: string | null;
+      backupStreamUrl: string | null;
+    }[]
   >`
-    SELECT status::text AS status, stream_url AS "streamUrl"
+    SELECT status::text AS status, stream_url AS "streamUrl",
+           backup_stream_url AS "backupStreamUrl"
     FROM events
     WHERE id = ${eventId}::uuid
     FOR NO KEY UPDATE`;

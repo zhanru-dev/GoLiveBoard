@@ -80,6 +80,12 @@ export const LiveOps = z.object({
     expectedAttendance: z.int().nullable(),
   }),
   stream: LiveOpsStreamStatus.nullable(),
+  /**
+   * FR-ST-5: the backup stream's latest check, while the event has one
+   * (`backup_stream.status` brings each new one). Null without a backup,
+   * or before its first check.
+   */
+  backupStream: LiveOpsStreamStatus.nullable(),
   audience: LiveOpsAudience.extend({
     /** Viewers per minute since the event started (or since the first). */
     series: z.array(

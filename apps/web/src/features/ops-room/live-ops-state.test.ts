@@ -28,6 +28,24 @@ describe("applyMessage", () => {
     ).toBeUndefined();
   });
 
+  it("updates the backup stream's status, and takes it away (FR-ST-5)", () => {
+    const backup = {
+      ok: true,
+      checkedAt: "2026-12-01T17:05:00.000Z",
+      latencyMs: 90,
+      failure: null,
+    };
+    let room = applyMessage(ROOM, {
+      event: "backup_stream.status",
+      data: backup,
+    });
+    expect(room?.backupStream).toEqual(backup);
+    expect(room?.stream).toEqual(ROOM.stream);
+
+    room = applyMessage(room, { event: "backup_stream.status", data: null });
+    expect(room?.backupStream).toBeNull();
+  });
+
   it("updates the stream status and the rates", () => {
     const stream = {
       ok: false,

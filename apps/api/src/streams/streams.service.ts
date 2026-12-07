@@ -46,24 +46,55 @@ export class StreamsService {
    * Control shows a result within seconds instead of at the next scheduled
    * check. The host must resolve only to public addresses (SSRF); the
    * worker checks again on every fetch, because DNS answers can change.
+   *
+   * FR-ST-5: with `backupUrl`, a backup stream's URL is set (null takes it
+   * away; left out, the one set stays). It must be another stream.
    */
   async setStream(
     actor: Actor,
     eventId: string,
     url: string,
+    backupUrl?: string | null,
   ): Promise<EventDetail> {
     assertDemoStream(actor.workspaceId, url, this.config.demo.streamUrl);
-    await this.assertFetchable(url);
+    await this.assertFetchable(url, "url");
+    if (typeof backupUrl === "string") {
+      assertDemoStream(
+        actor.workspaceId,
+        backupUrl,
+        this.config.demo.streamUrl,
+      );
+      await this.assertFetchable(backupUrl, "backupUrl");
+    }
     return this.prisma.$transaction(async (tx) => {
       await lockWritableEvent(tx, actor.workspaceId, eventId);
       const before = await tx.event.findUniqueOrThrow({
         where: { id: eventId },
-        select: { streamUrl: true },
+        select: { streamUrl: true, backupStreamUrl: true },
       });
+      const backup =
+        backupUrl === undefined ? before.backupStreamUrl : backupUrl;
+      if (backup === url) {
+        throw new DomainError("VALIDATION_FAILED", {
+          errors: [
+            {
+              path: backupUrl === undefined ? "url" : "backupUrl",
+              code: "same_as_main",
+              message:
+                "The backup stream must be another stream than the main one",
+            },
+          ],
+        });
+      }
       const now = this.clock.now();
       await tx.event.update({
         where: { id: eventId },
-        data: { streamUrl: url, version: { increment: 1 }, updatedAt: now },
+        data: {
+          streamUrl: url,
+          backupStreamUrl: backup,
+          version: { increment: 1 },
+          updatedAt: now,
+        },
       });
       await recordAudit(tx, actor, {
         action: "event.stream_set",
@@ -71,8 +102,14 @@ export class StreamsService {
         targetId: eventId,
         eventId,
         // Without credentials or the query string: tokens live there.
-        before: { streamUrl: auditableUrl(before.streamUrl) },
-        after: { streamUrl: auditableUrl(url) },
+        before: {
+          streamUrl: auditableUrl(before.streamUrl),
+          backupStreamUrl: auditableUrl(before.backupStreamUrl),
+        },
+        after: {
+          streamUrl: auditableUrl(url),
+          backupStreamUrl: auditableUrl(backup),
+        },
       });
       await this.requestCheckIn(tx, actor, eventId, now);
       return this.events.getWith(tx, actor, eventId);
@@ -134,6 +171,7 @@ export class StreamsService {
     return {
       items: page.map((row) => ({
         id: row.id,
+        role: row.role,
         url: row.url,
         checkedAt: row.checkedAt.toISOString(),
         ok: row.ok,
@@ -189,7 +227,10 @@ export class StreamsService {
     });
   }
 
-  private async assertFetchable(url: string): Promise<void> {
+  private async assertFetchable(
+    url: string,
+    path: "url" | "backupUrl",
+  ): Promise<void> {
     try {
       await this.http.assertFetchable(url);
     } catch (error) {
@@ -199,7 +240,7 @@ export class StreamsService {
       throw new DomainError("VALIDATION_FAILED", {
         errors: [
           {
-            path: "url",
+            path,
             code: error.reason.toLowerCase(),
             message: error.message,
           },
@@ -228,7 +269,7 @@ export class StreamsService {
     }
     const checkingUntil = new Date(completedAt.getTime() + AFTER_END_MS);
     const latest = await this.prisma.streamCheck.findFirst({
-      where: { eventId, url, checkedAt: { gt: completedAt } },
+      where: { eventId, role: "MAIN", url, checkedAt: { gt: completedAt } },
       orderBy: [{ checkedAt: "desc" }, { id: "desc" }],
       select: { ok: true, playlist: true, checkedAt: true },
     });

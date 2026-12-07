@@ -19,12 +19,24 @@ export const StreamUrl = z
   });
 
 /** Body of `PUT /events/:id/stream`. */
-export const SetStreamRequest = z.object({ url: StreamUrl });
+export const SetStreamRequest = z.object({
+  url: StreamUrl,
+  /**
+   * FR-ST-5: a backup stream's URL; null takes it away, and leaving it out
+   * keeps the one set.
+   */
+  backupUrl: StreamUrl.nullable().optional(),
+});
 export type SetStreamRequest = z.infer<typeof SetStreamRequest>;
+
+/** The event's main stream, or its backup (FR-ST-5). */
+export const StreamRole = z.enum(["MAIN", "BACKUP"]);
+export type StreamRole = z.infer<typeof StreamRole>;
 
 /** One fetch of the stream manifest (FR-ST-2). */
 export const StreamCheck = z.object({
   id: z.uuid(),
+  role: StreamRole,
   url: z.string(),
   checkedAt: z.iso.datetime(),
   ok: z.boolean(),
