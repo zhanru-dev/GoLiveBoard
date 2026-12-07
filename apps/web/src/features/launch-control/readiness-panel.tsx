@@ -18,9 +18,9 @@ import { LIVE_REFRESH_MS, type LaunchControl } from "./use-launch-control";
 const CRITERION_LABELS: Readonly<Record<ReadinessCriterion, string>> = {
   ACCESS_POLICY: "Access policy",
   STREAM_REACHABLE: "Stream reachable",
-  CRITICAL_TASKS_DONE: "Critical tasks done",
+  CRITICAL_TASKS_DONE: "Critical checks done",
   HOLDING_SLATE: "Holding slate",
-  ALL_TASKS_DONE: "All tasks done",
+  ALL_TASKS_DONE: "All checks done",
   OWNER_AND_DESCRIPTION: "Owner and description",
 };
 
@@ -28,7 +28,7 @@ const CRITERION_LABELS: Readonly<Record<ReadinessCriterion, string>> = {
 export const SECTION_IDS: Readonly<Record<ReadinessSection, string>> = {
   ACCESS_POLICY: "access-policy",
   STREAM: "stream",
-  RUNBOOK: "runbook",
+  RUNBOOK: "checklist",
   HOLDING_SLATE: "holding-slate",
   DETAILS: "details",
 };

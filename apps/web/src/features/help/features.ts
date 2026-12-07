@@ -32,9 +32,9 @@ export const FEATURE_GROUPS: readonly FeatureGroup[] = [
         keywords: "score blockers ready checklist",
       },
       {
-        name: "Runbook",
-        what: GLOSSARY.runbook,
-        where: "Launch Control › All settings › Runbook",
+        name: "Checklist",
+        what: GLOSSARY.checklist,
+        where: "Launch Control › All settings › Checklist",
         keywords: "tasks checklist critical owner due",
       },
       {

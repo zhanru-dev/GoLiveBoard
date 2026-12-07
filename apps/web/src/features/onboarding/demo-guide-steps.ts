@@ -43,8 +43,8 @@ export function demoGuideSteps(progress: DemoProgress): DemoStep[] {
     {
       id: "task",
       title: "Clear a blocker",
-      what: "Tick the open critical task in the runbook and watch the score rise.",
-      action: "Go to the runbook",
+      what: "Tick the open critical check in the checklist and watch the score rise.",
+      action: "Go to the checklist",
       href: preparing === undefined ? "/events" : `${launch}#runbook`,
       done: progress.tickedTask,
     },

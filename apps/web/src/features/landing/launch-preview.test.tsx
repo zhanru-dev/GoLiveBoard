@@ -26,7 +26,7 @@ describe("LaunchPreview", () => {
     const user = userEvent.setup();
     render(<LaunchPreview intro={null} />);
 
-    await user.click(screen.getByRole("checkbox", { name: /Critical tasks/ }));
+    await user.click(screen.getByRole("checkbox", { name: /Critical checks/ }));
 
     expect(screen.getByText("98")).toBeInTheDocument();
     expect(screen.getByText("No blockers")).toBeInTheDocument();
@@ -38,7 +38,7 @@ describe("LaunchPreview", () => {
   it("goes back to Configuring when the task is unticked", async () => {
     const user = userEvent.setup();
     render(<LaunchPreview intro={null} />);
-    const task = screen.getByRole("checkbox", { name: /Critical tasks/ });
+    const task = screen.getByRole("checkbox", { name: /Critical checks/ });
     await user.click(task);
     await user.click(screen.getByRole("button", { name: "Mark as ready" }));
 

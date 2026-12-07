@@ -31,7 +31,7 @@ export function Features() {
         >
           <div
             role="img"
-            aria-label="Points: access policy 20, stream 25, critical tasks 25, holding slate 10, all tasks 10, owner and description 10"
+            aria-label="Points: access policy 20, stream 25, critical checks 25, holding slate 10, all checks 10, owner and description 10"
             className="flex h-8 overflow-hidden rounded-lg text-xs font-semibold text-primary-foreground"
           >
             <span className="flex flex-[20] items-center bg-primary pl-2">
@@ -51,7 +51,8 @@ export function Features() {
           </div>
           <div className="flex flex-wrap gap-2 text-xs">
             <span className="rounded-md bg-danger-soft px-2 py-1 font-semibold text-danger">
-              <span className="figures">409</span> · blocked: critical task open
+              <span className="figures">409</span> · blocked: critical check
+              open
             </span>
             <span className="rounded-md bg-secondary px-2 py-1 text-muted-foreground">
               blue: hard blocker · grey: points only

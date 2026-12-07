@@ -74,7 +74,7 @@ export function TaskPlanFields({
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <NativeSelect
-        label="Task owner"
+        label="Assigned to"
         value={plan.ownerUserId}
         onChange={(event) => {
           onChange({ ...plan, ownerUserId: event.target.value });

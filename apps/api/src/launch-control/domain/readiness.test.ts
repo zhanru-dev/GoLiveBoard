@@ -219,7 +219,7 @@ describe("assessReadiness, rule version 1", () => {
       expect(criterion(input, "CRITICAL_TASKS_DONE")).toMatchObject({
         score: 0,
         blocking: true,
-        evidence: "2 of 3 critical tasks are still open.",
+        evidence: "2 of 3 critical checks are still open.",
       });
     });
 
@@ -230,7 +230,7 @@ describe("assessReadiness, rule version 1", () => {
       expect(criterion(input, "CRITICAL_TASKS_DONE")).toMatchObject({
         score: 25,
         blocking: false,
-        evidence: "All 1 critical tasks are done.",
+        evidence: "All 1 critical checks are ticked.",
       });
     });
 
@@ -238,7 +238,7 @@ describe("assessReadiness, rule version 1", () => {
       const input = aReadinessInput().withTasks(task("TODO")).build();
       expect(criterion(input, "CRITICAL_TASKS_DONE")).toMatchObject({
         score: 25,
-        evidence: "The runbook has no critical tasks.",
+        evidence: "The checklist has no critical checks.",
       });
     });
   });
@@ -256,11 +256,19 @@ describe("assessReadiness, rule version 1", () => {
 
   describe("ALL_TASKS_DONE (10 points)", () => {
     it.each([
-      [[], 0, "The runbook has no tasks."],
-      [[task("TODO"), task("TODO")], 0, "0 of 2 tasks are done."],
-      [[task("DONE"), task("TODO"), task("TODO")], 3, "1 of 3 tasks are done."],
-      [[task("DONE"), task("DONE"), task("TODO")], 6, "2 of 3 tasks are done."],
-      [[task("DONE"), task("DONE")], 10, "2 of 2 tasks are done."],
+      [[], 0, "The checklist has no checks."],
+      [[task("TODO"), task("TODO")], 0, "0 of 2 checks are ticked."],
+      [
+        [task("DONE"), task("TODO"), task("TODO")],
+        3,
+        "1 of 3 checks are ticked.",
+      ],
+      [
+        [task("DONE"), task("DONE"), task("TODO")],
+        6,
+        "2 of 3 checks are ticked.",
+      ],
+      [[task("DONE"), task("DONE")], 10, "2 of 2 checks are ticked."],
     ])("scores %j as %s", (tasks, score, evidence) => {
       expect(
         criterion(
@@ -323,7 +331,7 @@ describe("assessReadiness, rule version 1", () => {
         },
         {
           criterion: "CRITICAL_TASKS_DONE",
-          evidence: "1 of 1 critical tasks are still open.",
+          evidence: "1 of 1 critical checks are still open.",
         },
         {
           criterion: "HOLDING_SLATE",
@@ -344,7 +352,7 @@ describe("assessReadiness, rule version 1", () => {
         },
         {
           criterion: "CRITICAL_TASKS_DONE",
-          action: "Complete the open critical tasks.",
+          action: "Tick the open critical checks once they are done.",
           gain: 25,
           unblocks: true,
           section: "RUNBOOK",
@@ -396,7 +404,7 @@ describe("assessReadiness, rule version 1", () => {
         assessV1(aReadinessInput().withTasks().build()).nextActions,
       ).toEqual([
         expect.objectContaining({
-          action: "Add this event's tasks to the runbook.",
+          action: "Add what to check before this event to its checklist.",
           gain: 10,
         }),
       ]);

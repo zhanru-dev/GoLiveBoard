@@ -64,15 +64,15 @@ export function RunbookSection({
   return (
     <Section
       id="runbook"
-      title="Runbook"
-      term="runbook"
-      description="The checklist for this event. Mark what must be done before going live as critical: while a critical task is open, the event cannot be marked ready."
+      title="Checklist"
+      term="checklist"
+      description="What to check before going live. Ticking a check records that someone confirmed it, since GoLiveBoard cannot check these itself. Mark the ones that must be done as critical: while one is open, the event cannot be marked ready."
     >
-      {tasks.isPending ? <p role="status">Loading the runbook…</p> : null}
-      {tasks.isError ? <p role="alert">Could not load the runbook.</p> : null}
+      {tasks.isPending ? <p role="status">Loading the checklist…</p> : null}
+      {tasks.isError ? <p role="alert">Could not load the checklist.</p> : null}
       {tasks.isSuccess && tasks.data.length === 0 ? (
         <p className="text-muted-foreground">
-          No tasks yet. Add the steps your team must finish before going live.
+          No checks yet. Add what your team must check before going live.
         </p>
       ) : null}
       {tasks.isSuccess && tasks.data.length > 0 ? (

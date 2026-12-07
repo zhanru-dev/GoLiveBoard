@@ -134,7 +134,7 @@ function TaskDraft({
       <FormAlert message={error} />
       <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
         <FormField
-          label="Task title"
+          label="Check"
           value={title}
           onChange={(event) => {
             setTitle(event.target.value);

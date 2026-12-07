@@ -156,7 +156,7 @@ const criticalTasksRule: Rule = ({ tasks }) => {
       "CRITICAL_TASKS_DONE",
       25,
       25,
-      "The runbook has no critical tasks.",
+      "The checklist has no critical checks.",
     );
   }
   if (open > 0) {
@@ -164,11 +164,11 @@ const criticalTasksRule: Rule = ({ tasks }) => {
       "CRITICAL_TASKS_DONE",
       25,
       0,
-      `${String(open)} of ${String(critical.length)} critical tasks are still open.`,
+      `${String(open)} of ${String(critical.length)} critical checks are still open.`,
       {
         blocking: true,
         fix: {
-          action: "Complete the open critical tasks.",
+          action: "Tick the open critical checks once they are done.",
           section: "RUNBOOK",
         },
       },
@@ -178,7 +178,7 @@ const criticalTasksRule: Rule = ({ tasks }) => {
     "CRITICAL_TASKS_DONE",
     25,
     25,
-    `All ${String(critical.length)} critical tasks are done.`,
+    `All ${String(critical.length)} critical checks are ticked.`,
   );
 };
 
@@ -235,9 +235,9 @@ const holdingSlateRule: Rule = ({ holdingSlateReady }) =>
  */
 const allTasksRule: Rule = ({ tasks }) => {
   if (tasks.length === 0) {
-    return outcome("ALL_TASKS_DONE", 10, 0, "The runbook has no tasks.", {
+    return outcome("ALL_TASKS_DONE", 10, 0, "The checklist has no checks.", {
       fix: {
-        action: "Add this event's tasks to the runbook.",
+        action: "Add what to check before this event to its checklist.",
         section: "RUNBOOK",
       },
     });
@@ -247,7 +247,7 @@ const allTasksRule: Rule = ({ tasks }) => {
     "ALL_TASKS_DONE",
     10,
     Math.floor((10 * done) / tasks.length),
-    `${String(done)} of ${String(tasks.length)} tasks are done.`,
+    `${String(done)} of ${String(tasks.length)} checks are ticked.`,
     { fix: { action: "Complete the remaining tasks.", section: "RUNBOOK" } },
   );
 };

@@ -255,7 +255,7 @@ describe("event transitions (FR-EV-2, FR-LC-3)", () => {
     expect(problemOf(refused.body).blockers).toEqual([
       {
         criterion: "CRITICAL_TASKS_DONE",
-        evidence: "1 of 1 critical tasks are still open.",
+        evidence: "1 of 1 critical checks are still open.",
       },
     ]);
     expect(await statusOf(event.id)).toBe("READY");

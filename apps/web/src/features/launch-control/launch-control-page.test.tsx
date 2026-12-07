@@ -352,10 +352,12 @@ describe("LaunchControlPage", () => {
       const user = userEvent.setup();
 
       await user.type(
-        await screen.findByLabelText("New task"),
+        await screen.findByLabelText("New check"),
         "Brief the speakers",
       );
-      const owner = await screen.findByRole("combobox", { name: "Task owner" });
+      const owner = await screen.findByRole("combobox", {
+        name: "Assigned to",
+      });
       await within(owner).findByRole("option", { name: "Grace Hopper" });
       await user.selectOptions(owner, GRACE.userId);
       await user.type(screen.getByLabelText("Due"), "2026-07-01T17:00");
@@ -502,7 +504,7 @@ describe("LaunchControlPage", () => {
       await user.click(
         screen.getByRole("button", { name: "Start again from their version" }),
       );
-      expect(screen.getByLabelText("Task title")).toHaveValue(
+      expect(screen.getByLabelText("Check")).toHaveValue(
         "Rehearse the welcome",
       );
       expect(
@@ -709,7 +711,7 @@ describe("LaunchControlPage", () => {
     expect(
       screen.queryByRole("button", { name: "Mark ready" }),
     ).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("New task")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("New check")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Upload an image")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save details" })).toBeDisabled();
   });
@@ -1342,10 +1344,10 @@ describe("LaunchControlPage", () => {
       // Every section waits in All settings, closed.
       const settings = screen.getByRole("button", { name: "All settings" });
       expect(settings).toHaveAttribute("aria-expanded", "false");
-      expect(screen.queryByRole("heading", { name: "Runbook" })).toBeNull();
+      expect(screen.queryByRole("heading", { name: "Checklist" })).toBeNull();
       await userEvent.click(settings);
       expect(
-        await screen.findByRole("heading", { name: "Runbook" }),
+        await screen.findByRole("heading", { name: "Checklist" }),
       ).toBeVisible();
       expect(
         screen.getByRole("heading", { name: "Access policy" }),
@@ -1403,7 +1405,7 @@ describe("LaunchControlPage", () => {
         within(now).getByRole("button", { name: "View the full runbook" }),
       );
       expect(
-        await screen.findByRole("heading", { name: "Runbook" }),
+        await screen.findByRole("heading", { name: "Checklist" }),
       ).toBeVisible();
       expect(screen.getByText("Book the caterers")).toBeVisible();
     });
