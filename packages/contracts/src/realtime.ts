@@ -278,6 +278,12 @@ export const WatchInfo = z.object({
   /** FR-RN-9: the team has put the holding slate up in place of the stream. */
   onHold: z.boolean(),
   streamUrl: z.string().nullable(),
+  /**
+   * While live, when the event went live: a recording as the stream plays
+   * from (now − liveSince) modulo its length, so every attendee sees the
+   * same moment (simulive). Null otherwise.
+   */
+  liveSince: z.iso.datetime().nullable(),
   /** The holding slate, with a short-lived link. */
   slate: z.object({ url: z.url(), expiresAt: z.iso.datetime() }).nullable(),
 });

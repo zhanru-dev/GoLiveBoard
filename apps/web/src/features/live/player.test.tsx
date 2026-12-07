@@ -13,6 +13,7 @@ import {
   Player,
   retryDelay,
   SAMPLES_TO_RECOVER,
+  simulivePosition,
   STALL_MS,
   WATCH_EVERY_MS,
 } from "./player";
@@ -302,5 +303,95 @@ describe("the holding slate in place of the stream (FR-RN-9)", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       "We'll be right back. The stream continues here.",
     );
+  });
+});
+
+describe("a recording played as a live event (simulive, #12)", () => {
+  const LIVE_SINCE = "2026-12-01T17:00:00.000Z";
+  let duration = 635;
+  let placedAt: number[] = [];
+
+  beforeEach(() => {
+    duration = 635;
+    placedAt = [];
+    vi.spyOn(HTMLMediaElement.prototype, "duration", "get").mockImplementation(
+      () => duration,
+    );
+    vi.spyOn(
+      HTMLMediaElement.prototype,
+      "currentTime",
+      "set",
+    ).mockImplementation((seconds: number) => {
+      placedAt.push(seconds);
+    });
+  });
+
+  async function startAt(now: string, liveSince: string | null = LIVE_SINCE) {
+    vi.setSystemTime(new Date(now));
+    render(
+      <Player
+        status="LIVE"
+        streamUrl={STREAM}
+        liveSince={liveSince}
+        slate={null}
+        title="Launch"
+      />,
+    );
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
+    return screen.getByLabelText<HTMLVideoElement>(/live stream/);
+  }
+
+  it("starts where the event stands, and goes round again at the end", async () => {
+    // 700 s after going live: once round the 635 s video, and 65 s in.
+    const video = await startAt("2026-12-01T17:11:40.000Z");
+    connections[0]?.loaded(false);
+
+    act(() => {
+      video.dispatchEvent(new Event("loadedmetadata"));
+    });
+
+    expect(placedAt).toEqual([65]);
+    expect(video.loop).toBe(true);
+  });
+
+  it("puts every attendee at the same moment, whenever they arrive", () => {
+    expect(
+      simulivePosition(LIVE_SINCE, Date.parse("2026-12-01T17:00:30.000Z"), 635),
+    ).toBe(30);
+    expect(
+      simulivePosition(LIVE_SINCE, Date.parse("2026-12-01T17:21:10.000Z"), 635),
+    ).toBe(0);
+    // A clock a little behind the server's: still within the video.
+    expect(
+      simulivePosition(LIVE_SINCE, Date.parse("2026-12-01T16:59:58.000Z"), 635),
+    ).toBe(633);
+  });
+
+  it("leaves a live stream alone", async () => {
+    const video = await startAt("2026-12-01T17:11:40.000Z");
+    connections[0]?.loaded(true);
+    // hls.js gives a live stream a finite duration: its window.
+    duration = 30;
+
+    act(() => {
+      video.dispatchEvent(new Event("loadedmetadata"));
+    });
+
+    expect(placedAt).toEqual([]);
+    expect(video.loop).toBe(false);
+  });
+
+  it("plays a recording from its start when the event's start is not known", async () => {
+    const video = await startAt("2026-12-01T17:11:40.000Z", null);
+    connections[0]?.loaded(false);
+
+    act(() => {
+      video.dispatchEvent(new Event("loadedmetadata"));
+    });
+
+    expect(placedAt).toEqual([]);
+    expect(video.loop).toBe(false);
   });
 });

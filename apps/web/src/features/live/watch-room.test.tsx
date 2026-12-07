@@ -80,6 +80,7 @@ const info = (changes: Partial<WatchInfo> = {}): WatchInfo => ({
   status: "UPCOMING",
   onHold: false,
   streamUrl: null,
+  liveSince: null,
   slate: {
     url: "https://assets.example.com/slate.png",
     expiresAt: "2026-11-15T12:05:00.000Z",
@@ -226,6 +227,41 @@ describe("WatchRoom (FR-RN-1)", () => {
     await vi.waitFor(() => {
       expect(router.refresh).toHaveBeenCalledOnce();
     });
+  });
+
+  it("plays a recording as if live from when the event went live (simulive, #12)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date("2026-12-01T17:01:40.000Z"));
+    serveRoom();
+    vi.spyOn(HTMLMediaElement.prototype, "duration", "get").mockReturnValue(
+      635,
+    );
+    const placed: number[] = [];
+    vi.spyOn(
+      HTMLMediaElement.prototype,
+      "currentTime",
+      "set",
+    ).mockImplementation((seconds: number) => {
+      placed.push(seconds);
+    });
+    renderScreen(
+      <WatchRoom
+        info={info({
+          status: "LIVE",
+          streamUrl: "https://stream.example.com/recording.m3u8",
+          liveSince: "2026-12-01T17:00:00.000Z",
+        })}
+      />,
+    );
+
+    const video = await screen.findByLabelText(/live stream/);
+    act(() => {
+      video.dispatchEvent(new Event("loadedmetadata"));
+    });
+
+    // 100 s after going live (and the few milliseconds the test took).
+    expect(placed).toHaveLength(1);
+    expect(placed[0]).toBeCloseTo(100, 0);
   });
 
   it("says it is watching every 30 seconds while the event is live", async () => {

@@ -42,6 +42,19 @@ export class WatchService {
       },
     });
     const onHold = isOnHold(event);
+    // The latest move to LIVE: a recording plays as if live from then.
+    const wentLive =
+      event.status === "LIVE"
+        ? await this.prisma.auditEntry.findFirst({
+            where: {
+              eventId,
+              action: "event.transitioned",
+              after: { path: ["status"], equals: "LIVE" },
+            },
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+            select: { createdAt: true },
+          })
+        : null;
     return {
       slug: event.slug,
       title: event.title,
@@ -49,6 +62,7 @@ export class WatchService {
       onHold,
       // On hold, the page has no stream to play: the slate is all it shows.
       streamUrl: event.status === "LIVE" && !onHold ? event.streamUrl : null,
+      liveSince: wentLive?.createdAt.toISOString() ?? null,
       slate: await this.assets.slateLinkFor(eventId),
     };
   }

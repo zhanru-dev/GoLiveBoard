@@ -8824,6 +8824,17 @@
               "null"
             ]
           },
+          "liveSince": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "slate": {
             "anyOf": [
               {
@@ -8856,6 +8867,7 @@
           "status",
           "onHold",
           "streamUrl",
+          "liveSince",
           "slate"
         ],
         "additionalProperties": false
