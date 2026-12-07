@@ -24,6 +24,7 @@ export const ErrorCode = z.enum([
   "ILLEGAL_TRANSITION",
   "EVENT_HAS_BLOCKERS",
   "EVENT_NOT_LIVE",
+  "CHECKLIST_LOCKED",
   "STREAM_NOT_SET",
   "UPLOAD_NOT_FOUND",
   "ASSET_REJECTED",
@@ -173,6 +174,10 @@ export const ERROR_DEFINITIONS = {
   EVENT_NOT_LIVE: {
     status: 409,
     title: "The event is not live",
+  },
+  CHECKLIST_LOCKED: {
+    status: 409,
+    title: "The checklist cannot change once the event has gone live",
   },
   QUESTION_STATUS_INVALID: {
     status: 409,

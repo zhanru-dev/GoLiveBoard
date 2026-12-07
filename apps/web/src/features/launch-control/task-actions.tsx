@@ -17,6 +17,7 @@ import { HoldingSlateEditor } from "./holding-slate-section";
 import { TaskDetails, useRunbookTasks, useToggleTask } from "./runbook-section";
 import { StreamUrlEditor } from "./stream-section";
 import type { LaunchControl } from "./use-launch-control";
+import { CheckTick } from "./check-tick";
 
 /**
  * What the current task needs and nothing else (independent review,
@@ -91,7 +92,12 @@ export function TaskAction({
   }
 }
 
-/** Only the critical checks still open, each one tick away. */
+/**
+ * The critical checks, each one tick away. Ticked ones stay, saying who
+ * confirmed them and when, and can be unticked in place (#7, the owner's
+ * walkthrough, December 2026: a tick took the check off the card, so a
+ * mistaken tick could only be undone under All settings).
+ */
 function CriticalChecks({
   control,
   event,
@@ -103,10 +109,9 @@ function CriticalChecks({
 }>) {
   const tasks = useRunbookTasks(control, event.id);
   const toggle = useToggleTask(control, event.id);
-  const open = (tasks.data ?? []).filter(
-    (task) => task.isCritical && task.status !== "DONE",
-  );
-  const none = tasks.isSuccess && !tasks.data.some((task) => task.isCritical);
+  const critical = (tasks.data ?? []).filter((task) => task.isCritical);
+  const open = critical.filter((task) => task.status !== "DONE");
+  const none = tasks.isSuccess && critical.length === 0;
   return (
     <div className="grid gap-3">
       {none ? <NoCriticalChecks control={control} event={event} /> : null}
@@ -115,23 +120,27 @@ function CriticalChecks({
       {tasks.isSuccess && !none && open.length === 0 ? (
         <p className="text-sm">Every critical check is done.</p>
       ) : null}
-      {open.length === 0 ? null : (
-        <ul aria-label="Open critical checks" className="grid gap-2">
-          {open.map((task) => (
+      {critical.length === 0 ? null : (
+        <ul aria-label="Critical checks" className="grid gap-2">
+          {critical.map((task) => (
             <li key={task.id}>
               <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border p-3">
-                <input
-                  type="checkbox"
-                  className="size-4"
-                  checked={false}
-                  disabled={!control.canEdit || toggle.isPending}
-                  aria-label={`${task.title} done`}
-                  onChange={() => {
-                    toggle.mutate(task);
-                  }}
+                <CheckTick
+                  control={control}
+                  event={event}
+                  task={task}
+                  toggle={toggle}
                 />
                 <span className="grid min-w-0 flex-1 gap-0.5 break-words">
-                  <span>{task.title}</span>
+                  <span
+                    className={
+                      task.status === "DONE"
+                        ? "text-muted-foreground line-through"
+                        : undefined
+                    }
+                  >
+                    {task.title}
+                  </span>
                   <TaskDetails task={task} timeZone={event.timeZone} />
                 </span>
               </label>

@@ -7253,6 +7253,7 @@
               "ILLEGAL_TRANSITION",
               "EVENT_HAS_BLOCKERS",
               "EVENT_NOT_LIVE",
+              "CHECKLIST_LOCKED",
               "STREAM_NOT_SET",
               "UPLOAD_NOT_FOUND",
               "ASSET_REJECTED",

@@ -58,6 +58,72 @@ describe("runbook (FR-LC-1) and access policy (FR-AD-2)", () => {
       eventId,
     ]);
 
+  describe("once the event has gone live (#7)", () => {
+    it("keeps the checklist as it was: no tick, untick, edit, move, addition or removal", async () => {
+      const owner = await api.newOwner();
+      const event = await createEvent(api, owner);
+      const first = await addTask(api, owner, event.id, {
+        title: "Test the speakers' microphones",
+        isCritical: true,
+      });
+      const second = await addTask(api, owner, event.id, {
+        title: "Rehearse the opening",
+      });
+      for (const status of ["LIVE", "COMPLETED"]) {
+        await database.query("UPDATE events SET status = $2 WHERE id = $1", [
+          event.id,
+          status,
+        ]);
+
+        const refused = [
+          await patchTask(owner, first, { status: "DONE" }),
+          await patchTask(owner, first, { title: "Changed" }),
+          await api
+            .send(owner, "post", `/runbook-tasks/${second.id}/move`, {
+              after: null,
+            })
+            .set("If-Match", `"${String(second.version)}"`),
+          await api.send(owner, "post", `/events/${event.id}/runbook-tasks`, {
+            title: "Late addition",
+          }),
+          await api
+            .send(owner, "delete", `/runbook-tasks/${second.id}`)
+            .set("If-Match", `"${String(second.version)}"`),
+          await api.send(
+            owner,
+            "post",
+            `/events/${event.id}/critical-checks-waiver`,
+          ),
+        ];
+
+        expect(refused.map((response) => response.status)).toEqual(
+          refused.map(() => 409),
+        );
+        expect(
+          refused.map((response) => problemOf(response.body).code),
+        ).toEqual(refused.map(() => "CHECKLIST_LOCKED"));
+      }
+      expect(
+        (await listTasks(owner, event.id)).map(({ title, status }) => [
+          title,
+          status,
+        ]),
+      ).toEqual([
+        ["Test the speakers' microphones", "TODO"],
+        ["Rehearse the opening", "TODO"],
+      ]);
+
+      // Cancelled before going live, it may still be tidied.
+      await database.query(
+        "UPDATE events SET status = 'CANCELLED' WHERE id = $1",
+        [event.id],
+      );
+      expect((await patchTask(owner, first, { status: "DONE" })).status).toBe(
+        200,
+      );
+    });
+  });
+
   describe("tasks", () => {
     it("appends tasks in order and lists them for Analysts too", async () => {
       const owner = await api.newOwner();
