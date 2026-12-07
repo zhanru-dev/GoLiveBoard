@@ -9,7 +9,15 @@ import {
   StreamCheckPage,
 } from "@goliveboard/contracts";
 import { type Queue } from "bullmq";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "vitest";
 import { inject } from "vitest";
 import { z } from "zod";
 
@@ -389,6 +397,95 @@ describe("stream checks and incidents (FR-ST-2)", () => {
     expect(await checkNow(event.id)).toEqual({
       recorded: false,
       incident: "NONE",
+    });
+  });
+
+  describe("a live stream that stopped or ended (the owner's real-live test, December 2026)", () => {
+    // Each test moves the clock on by minutes: a fresh session each time,
+    // so the access token never expires part way.
+    beforeEach(async () => {
+      owner = await api.newOwner();
+    });
+
+    afterEach(() => {
+      stream.behaviour = "OK";
+      stream.media = "LIVE";
+    });
+
+    it("finds a playlist that stopped changing, opens an incident, and resolves it once the stream moves again", async () => {
+      const event = await monitoredEvent();
+      expect(await checkNow(event.id)).toEqual({
+        recorded: true,
+        incident: "NONE",
+      });
+      expect((await checkNow(event.id)).incident).toBe("NONE");
+
+      // The encoder stops; the provider still answers, with the last
+      // playlist.
+      stream.media = "FROZEN";
+      expect((await checkNow(event.id)).incident).toBe("NONE");
+      expect((await checkNow(event.id)).incident).toBe("OPEN");
+      const [latest] = await checks(event.id);
+      expect(latest).toMatchObject({
+        ok: false,
+        failure:
+          "The live stream has stopped: its playlist has not changed for 30 s",
+      });
+      expect(await streamCriterion(event.id)).toMatchObject({
+        blocking: true,
+      });
+
+      stream.media = "LIVE";
+      expect((await checkNow(event.id)).incident).toBe("NONE");
+      expect((await checkNow(event.id)).incident).toBe("RESOLVE");
+      expect((await checks(event.id)).map((check) => check.ok)).toEqual([
+        true,
+        true,
+        false,
+        false,
+        true,
+        true,
+      ]);
+    });
+
+    it("finds a live stream that ended", async () => {
+      const event = await monitoredEvent();
+      await checkNow(event.id);
+
+      stream.media = "ENDED";
+      expect((await checkNow(event.id)).incident).toBe("NONE");
+      expect((await checkNow(event.id)).incident).toBe("OPEN");
+      expect((await checks(event.id))[0]).toMatchObject({
+        ok: false,
+        failure:
+          "The live stream has ended: its playlist says no more is coming",
+      });
+    });
+
+    it("lets a recording through, which never changes (the demo's sample video)", async () => {
+      stream.media = "RECORDING";
+      const event = await monitoredEvent();
+
+      for (let check = 0; check < 3; check += 1) {
+        expect(await checkNow(event.id)).toEqual({
+          recorded: true,
+          incident: "NONE",
+        });
+      }
+      expect((await checks(event.id)).every((check) => check.ok)).toBe(true);
+    });
+
+    it("follows the manifest to its first variant, which attendees' players load", async () => {
+      stream.media = "MISSING";
+      const event = await monitoredEvent();
+
+      await checkNow(event.id);
+
+      expect((await checks(event.id))[0]).toMatchObject({
+        ok: false,
+        httpStatus: 404,
+        failure: "Variant playlist: HTTP 404",
+      });
     });
   });
 

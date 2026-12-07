@@ -277,7 +277,7 @@ function RecentChecks({
     <div className="grid gap-2">
       {open.length > 0 ? (
         <p role="alert" className="font-medium text-destructive">
-          Stream unreachable since{" "}
+          Stream down since{" "}
           {formatInZone(open[0]?.openedAt ?? "", event.timeZone)}
         </p>
       ) : null}

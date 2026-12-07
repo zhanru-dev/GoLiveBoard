@@ -814,9 +814,7 @@ describe("LaunchControlPage", () => {
       expect(
         await screen.findByText(/1 hard blocker must be resolved/),
       ).toBeInTheDocument();
-      expect(
-        await screen.findByText(/Stream unreachable since/),
-      ).toBeInTheDocument();
+      expect(await screen.findByText(/Stream down since/)).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }

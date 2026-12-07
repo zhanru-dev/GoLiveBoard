@@ -173,7 +173,7 @@ export class LiveOpsService {
     const check = await this.prisma.streamCheck.findFirst({
       where: { eventId },
       orderBy: [{ checkedAt: "desc" }, { id: "desc" }],
-      select: { ok: true, checkedAt: true, latencyMs: true },
+      select: { ok: true, checkedAt: true, latencyMs: true, failure: true },
     });
     return check === null
       ? null
@@ -181,6 +181,7 @@ export class LiveOpsService {
           ok: check.ok,
           checkedAt: check.checkedAt.toISOString(),
           latencyMs: check.latencyMs,
+          failure: check.ok ? null : (check.failure ?? "No answer"),
         };
   }
 

@@ -27,6 +27,12 @@ export const TEST_HOSTS: Readonly<Record<string, readonly string[]>> = {
 export const MANIFEST_PATH = "/live/index.m3u8";
 const MANIFEST =
   "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-STREAM-INF:BANDWIDTH=800000\nlow.m3u8\n";
+/** The manifest's first variant, a media playlist. */
+export const VARIANT_PATH = "/live/low.m3u8";
+
+/** How the variant's media playlist answers (FR-ST-2, the real-live test). */
+export type MediaBehaviour =
+  "LIVE" | "FROZEN" | "ENDED" | "RECORDING" | "MISSING";
 
 /**
  * A real HTTPS server on 127.0.0.1 standing in for a streaming provider, with
@@ -35,7 +41,10 @@ const MANIFEST =
  */
 export class TestStream {
   behaviour: StreamBehaviour = "OK";
+  media: MediaBehaviour = "LIVE";
   requests = 0;
+  /** A live playlist moves on by one segment with every request. */
+  private sequence = 0;
 
   private constructor(
     private readonly server: Server,
@@ -135,6 +144,10 @@ export class TestStream {
       response.end();
       return;
     }
+    if (path === VARIANT_PATH) {
+      this.answerMedia(response);
+      return;
+    }
     if (path !== MANIFEST_PATH) {
       response.writeHead(404).end();
       return;
@@ -162,5 +175,34 @@ export class TestStream {
       default:
         this.behaviour satisfies never;
     }
+  }
+
+  private answerMedia(response: ServerResponse): void {
+    if (this.media === "MISSING") {
+      response.writeHead(404).end();
+      return;
+    }
+    if (this.media === "LIVE") {
+      this.sequence += 1;
+    }
+    const first = this.sequence;
+    const segments = [first, first + 1, first + 2]
+      .map((n) => `#EXTINF:2.0,\nsegment-${String(n)}.ts`)
+      .join("\n");
+    const head = [
+      "#EXTM3U",
+      "#EXT-X-VERSION:3",
+      "#EXT-X-TARGETDURATION:2",
+      `#EXT-X-MEDIA-SEQUENCE:${String(first)}`,
+      ...(this.media === "RECORDING" ? ["#EXT-X-PLAYLIST-TYPE:VOD"] : []),
+    ].join("\n");
+    const end =
+      this.media === "ENDED" || this.media === "RECORDING"
+        ? "\n#EXT-X-ENDLIST"
+        : "";
+    response.writeHead(200, {
+      "content-type": "application/vnd.apple.mpegurl",
+    });
+    response.end(`${head}\n${segments}${end}\n`);
   }
 }

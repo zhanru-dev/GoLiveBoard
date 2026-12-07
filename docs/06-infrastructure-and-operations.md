@@ -215,11 +215,11 @@ The documented upgrade path when traffic grows: move web, api and worker to **EC
 
 **Service level objectives** for the demo environment:
 
-| Objective                                     | Target             |
-| --------------------------------------------- | ------------------ |
-| Availability of the public event page and API | 99.5% per month    |
-| Chat delivery latency                         | 95% under 1 second |
-| Stream outage visible in the operations room  | Within 60 seconds  |
+| Objective                                     | Target                                                         |
+| --------------------------------------------- | -------------------------------------------------------------- |
+| Availability of the public event page and API | 99.5% per month                                                |
+| Chat delivery latency                         | 95% under 1 second                                             |
+| Stream outage visible in the operations room  | Within 60 seconds (90 when the stream stops but still answers) |
 
 **Alerts** (email): the public event page's LCP above 2.5 s at the 75th percentile of real visits (30 minutes, at least 20 visits, for 10 minutes), more than 10 real-time connections failed or lost in browsers in 10 minutes, 5xx rate above 2% for 5 minutes, readiness check failing for 2 minutes, oldest queued job or outbox message older than 5 minutes, the worker sending no metrics for over 5 minutes (it alone reports the queues, so a worker that is down makes the previous alert see nothing; as the stack starts it is pending until the worker's first metrics, and fires only if they take more than about a minute and a half), webhook deliveries failing for one endpoint more than 10 times in an hour. The stack's browser tests check that each rule evaluates, and that each fires past its threshold and not before it (Grafana's rule evaluation, with the query replaced by a constant).
 

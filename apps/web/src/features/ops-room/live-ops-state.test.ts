@@ -33,6 +33,7 @@ describe("applyMessage", () => {
       ok: false,
       checkedAt: "2026-12-01T17:05:00.000Z",
       latencyMs: 0,
+      failure: "HTTP 404",
     };
     const rates = { messagesPerMinute: 9, questionsPerMinute: 2 };
     let room = applyMessage(ROOM, { event: "stream.status", data: stream });
