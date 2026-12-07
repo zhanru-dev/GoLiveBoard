@@ -16,7 +16,7 @@ import { saveFile } from "@/lib/save-file";
 import { formatInZone, timeInZone } from "@/lib/time";
 
 import { MinuteChart } from "../charts/minute-chart";
-import { Figure, share } from "./figures";
+import { Figure, ofExpected, share } from "./figures";
 import { remember } from "../onboarding/visits";
 import { StreamAfterEndNotice } from "./stream-after-end";
 import { useMe } from "../shell/me-context";
@@ -141,7 +141,11 @@ function Report({
           Registration
         </h2>
         <dl className="grid gap-2 sm:grid-cols-3">
-          <Figure term="Registered" value={funnel.registered} />
+          <Figure
+            term="Registered"
+            value={funnel.registered}
+            note={ofExpected(funnel.registered, event.expectedAttendance)}
+          />
           <Figure
             term="Confirmed their address"
             value={funnel.verified}
@@ -151,6 +155,7 @@ function Report({
             term="Attended"
             value={funnel.attended}
             share={share(funnel.attended, funnel.registered)}
+            note={ofExpected(funnel.attended, event.expectedAttendance)}
           />
         </dl>
       </section>

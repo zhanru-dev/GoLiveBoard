@@ -18,11 +18,13 @@ export type LiveOpsStreamStatus = z.infer<typeof LiveOpsStreamStatus>;
 
 /**
  * `audience.updated`: attendees watching now (a heartbeat this minute or
- * the last), and the most in any one minute so far.
+ * the last), the most in any one minute so far, and how many have
+ * registered, as the report counts them (#2).
  */
 export const LiveOpsAudience = z.object({
   current: z.number().int().nonnegative(),
   peak: z.number().int().nonnegative(),
+  registered: z.number().int().nonnegative(),
 });
 export type LiveOpsAudience = z.infer<typeof LiveOpsAudience>;
 
@@ -74,6 +76,8 @@ export const LiveOps = z.object({
      * stream, until the team takes it down.
      */
     onHold: z.boolean(),
+    /** What the team expected, to compare the audience with (#2). */
+    expectedAttendance: z.int().nullable(),
   }),
   stream: LiveOpsStreamStatus.nullable(),
   audience: LiveOpsAudience.extend({

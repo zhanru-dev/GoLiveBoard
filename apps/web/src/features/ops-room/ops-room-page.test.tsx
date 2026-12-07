@@ -163,6 +163,9 @@ describe("OpsRoomPage", () => {
       within(figures).getByText("80 ms, checked at 17:04"),
     ).toBeInTheDocument();
     expect(within(figures).getByText("Peak 3")).toBeInTheDocument();
+    expect(within(figures).getByText("5 registered")).toBeInTheDocument();
+    // No expected attendance was set: nothing to compare with.
+    expect(within(figures).queryByText(/expected/)).toBeNull();
     expect(
       screen.getByRole("img", { name: "Viewers per minute" }),
     ).toBeInTheDocument();
@@ -170,6 +173,33 @@ describe("OpsRoomPage", () => {
       .getByRole("heading", { name: "Timeline" })
       .parentElement?.querySelector("ol");
     expect(timeline).toHaveTextContent("17:00 Ready → Live");
+  });
+
+  it("compares the audience with the attendance expected, as it changes (#2)", () => {
+    const source = show();
+    act(() => {
+      source.emit("snapshot", {
+        ...ROOM,
+        event: { ...ROOM.event, expectedAttendance: 40 },
+      });
+    });
+    const figures = screen.getByRole("region", { name: "Figures" });
+    expect(
+      within(figures).getByText("5% of the 40 expected"),
+    ).toBeInTheDocument();
+
+    act(() => {
+      source.emit("audience.updated", {
+        current: 30,
+        peak: 30,
+        registered: 52,
+      });
+    });
+
+    expect(
+      within(figures).getByText("75% of the 40 expected"),
+    ).toBeInTheDocument();
+    expect(within(figures).getByText("52 registered")).toBeInTheDocument();
   });
 
   it("announces an incident at once, and takes it away when resolved", () => {

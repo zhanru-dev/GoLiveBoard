@@ -59,6 +59,7 @@ export class LiveOpsService {
         endsAt: true,
         timeZone: true,
         onHoldSince: true,
+        expectedAttendance: true,
       },
     });
     if (event === null) {
@@ -130,6 +131,7 @@ export class LiveOpsService {
         endsAt: event.endsAt.toISOString(),
         timeZone: event.timeZone,
         onHold: isOnHold(event),
+        expectedAttendance: event.expectedAttendance,
       },
       stream,
       audience,
@@ -188,12 +190,13 @@ export class LiveOpsService {
   /**
    * Watching now: a heartbeat (every 30 seconds) in this minute or the
    * last, so nobody watching is missed at the turn of a minute. Peak: the
-   * most in one minute so far.
+   * most in one minute so far. Registered: everyone who has registered,
+   * confirmed or not, as the report counts them.
    */
   async audience(eventId: string): Promise<LiveOpsAudience> {
     const now = this.clock.now();
     const since = new Date(floorToMinute(now) - MINUTE_MS);
-    const [[current], [peak]] = await Promise.all([
+    const [[current], [peak], registered] = await Promise.all([
       this.prisma.$queryRaw<{ viewers: number }[]>`
         SELECT count(DISTINCT attendee_id)::int AS viewers
         FROM attendance_minutes
@@ -203,8 +206,13 @@ export class LiveOpsService {
           SELECT count(*) AS viewers FROM attendance_minutes
           WHERE event_id = ${eventId}::uuid GROUP BY minute
         ) AS per_minute`,
+      this.prisma.attendee.count({ where: { eventId } }),
     ]);
-    return { current: current?.viewers ?? 0, peak: peak?.viewers ?? 0 };
+    return {
+      current: current?.viewers ?? 0,
+      peak: peak?.viewers ?? 0,
+      registered,
+    };
   }
 
   async rates(eventId: string, now = this.clock.now()): Promise<LiveOpsRates> {

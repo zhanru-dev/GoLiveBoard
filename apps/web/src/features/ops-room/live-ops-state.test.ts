@@ -46,15 +46,16 @@ describe("applyMessage", () => {
   it("adds the audience to the chart as this minute's point, once", () => {
     let room = applyMessage(ROOM, {
       event: "audience.updated",
-      data: { current: 5, peak: 5 },
+      data: { current: 5, peak: 5, registered: 9 },
     });
     room = applyMessage(room, {
       event: "audience.updated",
-      data: { current: 4, peak: 5 },
+      data: { current: 4, peak: 5, registered: 10 },
     });
 
     expect(room?.audience.current).toBe(4);
     expect(room?.audience.peak).toBe(5);
+    expect(room?.audience.registered).toBe(10);
     expect(room?.audience.series.at(-1)).toEqual({
       minute: "2026-12-01T17:02:00.000Z",
       viewers: 4,

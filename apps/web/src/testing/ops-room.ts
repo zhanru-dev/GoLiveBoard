@@ -18,6 +18,7 @@ export const ROOM: LiveOps = {
     endsAt: "2026-12-01T18:00:00.000Z",
     timeZone: "Europe/London",
     onHold: false,
+    expectedAttendance: null,
   },
   stream: {
     ok: true,
@@ -28,6 +29,7 @@ export const ROOM: LiveOps = {
   audience: {
     current: 2,
     peak: 3,
+    registered: 5,
     series: [
       { minute: "2026-12-01T17:00:00.000Z", viewers: 3 },
       { minute: "2026-12-01T17:01:00.000Z", viewers: 2 },

@@ -1,9 +1,13 @@
-/** A figure of a report: a term, its value and, if any, its share. */
+/**
+ * A figure of a report: a term, its value and, if any, its share, and a
+ * note under it (how it compares with what was expected).
+ */
 export function Figure({
   term,
   value,
   share: part,
-}: Readonly<{ term: string; value: number; share?: string }>) {
+  note,
+}: Readonly<{ term: string; value: number; share?: string; note?: string }>) {
   return (
     <div className="rounded-lg border p-4">
       <dt className="text-sm text-muted-foreground">{term}</dt>
@@ -15,8 +19,24 @@ export function Figure({
           </span>
         )}
       </dd>
+      {note === undefined ? null : (
+        <dd className="text-sm text-muted-foreground">{note}</dd>
+      )}
     </div>
   );
+}
+
+/**
+ * "63% of the 400 expected" (#2), or nothing when no attendance was
+ * expected.
+ */
+export function ofExpected(
+  part: number,
+  expected: number | null,
+): string | undefined {
+  return expected === null
+    ? undefined
+    : `${String(Math.round((part / expected) * 100))}% of the ${expected.toLocaleString("en-GB")} expected`;
 }
 
 /** "(80%)", or nothing of zero. */
