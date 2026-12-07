@@ -15,6 +15,7 @@ import { timeZones } from "@/lib/time";
 
 import {
   API_FIELD_TO_FORM,
+  digitsOnly,
   EVENT_FORM_FIELDS,
   EventFormValues,
 } from "./event-form-values";
@@ -49,6 +50,7 @@ export function EventForm({
     register,
     handleSubmit,
     setError,
+    trigger,
     control,
     formState: { errors, isSubmitting },
   } = useForm<EventFormValues>({
@@ -71,6 +73,8 @@ export function EventForm({
       );
     }
   });
+
+  const attendance = register("expectedAttendance");
 
   return (
     <form
@@ -137,8 +141,21 @@ export function EventForm({
           <FormField
             label="Expected attendance"
             inputMode="numeric"
+            autoComplete="off"
+            hint="Optional. Used to compare the real audience in the operations room and the report."
             error={errors.expectedAttendance?.message}
-            {...register("expectedAttendance")}
+            {...attendance}
+            onChange={(change) => {
+              // Only digits get in: "1,500" or "1 500" pasted is 1500.
+              change.target.value = digitsOnly(change.target.value);
+              void attendance.onChange(change);
+            }}
+            onBlur={(blur) => {
+              // Checked on leaving the field, not only on submit.
+              void attendance
+                .onBlur(blur)
+                .then(() => trigger("expectedAttendance"));
+            }}
           />
         </div>
         {owners === undefined ? null : (

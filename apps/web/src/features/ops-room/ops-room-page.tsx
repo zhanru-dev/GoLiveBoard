@@ -44,6 +44,7 @@ import {
 } from "../launch-control/use-launch-control";
 import { useMove } from "../launch-control/use-move";
 import { Player } from "../live/player";
+import { ofExpected } from "../reports/figures";
 import { HoldSwitch } from "./hold-switch";
 import { type Connection, useLiveOps } from "./use-live-ops";
 import { ErrorBoundary } from "@/components/error-boundary";
@@ -235,8 +236,17 @@ function Room({
                 <p className="figures text-3xl font-semibold">
                   {room.audience.current}
                 </p>
+                {room.event.expectedAttendance === null ? null : (
+                  <p className="text-sm text-muted-foreground">
+                    {ofExpected(
+                      room.audience.current,
+                      room.event.expectedAttendance,
+                    )}
+                  </p>
+                )}
                 <p className="text-sm text-muted-foreground">
-                  Peak {room.audience.peak}
+                  <span>Peak {room.audience.peak}</span> ·{" "}
+                  <span>{room.audience.registered} registered</span>
                 </p>
               </Tile>
               <Tile title="Chat">

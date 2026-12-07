@@ -191,10 +191,16 @@ describe("the post-event report (FR-RC-3)", { timeout: 30_000 }, () => {
       ).code,
     ).toBe("REPORT_NOT_AVAILABLE");
 
+    await database.query(
+      "UPDATE events SET expected_attendance = 8 WHERE id = $1",
+      [eventId],
+    );
+
     const completed = await transition(client, owner, eventId, "COMPLETED");
     expect(completed.status, completed.text).toBe(200);
     const result = await report(client, owner, eventId);
 
+    expect(result.event.expectedAttendance).toBe(8);
     expect(result.funnel).toEqual({ registered: 5, verified: 4, attended: 3 });
     // Minutes -1 to 59: 61 of them. Viewers: 1 (C), 2 (A, C), 1 four
     // times (A), 2 five times (A, B), 1 five times (B), then 0.

@@ -186,6 +186,15 @@ export function changedEventFields(
   return changes;
 }
 
+/**
+ * What a number field keeps of what was typed or pasted: its digits (#2,
+ * the owner's walkthrough). Thousands separators and spaces fall away, so
+ * "1,500" or "1 500" is 1500; letters and signs never get in.
+ */
+export function digitsOnly(text: string): string {
+  return text.replace(/\D/g, "");
+}
+
 export const EVENT_FORM_FIELDS = [
   "title",
   "description",

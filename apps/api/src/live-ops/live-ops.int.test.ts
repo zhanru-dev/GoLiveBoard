@@ -156,10 +156,13 @@ describe(
         ...LAUNCH,
         startsAt: minute(-2).toISOString(),
         endsAt: minute(60).toISOString(),
+        expectedAttendance: 40,
       });
       // Three watched two minutes ago (the peak), two a minute ago, one now
       // who also watched a minute ago: two watching now.
       await watched(event.id, [[-2, -1, 0], [-2, -1], [-2]]);
+      // Registered, as the report counts them: confirmed or not.
+      await seedAttendee(database, event.id, { status: "PENDING" });
       await chatted(
         event.id,
         userId,
@@ -183,7 +186,11 @@ describe(
 
       expect(response.status, response.text).toBe(200);
       const room = LiveOps.parse(response.body);
-      expect(room.event).toMatchObject({ id: event.id, slug: event.slug });
+      expect(room.event).toMatchObject({
+        id: event.id,
+        slug: event.slug,
+        expectedAttendance: 40,
+      });
       expect(room.stream).toEqual({
         ok: true,
         checkedAt: new Date(clock.now().getTime() - 5_000).toISOString(),
@@ -192,6 +199,7 @@ describe(
       });
       expect(room.audience.current).toBe(2);
       expect(room.audience.peak).toBe(3);
+      expect(room.audience.registered).toBe(4);
       expect(room.audience.series).toEqual([
         { minute: minute(-2).toISOString(), viewers: 3 },
         { minute: minute(-1).toISOString(), viewers: 2 },

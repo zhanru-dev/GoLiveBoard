@@ -12,6 +12,7 @@ const report = (title: string): EventReport => ({
     startsAt: "2026-12-01T17:00:00.000Z",
     endsAt: "2026-12-01T17:02:00.000Z",
     timeZone: "Europe/London",
+    expectedAttendance: 8,
   },
   generatedAt: "2026-12-01T17:05:00.000Z",
   funnel: { registered: 5, verified: 4, attended: 3 },
@@ -64,6 +65,7 @@ describe("reportCsv", () => {
       "starts_at,2026-12-01T17:00:00.000Z",
       "ends_at,2026-12-01T17:02:00.000Z",
       "time_zone,Europe/London",
+      "expected_attendance,8",
       "registered,5",
       "verified,4",
       "attended,3",
@@ -101,5 +103,15 @@ describe("reportCsv", () => {
     ["Plain = fine", "Plain = fine"],
   ])("writes the title %j safely", (title, written) => {
     expect(reportCsv(report(title))).toContain(`\r\nevent,${written}\r\n`);
+  });
+
+  it("leaves the expected attendance empty when none was set (#2)", () => {
+    const unset = report("Launch");
+    expect(
+      reportCsv({
+        ...unset,
+        event: { ...unset.event, expectedAttendance: null },
+      }),
+    ).toContain("\r\nexpected_attendance,\r\n");
   });
 });

@@ -5971,6 +5971,18 @@
               },
               "timeZone": {
                 "type": "string"
+              },
+              "expectedAttendance": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -5980,7 +5992,8 @@
               "status",
               "startsAt",
               "endsAt",
-              "timeZone"
+              "timeZone",
+              "expectedAttendance"
             ],
             "additionalProperties": false
           },
@@ -6503,6 +6516,18 @@
               },
               "onHold": {
                 "type": "boolean"
+              },
+              "expectedAttendance": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -6513,7 +6538,8 @@
               "startsAt",
               "endsAt",
               "timeZone",
-              "onHold"
+              "onHold",
+              "expectedAttendance"
             ],
             "additionalProperties": false
           },
@@ -6567,6 +6593,11 @@
                 "minimum": 0,
                 "maximum": 9007199254740991
               },
+              "registered": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
               "series": {
                 "type": "array",
                 "items": {
@@ -6593,6 +6624,7 @@
             "required": [
               "current",
               "peak",
+              "registered",
               "series"
             ],
             "additionalProperties": false

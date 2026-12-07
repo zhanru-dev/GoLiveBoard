@@ -22,6 +22,7 @@ const REPORT: EventReport = {
     startsAt: "2026-12-01T17:00:00.000Z",
     endsAt: "2026-12-01T17:03:00.000Z",
     timeZone: "Europe/London",
+    expectedAttendance: null,
   },
   generatedAt: "2026-12-01T17:03:05.000Z",
   funnel: { registered: 5, verified: 4, attended: 3 },
@@ -109,6 +110,8 @@ describe("ReportPage", () => {
     expect(figure("Registration", "Registered")).toBe("5");
     expect(figure("Registration", "Confirmed their address")).toBe("4(80%)");
     expect(figure("Registration", "Attended")).toBe("3(60%)");
+    // No expected attendance was set: nothing to compare with.
+    expect(screen.queryByText(/expected/)).toBeNull();
     expect(figure("Audience", "Peak")).toBe("3");
     expect(figure("Audience", "Average")).toBe("2.3");
     expect(figure("Interaction", "Questions answered")).toBe("1(25%)");
@@ -122,6 +125,29 @@ describe("ReportPage", () => {
     expect(
       screen.getByText("Stream down from 17:01 to 17:01"),
     ).toBeInTheDocument();
+  });
+
+  it("compares registered and attended with the attendance expected (#2)", async () => {
+    server.use(
+      http.get(`*/api/v1/events/${EVENT_ID}/report`, () =>
+        HttpResponse.json({
+          ...REPORT,
+          event: { ...REPORT.event, expectedAttendance: 8 },
+        }),
+      ),
+    );
+    renderScreen(<ReportPage eventId={EVENT_ID} />, OWNER);
+
+    expect(
+      await screen.findByRole("heading", { name: "Report: Launch" }),
+    ).toBeInTheDocument();
+    expect(figure("Registration", "Registered")).toBe("5");
+    const registration = within(
+      screen.getByRole("heading", { name: "Registration" }).parentElement ??
+        document.body,
+    );
+    expect(registration.getByText("63% of the 8 expected")).toBeInTheDocument();
+    expect(registration.getByText("38% of the 8 expected")).toBeInTheDocument();
   });
 
   it("explains that a report comes once the event has completed", async () => {

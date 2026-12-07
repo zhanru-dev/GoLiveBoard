@@ -14,6 +14,7 @@ export function reportCsv(report: EventReport): string {
     ["starts_at", report.event.startsAt],
     ["ends_at", report.event.endsAt],
     ["time_zone", report.event.timeZone],
+    ["expected_attendance", report.event.expectedAttendance ?? ""],
     ["registered", report.funnel.registered],
     ["verified", report.funnel.verified],
     ["attended", report.funnel.attended],

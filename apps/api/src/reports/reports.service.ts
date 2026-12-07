@@ -43,6 +43,7 @@ export class ReportsService {
         endsAt: true,
         timeZone: true,
         completedAt: true,
+        expectedAttendance: true,
       },
     });
     if (event === null) {
@@ -93,6 +94,7 @@ export class ReportsService {
         timeZone: event.timeZone,
         startsAt: event.startsAt.toISOString(),
         endsAt: event.endsAt.toISOString(),
+        expectedAttendance: event.expectedAttendance,
       },
       generatedAt: stored.generatedAt.toISOString(),
       funnel: { registered, verified, attended: audience.attended },

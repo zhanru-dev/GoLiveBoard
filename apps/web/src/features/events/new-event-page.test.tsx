@@ -159,4 +159,61 @@ describe("NewEventPage", () => {
 
     expect(await screen.findByText("Too long an event.")).toBeInTheDocument();
   });
+
+  describe("expected attendance (#2)", () => {
+    it("says what it is for, and lets only digits in", async () => {
+      let body: { expectedAttendance?: unknown } = {};
+      server.use(
+        http.post("*/api/v1/events", async ({ request }) => {
+          body = (await request.json()) as typeof body;
+          return HttpResponse.json(anEvent(), { status: 201 });
+        }),
+      );
+      renderScreen(<NewEventPage />, OWNER);
+      const user = await fillForm();
+      const attendance = screen.getByLabelText("Expected attendance");
+
+      expect(attendance).toHaveAccessibleDescription(
+        "Optional. Used to compare the real audience in the operations room and the report.",
+      );
+      expect(attendance).toHaveAttribute("inputmode", "numeric");
+      await user.type(attendance, "1,5a0 0");
+      expect(attendance).toHaveValue("1500");
+      await user.clear(attendance);
+      await user.click(attendance);
+      await user.paste("2 500");
+      expect(attendance).toHaveValue("2500");
+
+      await user.click(screen.getByRole("button", { name: "Create event" }));
+      await vi.waitFor(() => {
+        expect(body.expectedAttendance).toBe(2500);
+      });
+    });
+
+    it("checks the range on leaving the field, before any submit", async () => {
+      renderScreen(<NewEventPage />, OWNER);
+      const user = await fillForm();
+      const attendance = screen.getByLabelText("Expected attendance");
+
+      await user.type(attendance, "200000");
+      await user.tab();
+
+      expect(
+        await screen.findByText("Enter at most 100,000"),
+      ).toBeInTheDocument();
+      expect(attendance).toHaveAttribute("aria-invalid", "true");
+
+      await user.clear(attendance);
+      await user.type(attendance, "0");
+      await user.tab();
+      expect(await screen.findByText("Enter at least 1")).toBeInTheDocument();
+
+      // Optional: empty is fine.
+      await user.clear(attendance);
+      await user.tab();
+      await vi.waitFor(() => {
+        expect(attendance).toHaveAttribute("aria-invalid", "false");
+      });
+    });
+  });
 });

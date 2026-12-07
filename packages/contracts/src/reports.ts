@@ -15,6 +15,8 @@ export const EventReport = z.object({
     startsAt: z.iso.datetime(),
     endsAt: z.iso.datetime(),
     timeZone: z.string(),
+    /** What the team expected, to compare the figures with (#2). */
+    expectedAttendance: z.int().nullable(),
   }),
   /** When the audience figures were fixed: as the event completed. */
   generatedAt: z.iso.datetime(),
