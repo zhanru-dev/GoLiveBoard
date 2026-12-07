@@ -302,6 +302,15 @@ model IdempotencyRecord {
   @@map("idempotency_records")
 }
 
+/// What a stream check found the media playlist to be.
+enum StreamPlaylist {
+  LIVE
+  ENDED
+  RECORDING
+
+  @@map("stream_playlist")
+}
+
 enum TaskStatus {
   TODO
   DONE
@@ -378,6 +387,11 @@ model StreamCheck {
   latencyMs  Int      @map("latency_ms")
   /// Why the check failed, in words safe to show to staff.
   failure    String?
+  /// What the media playlist was, and where it stood: the next check of the
+  /// same URL compares with them, to find a live stream that stopped or
+  /// ended (streams/domain/playlist-verdict.ts). Null when none was read.
+  playlist   StreamPlaylist?
+  position   String?
 
   event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
 

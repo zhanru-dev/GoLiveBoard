@@ -189,7 +189,7 @@ function Report({
           <ul className="grid gap-1">
             {incidents.map((incident) => (
               <li key={incident.id}>
-                Stream unreachable from {timeInZone(incident.openedAt, zone)}{" "}
+                Stream down from {timeInZone(incident.openedAt, zone)}{" "}
                 {incident.resolvedAt === null
                   ? "until the end"
                   : `to ${timeInZone(incident.resolvedAt, zone)}`}

@@ -188,6 +188,7 @@ describe(
         ok: true,
         checkedAt: new Date(clock.now().getTime() - 5_000).toISOString(),
         latencyMs: 42,
+        failure: null,
       });
       expect(room.audience.current).toBe(2);
       expect(room.audience.peak).toBe(3);
@@ -305,6 +306,8 @@ describe(
           ok: false,
           checkedAt: checkedAt.toISOString(),
           latencyMs: 42,
+          // Stored without a reason: the room says so plainly.
+          failure: "No answer",
         });
 
         // An incident, opened then resolved.

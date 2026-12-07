@@ -119,7 +119,7 @@ describe("ReportPage", () => {
     ).toBeInTheDocument();
     expect(screen.getAllByTestId("incident-minute")).toHaveLength(1);
     expect(
-      screen.getByText("Stream unreachable from 17:01 to 17:01"),
+      screen.getByText("Stream down from 17:01 to 17:01"),
     ).toBeInTheDocument();
   });
 

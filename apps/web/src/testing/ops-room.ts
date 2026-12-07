@@ -19,7 +19,12 @@ export const ROOM: LiveOps = {
     timeZone: "Europe/London",
     onHold: false,
   },
-  stream: { ok: true, checkedAt: "2026-12-01T17:04:30.000Z", latencyMs: 80 },
+  stream: {
+    ok: true,
+    checkedAt: "2026-12-01T17:04:30.000Z",
+    latencyMs: 80,
+    failure: null,
+  },
   audience: {
     current: 2,
     peak: 3,

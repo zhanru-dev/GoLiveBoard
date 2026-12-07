@@ -173,7 +173,7 @@ function Room({
                     <li key={incident.id}>
                       <Alert variant="destructive">
                         <AlertTitle>
-                          Stream unreachable since{" "}
+                          Stream down since{" "}
                           {timeInZone(incident.openedAt, zone)}
                         </AlertTitle>
                       </Alert>
@@ -218,13 +218,14 @@ function Room({
                         aria-hidden="true"
                         className={`size-2.5 rounded-full ${room.stream.ok ? "bg-success" : "bg-live"}`}
                       />
-                      {room.stream.ok ? "Reachable" : "Unreachable"}
+                      {room.stream.ok ? "Reachable" : "Down"}
                     </p>
                     <p className="text-sm text-muted-foreground">
                       {room.stream.ok
                         ? `${String(room.stream.latencyMs)} ms, `
-                        : ""}
-                      checked at {timeInZone(room.stream.checkedAt, zone)}
+                        : `${room.stream.failure ?? "No answer"}. `}
+                      {room.stream.ok ? "checked" : "Checked"} at{" "}
+                      {timeInZone(room.stream.checkedAt, zone)}
                     </p>
                   </>
                 )}
@@ -445,7 +446,7 @@ function describe(moment: LiveOpsMoment): string {
     case "STATUS_CHANGED":
       return `${STATUS_LABELS[moment.from]} → ${STATUS_LABELS[moment.to]}`;
     case "INCIDENT_OPENED":
-      return "Stream unreachable";
+      return "Stream down";
     case "INCIDENT_RESOLVED":
       return "Stream back";
     case "HOLD_STARTED":

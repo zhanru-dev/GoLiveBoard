@@ -14,6 +14,7 @@ import {
   incidentChange,
   type IncidentChange,
 } from "./domain/incident-rule.js";
+import { judgePlaylist } from "./domain/playlist-verdict.js";
 import { probeStream } from "./stream-probe.js";
 import { describeSpan, inSpan } from "../observability/spans.js";
 import { countStreamCheck } from "../observability/metrics.js";
@@ -66,12 +67,8 @@ export class StreamMonitor {
     const started = performance.now();
     const result = await probeStream(this.http, url);
     const latencyMs = Math.round(performance.now() - started);
-    describeSpan({
-      "goliveboard.stream.healthy": result.ok,
-      "goliveboard.stream.latency_ms": latencyMs,
-    });
-    countStreamCheck(eventId, result.ok);
     const checkedAt = this.clock.now();
+    let healthy = result.ok;
 
     const outcome = await this.prisma.$transaction(async (tx) => {
       // The event's row lock, the one transitions take (lockEvent). A check
@@ -90,8 +87,33 @@ export class StreamMonitor {
       ) {
         return SKIPPED;
       }
+      // A playlist that answers may still have stopped or ended: judged
+      // against the previous check of the same URL, under the same lock.
+      const previous = await tx.streamCheck.findFirst({
+        where: { eventId, url },
+        orderBy: [{ checkedAt: "desc" }, { id: "desc" }],
+        select: { playlist: true, position: true, checkedAt: true },
+      });
+      const judged =
+        result.media === null
+          ? undefined
+          : judgePlaylist(result.media, previous ?? undefined, checkedAt);
+      healthy = judged?.ok ?? result.ok;
       const { count } = await tx.streamCheck.createMany({
-        data: [{ eventId, url, slot, checkedAt, latencyMs, ...result }],
+        data: [
+          {
+            eventId,
+            url,
+            slot,
+            checkedAt,
+            latencyMs,
+            ok: healthy,
+            httpStatus: result.httpStatus,
+            failure: judged?.failure ?? result.failure,
+            playlist: judged?.playlist ?? null,
+            position: judged?.position ?? null,
+          },
+        ],
         skipDuplicates: true,
       });
       if (count === 0) {
@@ -102,6 +124,11 @@ export class StreamMonitor {
         incident: await this.updateIncident(tx, eventId, url, checkedAt),
       };
     });
+    describeSpan({
+      "goliveboard.stream.healthy": healthy,
+      "goliveboard.stream.latency_ms": latencyMs,
+    });
+    countStreamCheck(eventId, healthy);
     if (outcome.incident !== "NONE") {
       this.logger.info(
         { eventId, incident: outcome.incident },

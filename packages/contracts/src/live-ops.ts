@@ -8,6 +8,11 @@ export const LiveOpsStreamStatus = z.object({
   ok: z.boolean(),
   checkedAt: z.iso.datetime(),
   latencyMs: z.number().int().nonnegative(),
+  /**
+   * Why the check failed, in words for staff: the stream did not answer,
+   * or it answered but has stopped or ended (FR-ST-2). Null when it passed.
+   */
+  failure: z.string().nullable(),
 });
 export type LiveOpsStreamStatus = z.infer<typeof LiveOpsStreamStatus>;
 

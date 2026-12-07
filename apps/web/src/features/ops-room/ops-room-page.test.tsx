@@ -183,7 +183,7 @@ describe("OpsRoomPage", () => {
     act(() => {
       source.emit("incident.opened", INCIDENT);
     });
-    expect(incidents).toHaveTextContent("Stream unreachable since 17:05");
+    expect(incidents).toHaveTextContent("Stream down since 17:05");
     expect(section).not.toHaveClass("sr-only");
 
     act(() => {
@@ -208,12 +208,18 @@ describe("OpsRoomPage", () => {
         ok: false,
         checkedAt: "2026-12-01T17:07:00.000Z",
         latencyMs: 0,
+        failure:
+          "The live stream has stopped: its playlist has not changed for 30 s",
       });
     });
 
     const figures = screen.getByRole("region", { name: "Figures" });
     expect(within(figures).getByText("12")).toBeInTheDocument();
-    expect(within(figures).getByText("Unreachable")).toBeInTheDocument();
+    expect(within(figures).getByText("Down")).toBeInTheDocument();
+    // Why, in words: down is not always unreachable (FR-ST-2).
+    expect(figures).toHaveTextContent(
+      "The live stream has stopped: its playlist has not changed for 30 s. Checked at 17:07",
+    );
   });
 
   it("says so while the browser reconnects by itself", () => {
@@ -306,7 +312,7 @@ describe("OpsRoomPage", () => {
       expect(
         screen.getByRole("heading", { name: "Open incidents" }),
       ).toBeInTheDocument();
-      expect(screen.getByText(/Stream unreachable since/)).toBeInTheDocument();
+      expect(screen.getByText(/Stream down since/)).toBeInTheDocument();
       expect(screen.getByText("messages a minute")).toBeInTheDocument();
     } finally {
       failing.clear();
