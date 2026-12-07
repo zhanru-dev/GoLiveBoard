@@ -70,11 +70,12 @@ describe("the post-event report (FR-RC-3)", { timeout: 30_000 }, () => {
     client: ApiClient,
     owner: TestSession,
     status = "LIVE",
+    minutesAgo = 120,
   ) {
     const workspaceId = (await client.me(owner)).activeWorkspace.workspaceId;
-    // Two hours ago, on the minute, for an hour.
+    // Two hours ago unless given, on the minute, for an hour.
     const startsAt = new Date(
-      Math.floor(Date.now() / MINUTE_MS) * MINUTE_MS - 120 * MINUTE_MS,
+      Math.floor(Date.now() / MINUTE_MS) * MINUTE_MS - minutesAgo * MINUTE_MS,
     );
     const event = await seedEvent(database, {
       startsAt,
@@ -274,6 +275,41 @@ describe("the post-event report (FR-RC-3)", { timeout: 30_000 }, () => {
     await transition(client, owner, eventId, "ARCHIVED");
     expect((await report(client, owner, eventId)).event.status).toBe(
       "ARCHIVED",
+    );
+  });
+
+  it("ends the audience of an event completed early when it completed, not at its scheduled end", async () => {
+    const client = api();
+    const owner = await client.newOwner();
+    // Started ten minutes ago, scheduled for an hour.
+    const { eventId, startsAt } = await liveEvent(client, owner, "LIVE", 10);
+    const attendee = await seedAttendee(database, eventId);
+    for (const minute of [0, 1, 2]) {
+      await database.query(
+        "INSERT INTO attendance_minutes (event_id, attendee_id, minute) VALUES ($1, $2, $3)",
+        [
+          eventId,
+          attendee.id,
+          new Date(startsAt.getTime() + minute * MINUTE_MS),
+        ],
+      );
+    }
+    const floor = (time: number) => Math.floor(time / MINUTE_MS) * MINUTE_MS;
+    const before = Date.now();
+    await transition(client, owner, eventId, "COMPLETED");
+    const after = Date.now();
+
+    const { audience } = await report(client, owner, eventId);
+
+    const minutes = audience.series.map(({ minute }) => Date.parse(minute));
+    expect(minutes[0]).toBe(startsAt.getTime());
+    // The minute it completed in is the last: not the fifty still scheduled.
+    expect(minutes.at(-1)).toBeGreaterThanOrEqual(floor(before - 1));
+    expect(minutes.at(-1)).toBeLessThanOrEqual(floor(after));
+    expect(audience.series.length).toBeLessThanOrEqual(12);
+    expect(audience.peak).toBe(1);
+    expect(audience.average).toBe(
+      Math.round((3 / audience.series.length) * 10) / 10,
     );
   });
 

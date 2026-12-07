@@ -169,7 +169,7 @@ function Report({
         </dl>
         <MinuteChart
           label="Viewers per minute, with incidents shaded"
-          unit="viewers"
+          unit={{ one: "viewer", other: "viewers" }}
           timeZone={zone}
           points={audience.series.map((point) => ({
             minute: point.minute,

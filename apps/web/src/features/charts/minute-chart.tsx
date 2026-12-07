@@ -24,8 +24,8 @@ export function MinuteChart({
   timeZone,
 }: Readonly<{
   label: string;
-  /** What the value counts, e.g. "viewers". */
-  unit: string;
+  /** What the value counts, one and many: "viewer", "viewers". */
+  unit: Readonly<{ one: string; other: string }>;
   points: readonly MinutePoint[];
   timeZone: string;
 }>) {
@@ -51,8 +51,8 @@ export function MinuteChart({
   );
   const summary =
     first === undefined || last === undefined || peak === undefined
-      ? `No ${unit} yet.`
-      : `${timeInZone(first.minute, timeZone)} to ${timeInZone(last.minute, timeZone)}: peak ${String(peak.value)} ${unit} at ${timeInZone(peak.minute, timeZone)}, ${String(last.value)} in the last minute.`;
+      ? `No ${unit.other} yet.`
+      : `${timeInZone(first.minute, timeZone)} to ${timeInZone(last.minute, timeZone)}: peak ${String(peak.value)} ${peak.value === 1 ? unit.one : unit.other} at ${timeInZone(peak.minute, timeZone)}, ${String(last.value)} in the last minute.`;
   const marked = points.flatMap((point, index) =>
     point.marked === true ? [index] : [],
   );
@@ -146,7 +146,7 @@ export function MinuteChart({
           <thead>
             <tr>
               <th scope="col">Minute</th>
-              <th scope="col">{`${unit.charAt(0).toUpperCase()}${unit.slice(1)}`}</th>
+              <th scope="col">{`${unit.other.charAt(0).toUpperCase()}${unit.other.slice(1)}`}</th>
               {marked.length > 0 ? <th scope="col">Incident</th> : null}
             </tr>
           </thead>

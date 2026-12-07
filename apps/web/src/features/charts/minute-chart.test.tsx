@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 
 import { MinuteChart } from "./minute-chart";
 
+const VIEWERS = { one: "viewer", other: "viewers" };
+
 const points = [
   { minute: "2026-12-01T17:00:00.000Z", value: 3 },
   { minute: "2026-12-01T17:01:00.000Z", value: 5, marked: true },
@@ -14,7 +16,7 @@ describe("MinuteChart", () => {
     render(
       <MinuteChart
         label="Audience"
-        unit="viewers"
+        unit={VIEWERS}
         points={points}
         timeZone="Europe/London"
       />,
@@ -27,11 +29,31 @@ describe("MinuteChart", () => {
     expect(screen.getAllByTestId("incident-minute")).toHaveLength(1);
   });
 
+  it("says one viewer, not one viewers", () => {
+    render(
+      <MinuteChart
+        label="Audience"
+        unit={VIEWERS}
+        points={[
+          { minute: "2026-12-07T18:05:00.000Z", value: 1 },
+          { minute: "2026-12-07T18:06:00.000Z", value: 0 },
+        ]}
+        timeZone="Europe/London"
+      />,
+    );
+
+    expect(
+      screen.getByRole("img", { name: "Audience" }),
+    ).toHaveAccessibleDescription(
+      "18:05 to 18:06: peak 1 viewer at 18:05, 0 in the last minute.",
+    );
+  });
+
   it("offers the same figures as a table", () => {
     render(
       <MinuteChart
         label="Audience"
-        unit="viewers"
+        unit={VIEWERS}
         points={points}
         timeZone="America/New_York"
       />,
@@ -50,7 +72,7 @@ describe("MinuteChart", () => {
     render(
       <MinuteChart
         label="Audience"
-        unit="viewers"
+        unit={VIEWERS}
         points={[]}
         timeZone="UTC"
       />,
