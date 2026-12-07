@@ -233,6 +233,10 @@ test("questions wait for a moderator, then everyone sees them and votes live (FR
   ).toBeChecked();
   await openWatchPage(ada.page, event);
   await openWatchPage(grace.page, event);
+  // Questions are a tab beside the picture, after the chat.
+  for (const viewer of [ada.page, grace.page]) {
+    await viewer.getByRole("tab", { name: /^Q&A/ }).click();
+  }
 
   await ada.page.getByLabel("Your question").fill("Will it ship on time?");
   await ada.page.getByRole("button", { name: "Ask" }).click();
@@ -372,5 +376,42 @@ test("the watch page has no WCAG 2.2 AA violations (NFR-6)", async ({
       targets: nodes.map(({ target }) => target.join(" ")),
     })),
   ).toEqual([]);
+  await ada.context.close();
+});
+
+test("the watch page puts chat and questions beside the picture, and below it on a phone (the owner's walkthrough, December 2026)", async ({
+  page,
+  browser,
+}) => {
+  const event = await openEvent(page.request);
+  const ada = await attendee(browser, event, "Ada Lovelace");
+  await ada.page.setViewportSize({ width: 1440, height: 900 });
+  await openWatchPage(ada.page, event);
+
+  // Before the start: the holding slate's frame.
+  const picture = ada.page.locator("figure").first();
+  const panel = ada.page.getByRole("complementary", {
+    name: "Chat and questions",
+  });
+  await expect(panel.getByLabel("Your message")).toBeVisible();
+  const box = async () => {
+    const [left, right] = await Promise.all([
+      picture.boundingBox(),
+      panel.boundingBox(),
+    ]);
+    if (left === null || right === null) {
+      throw new Error("The picture and the panel are both on the page.");
+    }
+    return { left, right };
+  };
+  const wide = await box();
+  expect(wide.right.x).toBeGreaterThanOrEqual(wide.left.x + wide.left.width);
+  expect(wide.right.y).toBeLessThan(wide.left.y + wide.left.height);
+
+  await ada.page.setViewportSize({ width: 390, height: 844 });
+  const narrow = await box();
+  expect(narrow.right.y).toBeGreaterThanOrEqual(
+    narrow.left.y + narrow.left.height,
+  );
   await ada.context.close();
 });

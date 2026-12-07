@@ -1,5 +1,5 @@
 import type { WatchInfo } from "@goliveboard/contracts";
-import { act, screen } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -290,6 +290,7 @@ describe("WatchRoom (FR-RN-1)", () => {
     );
     renderScreen(<WatchRoom info={info()} />);
     const user = userEvent.setup();
+    await user.click(await screen.findByRole("tab", { name: /^Q&A/ }));
 
     const button = await screen.findByRole("button", {
       name: "Vote for: Will it ship?",
@@ -372,12 +373,51 @@ describe("WatchRoom (FR-RN-1)", () => {
     );
     renderScreen(<WatchRoom info={info()} />);
     const user = userEvent.setup();
+    await user.click(await screen.findByRole("tab", { name: /^Q&A/ }));
 
     await user.type(await screen.findByLabelText("Your question"), "Mine?");
     await user.click(screen.getByRole("button", { name: "Ask" }));
 
     expect(await screen.findByText("Mine?")).toBeVisible();
     expect(keys).toEqual([expect.stringMatching(/^[0-9a-f-]{36}$/)]);
+  });
+
+  it("puts chat and questions in one panel beside the picture, chat first (the owner's walkthrough, December 2026)", async () => {
+    serveRoom();
+    renderScreen(<WatchRoom info={info()} />);
+    const user = userEvent.setup();
+
+    const panel = screen.getByRole("complementary", {
+      name: "Chat and questions",
+    });
+    const tabs = within(panel).getByRole("tablist", {
+      name: "Chat and questions",
+    });
+    expect(within(tabs).getByRole("tab", { name: /^Chat/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(within(panel).getByLabelText("Your message")).toBeVisible();
+    // The tab names each panel; its heading is for screen readers.
+    expect(within(panel).getByRole("heading", { name: "Chat" })).toHaveClass(
+      "sr-only",
+    );
+    // After the picture: on a phone, below it.
+    const picture = await screen.findByRole("img", {
+      name: /has not started yet/,
+    });
+    expect(picture.compareDocumentPosition(panel)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    // The page asks for the room beside the picture.
+    expect(panel.closest("[data-wide]")).not.toBeNull();
+
+    await user.click(await within(tabs).findByRole("tab", { name: "Q&A 1" }));
+
+    expect(await within(panel).findByText("Will it ship?")).toBeVisible();
+    expect(
+      within(panel).getByRole("heading", { name: "Questions" }),
+    ).toHaveClass("sr-only");
   });
 
   it("says when the attendee has been signed out", async () => {

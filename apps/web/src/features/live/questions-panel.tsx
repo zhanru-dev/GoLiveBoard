@@ -21,6 +21,7 @@ export function QuestionsPanel({
   onVote,
   disabledReason,
   error,
+  titled = true,
 }: Readonly<{
   questions: readonly Question[];
   /** Resolves true once the question is stored. */
@@ -28,6 +29,8 @@ export function QuestionsPanel({
   onVote?: (question: Question) => void;
   disabledReason?: string;
   error?: string;
+  /** False where a tab already names it: the heading is for screen readers. */
+  titled?: boolean;
 }>) {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -47,7 +50,10 @@ export function QuestionsPanel({
 
   return (
     <section aria-labelledby="questions-heading" className="grid gap-3">
-      <h2 id="questions-heading" className="text-lg font-semibold">
+      <h2
+        id="questions-heading"
+        className={titled ? "text-lg font-semibold" : "sr-only"}
+      >
         Questions
       </h2>
       {onAsk !== undefined && disabledReason === undefined ? (
