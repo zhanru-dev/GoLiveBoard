@@ -18,6 +18,7 @@ import { formatInZone, timeInZone } from "@/lib/time";
 import { MinuteChart } from "../charts/minute-chart";
 import { Figure, share } from "./figures";
 import { remember } from "../onboarding/visits";
+import { StreamAfterEndNotice } from "./stream-after-end";
 import { useMe } from "../shell/me-context";
 
 /** FR-RC-3: the report of a completed event, for every role. */
@@ -66,6 +67,13 @@ export function ReportPage({ eventId }: Readonly<{ eventId: string }>) {
       ) : null}
       {report.isPending ? <p>Loading…</p> : null}
       {report.isError ? <NoReport error={report.error} /> : null}
+      {report.data === undefined ? null : (
+        <StreamAfterEndNotice
+          eventId={eventId}
+          workspaceId={workspaceId}
+          zone={report.data.event.timeZone}
+        />
+      )}
       {report.data === undefined ? null : (
         <Report
           report={report.data}

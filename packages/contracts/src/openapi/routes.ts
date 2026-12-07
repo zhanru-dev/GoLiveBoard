@@ -67,6 +67,7 @@ import {
   SignUpRequest,
   Slug,
   StaffAttendee,
+  StreamAfterEnd,
   StreamCheckPage,
   SwitchWorkspaceRequest,
   TransitionRequest,
@@ -622,6 +623,18 @@ export const ROUTES: readonly RouteSpec[] = [
     body: SetStreamRequest,
     status: 200,
     response: EventDetail,
+  },
+  {
+    method: "get",
+    path: "/events/{eventId}/stream/after-end",
+    operationId: "getStreamAfterEnd",
+    tag: "Stream",
+    summary:
+      "Whether a completed event's stream is still running at the provider",
+    access: ANALYST,
+    params: ids("eventId"),
+    status: 200,
+    response: StreamAfterEnd,
   },
   {
     method: "get",

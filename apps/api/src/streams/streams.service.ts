@@ -1,5 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type {
+  StreamAfterEnd,
   EventDetail,
   Incident,
   PageQuery,
@@ -23,6 +24,8 @@ import { writeOutbox } from "../outbox/outbox.js";
 import { RATE_LIMITS, RateLimiter } from "../rate-limit/rate-limiter.js";
 import { CLOCK, type Clock } from "../shared/clock.js";
 import { DomainError } from "../shared/domain/domain-error.js";
+import { afterEndState } from "./domain/after-end.js";
+import { AFTER_END_MS } from "./domain/stream-schedule.js";
 
 const CheckPosition = z.object({ checkedAt: z.iso.datetime(), id: z.uuid() });
 
@@ -203,6 +206,43 @@ export class StreamsService {
         ],
       });
     }
+  }
+
+  /**
+   * #11: once the event has completed, whether its stream still runs at the
+   * provider, from the checks made since (afterEndState).
+   *
+   * @throws DomainError NOT_FOUND for an event outside the workspace
+   */
+  async afterEnd(actor: Actor, eventId: string): Promise<StreamAfterEnd> {
+    const event = await this.prisma.event.findFirst({
+      where: { id: eventId, workspaceId: actor.workspaceId },
+      select: { status: true, completedAt: true, streamUrl: true },
+    });
+    if (event === null) {
+      throw new DomainError("NOT_FOUND");
+    }
+    const { completedAt, streamUrl: url } = event;
+    if (event.status !== "COMPLETED" || completedAt === null || url === null) {
+      return { state: "NONE", url, checkedAt: null, checkingUntil: null };
+    }
+    const checkingUntil = new Date(completedAt.getTime() + AFTER_END_MS);
+    const latest = await this.prisma.streamCheck.findFirst({
+      where: { eventId, url, checkedAt: { gt: completedAt } },
+      orderBy: [{ checkedAt: "desc" }, { id: "desc" }],
+      select: { ok: true, playlist: true, checkedAt: true },
+    });
+    return {
+      state: afterEndState(
+        completedAt,
+        checkingUntil,
+        latest,
+        this.clock.now(),
+      ),
+      url,
+      checkedAt: latest?.checkedAt.toISOString() ?? null,
+      checkingUntil: checkingUntil.toISOString(),
+    };
   }
 
   private async assertEventVisible(actor: Actor, eventId: string) {

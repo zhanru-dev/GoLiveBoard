@@ -8,6 +8,7 @@ import { CLOCK, type Clock } from "../shared/clock.js";
 import {
   isStreamCheckDue,
   slotFor,
+  AFTER_END_MS,
   STREAM_CHECK_LEAD_TIME_MS,
 } from "./domain/stream-schedule.js";
 
@@ -32,9 +33,19 @@ export class StreamCheckScheduler {
     const candidates = await this.prisma.event.findMany({
       where: {
         streamUrl: { not: null },
-        status: { in: ["DRAFT", "CONFIGURING", "READY", "LIVE"] },
-        startsAt: { lte: new Date(now.getTime() + STREAM_CHECK_LEAD_TIME_MS) },
-        OR: [{ endsAt: { gt: now } }, { status: "LIVE" }],
+        OR: [
+          {
+            status: { in: ["DRAFT", "CONFIGURING", "READY", "LIVE"] },
+            startsAt: {
+              lte: new Date(now.getTime() + STREAM_CHECK_LEAD_TIME_MS),
+            },
+            OR: [{ endsAt: { gt: now } }, { status: "LIVE" }],
+          },
+          {
+            status: "COMPLETED",
+            completedAt: { gt: new Date(now.getTime() - AFTER_END_MS) },
+          },
+        ],
       },
       select: {
         id: true,
@@ -42,6 +53,7 @@ export class StreamCheckScheduler {
         startsAt: true,
         endsAt: true,
         streamUrl: true,
+        completedAt: true,
       },
     });
     const due = candidates.filter((event) => isStreamCheckDue(event, now));

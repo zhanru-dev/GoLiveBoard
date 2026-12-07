@@ -106,6 +106,7 @@ export {
   IncidentKind,
   SetStreamRequest,
   StreamCheck,
+  StreamAfterEnd,
   StreamCheckPage,
   StreamUrl,
 } from "./streams.js";
