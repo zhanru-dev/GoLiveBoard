@@ -15,6 +15,7 @@ import { z } from "zod";
 
 import { FormAlert } from "@/components/form-alert";
 import { FormField } from "@/components/form-field";
+import { PasswordField } from "@/components/password-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api";
@@ -163,9 +164,8 @@ function CreateAccount({ token, onAccepted }: StepProps) {
         error={errors.name?.message}
         {...register("name")}
       />
-      <FormField
+      <PasswordField
         label="Choose a password"
-        type="password"
         autoComplete="new-password"
         hint={`At least ${String(PASSWORD_MIN_LENGTH)} characters.`}
         error={errors.password?.message}

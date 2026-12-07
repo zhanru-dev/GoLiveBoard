@@ -120,4 +120,18 @@ describe("SignUpForm", () => {
     );
     expect(router.replace).not.toHaveBeenCalled();
   });
+
+  it("lets the person check the password they typed, instead of typing it twice", async () => {
+    const bodies = acceptSignUp();
+    renderScreen(<SignUpForm />);
+    const password = screen.getByLabelText("Password");
+    await user().type(password, "correct horse battery");
+
+    await user().click(screen.getByRole("button", { name: "Show password" }));
+
+    expect(password).toHaveAttribute("type", "text");
+    expect(password).toHaveValue("correct horse battery");
+    expect(screen.queryByLabelText(/confirm/i)).toBeNull();
+    expect(bodies).toEqual([]);
+  });
 });

@@ -16,6 +16,7 @@ import { useForm } from "react-hook-form";
 
 import { FormAlert } from "@/components/form-alert";
 import { FormField } from "@/components/form-field";
+import { PasswordField } from "@/components/password-field";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
@@ -230,9 +231,8 @@ function CodeForm({
         error={errors.code?.message}
         {...register("code")}
       />
-      <FormField
+      <PasswordField
         label="Your password"
-        type="password"
         autoComplete="current-password"
         error={errors.password?.message}
         {...register("password")}
@@ -344,16 +344,14 @@ function ChangePasswordForm() {
         </Alert>
       ) : null}
       <FormAlert message={formError} />
-      <FormField
+      <PasswordField
         label="Current password"
-        type="password"
         autoComplete="current-password"
         error={errors.currentPassword?.message}
         {...register("currentPassword")}
       />
-      <FormField
+      <PasswordField
         label="New password"
-        type="password"
         autoComplete="new-password"
         hint={`At least ${String(PASSWORD_MIN_LENGTH)} characters. Your other devices will be signed out.`}
         error={errors.newPassword?.message}

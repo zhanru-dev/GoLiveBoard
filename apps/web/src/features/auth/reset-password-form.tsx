@@ -8,7 +8,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { FormAlert } from "@/components/form-alert";
-import { FormField } from "@/components/form-field";
+import { PasswordField } from "@/components/password-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
@@ -65,9 +65,8 @@ export function ResetPasswordForm() {
       className="grid gap-4"
     >
       <FormAlert message={formError} />
-      <FormField
+      <PasswordField
         label="New password"
-        type="password"
         autoComplete="new-password"
         hint={`At least ${String(PASSWORD_MIN_LENGTH)} characters.`}
         error={errors.password?.message}
