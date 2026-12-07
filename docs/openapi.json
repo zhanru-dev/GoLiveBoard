@@ -581,6 +581,127 @@
         }
       }
     },
+    "/me/two-step/setup": {
+      "post": {
+        "operationId": "setUpTwoStep",
+        "tags": [
+          "Auth"
+        ],
+        "summary": "A new secret for an authenticator app, as a QR code; not in force until confirmed",
+        "description": "Any member of the workspace.",
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "x-required-role": "ANALYST",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwoStepSetup"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/me/two-step/confirm": {
+      "post": {
+        "operationId": "confirmTwoStep",
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Turn two-step verification on with the app's code; the recovery codes are in this response only",
+        "description": "Any member of the workspace.",
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "x-required-role": "ANALYST",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TwoStepRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwoStepEnabled"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/me/two-step/disable": {
+      "post": {
+        "operationId": "disableTwoStep",
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Turn two-step verification off, with the password and a code",
+        "description": "Any member of the workspace.",
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "x-required-role": "ANALYST",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TwoStepRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/admin/sign-up-codes": {
       "get": {
         "operationId": "listSignUpCodes",
@@ -7441,12 +7562,16 @@
               },
               "email": {
                 "type": "string"
+              },
+              "twoStep": {
+                "type": "boolean"
               }
             },
             "required": [
               "id",
               "name",
-              "email"
+              "email",
+              "twoStep"
             ],
             "additionalProperties": false
           },
@@ -7904,6 +8029,10 @@
               "DEMO_RESTRICTED",
               "SIGN_UP_CODE_INVALID",
               "INVITE_REQUEST_ANSWERED",
+              "SECOND_FACTOR_REQUIRED",
+              "SECOND_FACTOR_INVALID",
+              "TWO_STEP_NOT_STARTED",
+              "TWO_STEP_ALREADY_ON",
               "OWNER_REQUIRED",
               "MEMBERSHIP_EXISTS",
               "WORKSPACE_CHANGED",
@@ -8884,6 +9013,10 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 128
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 32
           }
         },
         "required": [
@@ -9579,6 +9712,58 @@
         },
         "required": [
           "id"
+        ],
+        "additionalProperties": false
+      },
+      "TwoStepEnabled": {
+        "type": "object",
+        "properties": {
+          "recoveryCodes": {
+            "minItems": 10,
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "recoveryCodes"
+        ],
+        "additionalProperties": false
+      },
+      "TwoStepRequest": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          }
+        },
+        "required": [
+          "password",
+          "code"
+        ]
+      },
+      "TwoStepSetup": {
+        "type": "object",
+        "properties": {
+          "qrCode": {
+            "type": "string"
+          },
+          "secret": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "qrCode",
+          "secret"
         ],
         "additionalProperties": false
       },

@@ -17,6 +17,7 @@ import { type AccessTokenKeys, signAccessToken } from "./access-token.js";
 import { REFRESH_TOKEN_TTL_MS, type SessionTokens } from "./cookies.js";
 import { accountExistsEmail, welcomeEmail } from "./emails.js";
 import { isUniqueViolation } from "../database/errors.js";
+import { TwoStepService } from "./two-step.service.js";
 import {
   claimSignUpCode,
   findSignUpCode,
@@ -57,6 +58,7 @@ export class AuthService {
     private readonly passwords: PasswordHasher,
     private readonly demo: DemoSeeder,
     private readonly signals: RealtimeSignals,
+    private readonly twoStep: TwoStepService,
     @InjectPinoLogger(AuthService.name) private readonly logger: PinoLogger,
   ) {
     this.tokenKeys = {
@@ -175,6 +177,21 @@ export class AuthService {
         : await this.passwords.verify(user.passwordHash, input.password);
     if (user === null || !passwordMatches || user.disabledAt !== null) {
       throw new DomainError("CREDENTIALS_INVALID");
+    }
+    if (user.totpEnabledAt !== null) {
+      if (input.code === undefined || input.code === "") {
+        // The password was right: not a failed guess. The code is asked
+        // for, and every wrong one counts against the limits.
+        await this.rateLimiter.refund(
+          RATE_LIMITS.signInFailuresPerAccount,
+          input.email,
+        );
+        await this.rateLimiter.refund(RATE_LIMITS.signInFailuresPerIp, ip);
+        throw new DomainError("SECOND_FACTOR_REQUIRED");
+      }
+      if (!(await this.twoStep.verify(user, input.code))) {
+        throw new DomainError("SECOND_FACTOR_INVALID");
+      }
     }
     const [membership] = user.memberships;
     if (membership === undefined) {

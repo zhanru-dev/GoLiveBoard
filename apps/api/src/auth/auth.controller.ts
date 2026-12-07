@@ -12,6 +12,9 @@ import {
   type Accepted,
   ChangePasswordRequest,
   type Me,
+  type TwoStepEnabled,
+  TwoStepRequest,
+  type TwoStepSetup,
   PasswordResetConfirmRequest,
   PasswordResetRequest,
   SignInRequest,
@@ -29,6 +32,7 @@ import {
 } from "./cookies.js";
 import { MeService } from "./me.service.js";
 import { PasswordChangeService } from "./password-change.service.js";
+import { TwoStepService } from "./two-step.service.js";
 import { PasswordResetService } from "./password-reset.service.js";
 import { DomainError } from "../shared/domain/domain-error.js";
 
@@ -148,6 +152,7 @@ export class MeController {
   constructor(
     private readonly me: MeService,
     private readonly passwordChange: PasswordChangeService,
+    private readonly twoStep: TwoStepService,
   ) {}
 
   @Get()
@@ -172,6 +177,32 @@ export class MeController {
     @Body({ schema: ChangePasswordRequest }) body: ChangePasswordRequest,
   ): Promise<void> {
     await this.passwordChange.change(actor, body);
+  }
+
+  /** FR-AUTH-7: a new secret for an authenticator app, not yet in force. */
+  @Post("two-step/setup")
+  @HttpCode(200)
+  setUpTwoStep(@CurrentActor() actor: Actor): Promise<TwoStepSetup> {
+    return this.twoStep.setup(actor);
+  }
+
+  /** In force from now; the recovery codes are in this response only. */
+  @Post("two-step/confirm")
+  @HttpCode(200)
+  confirmTwoStep(
+    @CurrentActor() actor: Actor,
+    @Body({ schema: TwoStepRequest }) body: TwoStepRequest,
+  ): Promise<TwoStepEnabled> {
+    return this.twoStep.confirm(actor, body);
+  }
+
+  @Post("two-step/disable")
+  @HttpCode(204)
+  async disableTwoStep(
+    @CurrentActor() actor: Actor,
+    @Body({ schema: TwoStepRequest }) body: TwoStepRequest,
+  ): Promise<void> {
+    await this.twoStep.disable(actor, body);
   }
 }
 

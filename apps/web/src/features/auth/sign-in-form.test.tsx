@@ -1,7 +1,9 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+import { problem } from "@/testing/events";
 
 import { server } from "@/testing/server";
 import { renderScreen } from "@/testing/render";
@@ -76,5 +78,78 @@ describe("SignInForm", () => {
       "aria-invalid",
       "true",
     );
+  });
+
+  describe("two-step verification (FR-AUTH-7)", () => {
+    function answer(second: () => Response) {
+      const bodies: unknown[] = [];
+      server.use(
+        http.post("*/api/v1/auth/sign-in", async ({ request }) => {
+          const body = (await request.json()) as { code?: string };
+          bodies.push(body);
+          return body.code === undefined
+            ? HttpResponse.json(
+                problem(401, "SECOND_FACTOR_REQUIRED", {
+                  title: "Enter the code from your authenticator app",
+                }),
+                { status: 401 },
+              )
+            : second();
+        }),
+      );
+      return bodies;
+    }
+
+    it("asks for the app's code once the password is right, then sends it", async () => {
+      const bodies = answer(() => new HttpResponse(null, { status: 204 }));
+      renderScreen(<SignInForm />);
+      const user = userEvent.setup();
+
+      await fillIn("ada@example.com", "correct horse battery");
+      const code = await screen.findByLabelText(
+        "Code from your authenticator app",
+      );
+      await vi.waitFor(() => {
+        expect(code).toHaveFocus();
+      });
+      expect(code).toHaveAttribute("autocomplete", "one-time-code");
+      expect(router.replace).not.toHaveBeenCalled();
+      await user.type(code, "123456");
+      await user.click(screen.getByRole("button", { name: "Sign in" }));
+
+      await vi.waitFor(() => {
+        expect(bodies).toEqual([
+          { email: "ada@example.com", password: "correct horse battery" },
+          {
+            email: "ada@example.com",
+            password: "correct horse battery",
+            code: "123456",
+          },
+        ]);
+      });
+      expect(router.replace).toHaveBeenCalledWith("/events");
+    });
+
+    it("shows a wrong code beside its field", async () => {
+      answer(() =>
+        HttpResponse.json(problem(401, "SECOND_FACTOR_INVALID"), {
+          status: 401,
+        }),
+      );
+      renderScreen(<SignInForm />);
+      const user = userEvent.setup();
+
+      await fillIn("ada@example.com", "correct horse battery");
+      await user.type(
+        await screen.findByLabelText("Code from your authenticator app"),
+        "000000",
+      );
+      await user.click(screen.getByRole("button", { name: "Sign in" }));
+
+      expect(
+        await screen.findByText("That code is not right."),
+      ).toBeInTheDocument();
+      expect(router.replace).not.toHaveBeenCalled();
+    });
   });
 });

@@ -11,6 +11,7 @@ import {
   SignUpCodeView,
 } from "@goliveboard/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -71,6 +72,7 @@ export function InvitesPage() {
 }
 
 function Invites() {
+  const me = useMe();
   const codes = useQuery({
     queryKey: CODES_KEY,
     queryFn: ({ signal }) =>
@@ -91,6 +93,15 @@ function Invites() {
             {codes.data.required
               ? "Creating a workspace on this deployment needs an invite code. The demo needs none."
               : "Anyone can create a workspace on this deployment: codes are not needed now."}
+          </p>
+        )}
+        {me.user.twoStep ? null : (
+          <p className="rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning">
+            This account can make codes for anyone.{" "}
+            <Link href="/settings/account" className="font-medium underline">
+              Turn on two-step verification
+            </Link>{" "}
+            so a stolen password is not enough.
           </p>
         )}
       </section>

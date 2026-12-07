@@ -34,6 +34,14 @@ model User {
   passwordHash String    @map("password_hash")
   disabledAt   DateTime? @map("disabled_at") @db.Timestamptz(3)
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Two-step verification (FR-AUTH-7): the authenticator app's secret,
+  /// sealed (AES-256-GCM, a key derived from JWT_SECRET), and the key's ID.
+  /// Set while it is being set up; on once totpEnabledAt is set.
+  totpSecret    Bytes?    @map("totp_secret")
+  totpKeyId     String?   @map("totp_key_id")
+  totpEnabledAt DateTime? @map("totp_enabled_at") @db.Timestamptz(3)
+  /// The last time step whose code was used: each code works once.
+  totpLastStep  BigInt?   @map("totp_last_step")
 
   memberships         Membership[]
   sessions            Session[]
@@ -51,8 +59,23 @@ model User {
   triageDecisions     TriageRun[]          @relation("TriageDecidedBy")
   signUpCodesMade     SignUpCode[]
   signUpCodeUse       SignUpCodeUse?
+  recoveryCodes       RecoveryCode[]
 
   @@map("users")
+}
+
+/// A one-time recovery code for two-step verification (FR-AUTH-7): its
+/// SHA-256 digest. Ten are made when it is turned on, shown once.
+model RecoveryCode {
+  id     String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId String    @map("user_id") @db.Uuid
+  digest Bytes
+  usedAt DateTime? @map("used_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("recovery_codes")
 }
 
 /// An invite code for sign-up (FR-WS-1), made by the platform admin or

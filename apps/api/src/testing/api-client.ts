@@ -67,11 +67,12 @@ export class ApiClient {
       .send({ name, email, password, inviteCode });
   }
 
-  signIn(email: string, password = TEST_PASSWORD) {
+  /** With `code` for an account with two-step verification on. */
+  signIn(email: string, password = TEST_PASSWORD, code?: string) {
     return this.http()
       .post("/api/v1/auth/sign-in")
       .set("Origin", TEST_ORIGIN)
-      .send({ email, password });
+      .send({ email, password, code });
   }
 
   /** Signs in and returns the session cookies; fails the test if sign-in fails. */
