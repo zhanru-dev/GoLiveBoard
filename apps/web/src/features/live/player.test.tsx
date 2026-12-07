@@ -192,6 +192,46 @@ describe("the live stream's player (the owner's real-live test, December 2026)",
     expect(picture.muted).toBe(false);
   });
 
+  it("offers to turn the sound on while the picture plays muted, and not once it is on", async () => {
+    const play = vi
+      .spyOn(HTMLMediaElement.prototype, "play")
+      .mockResolvedValue(undefined);
+    await start();
+    const picture = screen.getByLabelText<HTMLVideoElement>(/live stream/);
+    const offer = screen.getByRole("button", { name: "Turn the sound on" });
+    expect(picture.muted).toBe(true);
+
+    act(() => {
+      offer.click();
+    });
+    await pass(WATCH_EVERY_MS, true);
+
+    expect(picture.muted).toBe(false);
+    expect(play).toHaveBeenCalled();
+    expect(
+      screen.queryByRole("button", { name: "Turn the sound on" }),
+    ).toBeNull();
+
+    // Muted again from the player's own controls: offered again.
+    picture.muted = true;
+    await pass(WATCH_EVERY_MS, true);
+    expect(
+      screen.getByRole("button", { name: "Turn the sound on" }),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps the offer out of the way under the cover", async () => {
+    await start();
+    await pass(10_000, true);
+
+    await pass(STALL_MS, false);
+
+    expect(screen.getByTestId("paused-cover")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Turn the sound on" }),
+    ).toBeNull();
+  });
+
   it("leaves a picture the attendee kept muted muted after the cover", async () => {
     await start();
     const picture = screen.getByLabelText<HTMLVideoElement>(/live stream/);

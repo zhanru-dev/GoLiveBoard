@@ -99,5 +99,5 @@ The report after completing early, while the encoder still ran, then 29 s after 
 ## Follow-ups
 
 - Once #84 is live: an outage on the phone with the sound on, to hear the cover stay quiet.
-- After a reload the sound is off, by the browser's rules. A "Tap for sound" button on a muted live picture would save looking for the control.
-- The cover lifts 10 s after the picture moves again. A sooner sign that the stream is really back would be new media arriving: the buffered range grows past where this connection began.
+- After a reload the sound is off, by the browser's rules: done in #87, a "Turn the sound on" button on a muted live picture.
+- The cover lifts 10 s after the picture moves again. A sooner sign that the stream is really back was looked at and left: Chromium's own player gives a live HLS stream no seekable range. A buffer that grows is no proof either, because a player that loads a frozen playlist's segments one by one also grows its buffer while it replays them. The 10 s rule stays.

@@ -1,7 +1,7 @@
 "use client";
 
 import type { PublicEventStatus, WatchInfo } from "@goliveboard/contracts";
-import { LoaderCircle } from "lucide-react";
+import { LoaderCircle, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 const HLS_TYPE = "application/vnd.apple.mpegurl";
@@ -152,6 +152,23 @@ function StreamVideo({
   // The attendee's own sound setting while the cover keeps the picture
   // quiet; null while there is no cover.
   const ownMuted = useRef<boolean | null>(null);
+  // Whether the picture is muted now: it starts so (browsers play only a
+  // muted video by themselves), and the attendee may change it.
+  const [muted, setMuted] = useState(true);
+
+  useEffect(() => {
+    const element = video.current;
+    if (element === null) {
+      return;
+    }
+    const follow = () => {
+      setMuted(element.muted);
+    };
+    element.addEventListener("volumechange", follow);
+    return () => {
+      element.removeEventListener("volumechange", follow);
+    };
+  }, []);
 
   // Under the cover, each new connection may replay the last seconds of a
   // stream that has stopped: silent, as well as hidden (the owner's third
@@ -326,6 +343,25 @@ function StreamVideo({
           className="aspect-video w-full rounded-lg bg-black"
         />
         {reconnecting ? <PausedCover slate={slate} /> : null}
+        {muted && !reconnecting ? (
+          // A reloaded page starts muted again, and the player's own
+          // control is small on a phone (the owner's third live run,
+          // December 2026: the sound had to be found again).
+          <button
+            type="button"
+            onClick={() => {
+              const element = video.current;
+              if (element !== null) {
+                element.muted = false;
+                void element.play().catch(() => undefined);
+              }
+            }}
+            className="absolute top-2 left-2 inline-flex min-h-8 items-center gap-1.5 rounded-md bg-black/70 px-2.5 text-sm font-medium text-white hover:bg-black/80 focus-visible:ring-3 focus-visible:ring-white/70 focus-visible:outline-none"
+          >
+            <VolumeX aria-hidden="true" className="size-4 shrink-0" />
+            Turn the sound on
+          </button>
+        ) : null}
       </div>
       {unsupported ? (
         <p role="alert" className="text-sm text-destructive">
