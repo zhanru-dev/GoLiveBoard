@@ -26,10 +26,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
 
-import { transitionLabel } from "../events/event-status";
-import { ConfirmTransition } from "./confirm-transition";
-import { StopStreamNote } from "./stop-stream";
-import { CONFIRM } from "./event-header";
+import { MoveButton } from "./move-button";
 import { SECTION_IDS } from "./readiness-panel";
 import type { Move } from "./use-move";
 
@@ -268,37 +265,16 @@ function Action({
   to: EventStatus | undefined;
 }>) {
   if (to !== undefined) {
-    const label = transitionLabel(event.status, to);
     return (
       <div>
-        {CONFIRM.has(to) ? (
-          <ConfirmTransition
-            label={label}
-            variant="default"
-            disabled={move.isPending}
-            note={
-              to === "COMPLETED" ? (
-                <StopStreamNote streamUrl={event.streamUrl} />
-              ) : undefined
-            }
-            onConfirm={() => {
-              move.to(to);
-            }}
-          />
-        ) : (
-          <Button
-            variant={to === "LIVE" ? "destructive" : "default"}
-            className={
-              task.kind === "START_CONFIGURING" ? "max-sm:w-full" : undefined
-            }
-            disabled={move.isPending}
-            onClick={() => {
-              move.to(to);
-            }}
-          >
-            {label}
-          </Button>
-        )}
+        <MoveButton
+          to={to}
+          event={event}
+          move={move}
+          className={
+            task.kind === "START_CONFIGURING" ? "max-sm:w-full" : undefined
+          }
+        />
       </div>
     );
   }

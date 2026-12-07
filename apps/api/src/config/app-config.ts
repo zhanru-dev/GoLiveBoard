@@ -159,7 +159,8 @@ const AppConfigSchema = z
     /**
      * The one stream the demo workspace may use (an https HLS playlist, a
      * public test stream): with it, a demo event can become Ready and go
-     * live. Unset, the demo refuses every stream URL.
+     * live. Unset, the demo refuses every stream URL. The web app offers
+     * the same stream to every other workspace to try (FR-ST-1).
      */
     DEMO_STREAM_URL: optional(
       z.url({ protocol: /^https$/, error: "Must be an https URL" }),

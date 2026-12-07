@@ -27,7 +27,7 @@ export function ConfirmTransition({
   label: string;
   disabled: boolean;
   onConfirm: () => void;
-  variant?: "outline" | "default";
+  variant?: "outline" | "default" | "destructive";
   /** What confirming does, shown in the dialog. */
   description?: string;
   /** What else to know before confirming, below the description. */

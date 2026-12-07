@@ -30,6 +30,7 @@ import {
   timeChangeable,
 } from "./details-section";
 import { EventHeader } from "./event-header";
+import { TestStreamProvider } from "./test-stream";
 import { HoldingSlateSection } from "./holding-slate-section";
 import { LiveSection } from "./live-section";
 import { ReadinessPanel, useReadiness } from "./readiness-panel";
@@ -52,7 +53,10 @@ export function LaunchControlPage({
   demoStreamUrl,
 }: Readonly<{
   eventId: string;
-  /** The one stream the demo workspace may use (DEMO_STREAM_URL). */
+  /**
+   * The deployment's test stream (DEMO_STREAM_URL): the one stream the demo
+   * workspace may use, and one any other may try (test-stream.tsx).
+   */
   demoStreamUrl?: string;
 }>) {
   const control = useLaunchControl(eventId);
@@ -75,11 +79,13 @@ export function LaunchControlPage({
     );
   }
   return (
-    <Loaded
-      control={control}
-      event={event.data}
-      demoStreamUrl={demoStreamUrl}
-    />
+    <TestStreamProvider url={demoStreamUrl}>
+      <Loaded
+        control={control}
+        event={event.data}
+        demoStreamUrl={demoStreamUrl}
+      />
+    </TestStreamProvider>
   );
 }
 
