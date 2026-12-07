@@ -256,6 +256,61 @@ describe("ReportPage", () => {
       }
     });
 
+    it("says the same of the backup stream, on its own (FR-ST-5)", async () => {
+      serveAfterEnd({
+        state: "STOPPED",
+        backup: {
+          state: "STILL_LIVE",
+          url: "https://customer-ab12.cloudflarestream.com/xyz/manifest/video.m3u8",
+          checkedAt: "2026-12-01T17:04:00.000Z",
+        },
+      });
+      renderScreen(<ReportPage eventId={EVENT_ID} />, OWNER);
+
+      expect(
+        await screen.findByText(
+          "Your backup stream is still live at Cloudflare Stream (checked at 17:04).",
+        ),
+      ).toBeVisible();
+      expect(
+        screen.getByRole("link", {
+          name: /Stop the backup stream at Cloudflare Stream/,
+        }),
+      ).toHaveAttribute(
+        "href",
+        "https://dash.cloudflare.com/?to=/:account/stream",
+      );
+      expect(screen.getByText(/The stream has stopped at Mux/)).toBeVisible();
+      expect(screen.queryByText(/Your stream is still live/)).toBeNull();
+    });
+
+    it("follows a backup stream still checked, until it has stopped", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        const backup = {
+          url: "https://customer-ab12.cloudflarestream.com/xyz/manifest/video.m3u8",
+          checkedAt: "2026-12-01T17:04:00.000Z",
+        };
+        serveAfterEnd(
+          { state: "STOPPED", backup: { ...backup, state: "CHECKING" } },
+          { state: "STOPPED", backup: { ...backup, state: "STOPPED" } },
+        );
+        renderScreen(<ReportPage eventId={EVENT_ID} />, OWNER);
+        await screen.findByText(/The stream has stopped at Mux/);
+        expect(screen.queryByText(/backup stream/)).toBeNull();
+
+        await vi.advanceTimersByTimeAsync(AFTER_END_POLL_MS);
+
+        expect(
+          await screen.findByText(
+            /The backup stream has stopped at Cloudflare Stream/,
+          ),
+        ).toBeVisible();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it("says nothing while there is nothing to say", async () => {
       serveAfterEnd({ state: "CHECKING", checkedAt: null });
       renderScreen(<ReportPage eventId={EVENT_ID} />, OWNER);

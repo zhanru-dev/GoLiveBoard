@@ -9550,13 +9550,56 @@
                 "type": "null"
               }
             ]
+          },
+          "backup": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "NONE",
+                      "CHECKING",
+                      "STILL_LIVE",
+                      "STOPPED"
+                    ]
+                  },
+                  "url": {
+                    "type": "string"
+                  },
+                  "checkedAt": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "state",
+                  "url",
+                  "checkedAt"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "state",
           "url",
           "checkedAt",
-          "checkingUntil"
+          "checkingUntil",
+          "backup"
         ],
         "additionalProperties": false
       },

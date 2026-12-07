@@ -687,6 +687,7 @@ describe("stream checks and incidents (FR-ST-2)", () => {
 
     afterEach(() => {
       stream.behaviour = "OK";
+      stream.backupBehaviour = "OK";
       stream.media = "LIVE";
     });
 
@@ -724,6 +725,43 @@ describe("stream checks and incidents (FR-ST-2)", () => {
       expect(await incidents(event.id)).toEqual([]);
     });
 
+    it("says whether the backup stream still runs, on its own (FR-ST-5)", async () => {
+      const event = await monitoredEvent();
+      const backupUrl = stream.url(undefined, "backup.stream.test");
+      const set = await api.send(owner, "put", `/events/${event.id}/stream`, {
+        url: stream.url(),
+        backupUrl,
+      });
+      expect(set.status, set.text).toBe(200);
+      await database.query(
+        "UPDATE events SET status = 'COMPLETED', completed_at = $2 WHERE id = $1",
+        [event.id, clock.now()],
+      );
+      expect((await afterEnd(event.id)).backup).toEqual({
+        state: "CHECKING",
+        url: backupUrl,
+        checkedAt: null,
+      });
+
+      // The main encoder was stopped; the backup's still sends.
+      stream.behaviour = "NOT_FOUND";
+      await checkNow(event.id);
+
+      expect(await afterEnd(event.id)).toMatchObject({
+        state: "STOPPED",
+        url: stream.url(),
+        backup: {
+          state: "STILL_LIVE",
+          url: backupUrl,
+          checkedAt: clock.now().toISOString(),
+        },
+      });
+
+      stream.backupBehaviour = "NOT_FOUND";
+      await checkNow(event.id);
+      expect((await afterEnd(event.id)).backup?.state).toBe("STOPPED");
+    });
+
     it("says nothing of a recording, which nobody streams", async () => {
       stream.media = "RECORDING";
       const event = await completedEvent();
@@ -741,6 +779,7 @@ describe("stream checks and incidents (FR-ST-2)", () => {
         url: stream.url(),
         checkedAt: null,
         checkingUntil: null,
+        backup: null,
       });
     });
 

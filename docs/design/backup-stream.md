@@ -25,15 +25,15 @@ Nothing for GoLiveBoard: video never passes through it, and checking a second UR
    - Each check slot checks both streams. `stream_checks.role` says which, and each stream is judged against its own previous check (stopped or ended playlists, FR-ST-2).
    - Incidents and readiness follow the main stream only.
    - Launch Control has the second link, and its check history marks the backup's checks. The operations room shows a "Backup stream" tile beside "Stream", updated by `backup_stream.status`.
-2. **Moving attendees** (this pull request):
+2. **Moving attendees** (#92):
    - `events.on_backup_since`: while set, the event is live and it has a backup, the watch page's stream URL is the backup's (`watchedStreamUrl`). The holding slate stays on top: on hold, the page has no stream at all.
    - The stream monitor sets it in the same transaction, under the event's lock, as it opens the main stream's incident, if the event is live, attendees are not on the backup already, and the backup's latest check passed within the last 90 seconds (three check slots; an older one says nothing about now). It never moves them back.
    - Staff move them either way in one click from the operations room ("Move attendees to the backup" / "Back to the main stream"), with `PUT /events/:id/backup` (`{ onBackup }`, Managers and Owners, live events only, `BACKUP_STREAM_NOT_SET` without a backup). While attendees are on the backup, the room says so, how they got there and when, and whether the main stream is still down; its picture is the backup's.
    - Every move is audited (`event.backup_started` / `event.backup_ended`, by a person or by the system with `automatic: true`) and is a moment in the timeline.
    - Attendees' pages hear it in real time (`event.status` carries `onBackup`) and reload the watch information for the other stream's address; the player changes stream under its reconnection cover.
    - Leaving the live state, or taking the backup away, ends the move.
-3. **After the end and the record:**
-   - The stop-the-stream check (FR-ST-4) covers both streams, and the report says which still runs.
+3. **After the end and the record** (this pull request, then the live run):
+   - Both streams are checked for 30 minutes after the end, as before; `GET /events/:id/stream/after-end` judges each on its own checks (`backup`), and the report says, for each, whether it still runs at its provider, with where to stop it, or that it has stopped. Completing the event says beforehand that both encoders keep sending until they are stopped, each with its link.
    - A live run with two encoders: the main one cut, attendees moved to the backup, and back by hand.
 
 ## Not done
