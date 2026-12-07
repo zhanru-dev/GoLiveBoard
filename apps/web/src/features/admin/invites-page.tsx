@@ -3,6 +3,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   CreatedSignUpCode,
+  InviteRequestList,
+  InviteRequestView,
   SignUpCodeLabel,
   SignUpCodeList,
   type SignUpCodeStatus,
@@ -38,6 +40,7 @@ import { formatInZone } from "@/lib/time";
 import { useMe } from "../shell/me-context";
 
 const CODES_KEY = ["admin", "sign-up-codes"] as const;
+const REQUESTS_KEY = ["admin", "invite-requests"] as const;
 
 const STATUS_TEXT: Readonly<Record<SignUpCodeStatus, string>> = {
   ACTIVE: "Works",
@@ -91,6 +94,7 @@ function Invites() {
           </p>
         )}
       </section>
+      <Requests />
       <section aria-labelledby="new-code-heading" className="grid gap-4">
         <h2 id="new-code-heading" className="text-lg font-semibold">
           New invite code
@@ -276,6 +280,11 @@ function CodesTable({ codes }: Readonly<{ codes: readonly SignUpCodeView[] }>) {
                     From the old parameter
                   </span>
                 ) : null}
+                {code.email === null ? null : (
+                  <span className="block text-xs font-normal text-muted-foreground">
+                    For {code.email} only
+                  </span>
+                )}
               </th>
               <td className="py-2 pr-4">{STATUS_TEXT[code.status]}</td>
               <td className="py-2 pr-4">
@@ -359,5 +368,117 @@ function Withdraw({ code }: Readonly<{ code: SignUpCodeView }>) {
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+  );
+}
+
+/**
+ * FR-ADM-2: requests from the sign-up page. Approving one emails a code
+ * for that address; declining sends nothing.
+ */
+function Requests() {
+  const requests = useQuery({
+    queryKey: REQUESTS_KEY,
+    queryFn: ({ signal }) =>
+      api("/admin/invite-requests", { schema: InviteRequestList, signal }),
+  });
+  const waiting =
+    requests.data?.items.filter(({ status }) => status === "PENDING") ?? [];
+  const answered =
+    requests.data?.items.filter(({ status }) => status !== "PENDING") ?? [];
+  return (
+    <section aria-labelledby="requests-heading" className="grid gap-4">
+      <h2 id="requests-heading" className="text-lg font-semibold">
+        Requests{waiting.length === 0 ? "" : ` (${String(waiting.length)})`}
+      </h2>
+      {requests.isError ? (
+        <p role="alert">Could not load the requests.</p>
+      ) : null}
+      {requests.isSuccess && waiting.length === 0 ? (
+        <p className="text-muted-foreground">No requests waiting.</p>
+      ) : null}
+      {waiting.length === 0 ? null : (
+        <ul aria-label="Waiting requests" className="grid gap-3">
+          {waiting.map((request) => (
+            <WaitingRequest key={request.id} request={request} />
+          ))}
+        </ul>
+      )}
+      {answered.length === 0 ? null : (
+        <details className="text-sm">
+          <summary className="w-fit cursor-pointer py-2 text-muted-foreground">
+            Answered requests
+          </summary>
+          <ul className="grid gap-1">
+            {answered.map((request) => (
+              <li key={request.id}>
+                {request.name} ({request.email}):{" "}
+                {request.status === "APPROVED" ? "approved" : "declined"}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+  );
+}
+
+function WaitingRequest({ request }: Readonly<{ request: InviteRequestView }>) {
+  const queryClient = useQueryClient();
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const answer = useMutation({
+    mutationFn: (decision: "approve" | "decline") =>
+      api(`/admin/invite-requests/${request.id}/${decision}`, {
+        method: "POST",
+        schema: InviteRequestView,
+      }),
+    onSuccess: (_, decision) =>
+      toast.success(
+        decision === "approve"
+          ? `A code is on its way to ${request.email}`
+          : `Request from ${request.name} declined`,
+      ),
+    onError: (failure) => toast.error(errorMessage(failure)),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: REQUESTS_KEY }),
+        queryClient.invalidateQueries({ queryKey: CODES_KEY }),
+      ]),
+  });
+  return (
+    <li className="grid gap-2 rounded-lg border p-4">
+      <p>
+        <strong className="font-medium">{request.name}</strong> ({request.email}
+        ),{" "}
+        <span className="text-muted-foreground">
+          {formatInZone(request.createdAt, zone)}
+        </span>
+      </p>
+      {request.reason === "" ? null : (
+        <p className="text-sm whitespace-pre-line">{request.reason}</p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button
+          size="sm"
+          disabled={answer.isPending}
+          aria-label={`Approve the request from ${request.name}`}
+          onClick={() => {
+            answer.mutate("approve");
+          }}
+        >
+          Approve and email a code
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={answer.isPending}
+          aria-label={`Decline the request from ${request.name}`}
+          onClick={() => {
+            answer.mutate("decline");
+          }}
+        >
+          Decline
+        </Button>
+      </div>
+    </li>
   );
 }

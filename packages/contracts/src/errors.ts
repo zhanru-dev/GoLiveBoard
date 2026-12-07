@@ -16,6 +16,7 @@ export const ErrorCode = z.enum([
   "ORIGIN_FORBIDDEN",
   "DEMO_RESTRICTED",
   "SIGN_UP_CODE_INVALID",
+  "INVITE_REQUEST_ANSWERED",
   "OWNER_REQUIRED",
   "MEMBERSHIP_EXISTS",
   "WORKSPACE_CHANGED",
@@ -92,6 +93,10 @@ export const ERROR_DEFINITIONS = {
   SIGN_UP_CODE_INVALID: {
     status: 403,
     title: "That invite code is not valid",
+  },
+  INVITE_REQUEST_ANSWERED: {
+    status: 409,
+    title: "This request has already been answered",
   },
   OWNER_REQUIRED: {
     status: 409,

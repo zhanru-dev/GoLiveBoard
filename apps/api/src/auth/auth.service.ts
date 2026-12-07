@@ -73,7 +73,7 @@ export class AuthService {
   async signUp(input: SignUpRequest, ip: string): Promise<void> {
     // The limit comes first, so it also caps guesses at invite codes.
     await this.rateLimiter.consumeOrThrow(RATE_LIMITS.signUpPerIp, ip);
-    const code = await this.usableSignUpCode(input.inviteCode);
+    const code = await this.usableSignUpCode(input.inviteCode, input.email);
     // Hash first and always, so both outcomes take the same time.
     const passwordHash = await this.passwords.hash(input.password);
     const origin = this.config.app.origin;
@@ -83,7 +83,7 @@ export class AuthService {
         // cannot both take its last use.
         if (
           code !== undefined &&
-          !(await claimSignUpCode(tx, code, this.clock.now()))
+          !(await claimSignUpCode(tx, code, this.clock.now(), input.email))
         ) {
           throw new DomainError("SIGN_UP_CODE_INVALID");
         }
@@ -135,6 +135,7 @@ export class AuthService {
    */
   private async usableSignUpCode(
     code: string | undefined,
+    email: string,
   ): Promise<SignUpCodeRef | undefined> {
     if (!this.config.signUp.required) {
       return undefined;
@@ -143,7 +144,7 @@ export class AuthService {
       code === undefined ? undefined : await findSignUpCode(this.prisma, code);
     if (
       found === undefined ||
-      !(await isUsable(this.prisma, found, this.clock.now()))
+      !(await isUsable(this.prisma, found, this.clock.now(), email))
     ) {
       throw new DomainError("SIGN_UP_CODE_INVALID");
     }

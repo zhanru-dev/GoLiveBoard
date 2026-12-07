@@ -25,6 +25,10 @@ import {
 import { ReminderSender } from "../attendees/reminder-sender.js";
 import { TimeChangeNotifier } from "../attendees/time-change-notices.js";
 import { RetentionJob } from "../attendees/retention-job.js";
+import { purgeInviteRequests } from "../admin/invite-requests.queries.js";
+import { PRISMA } from "../database/prisma.js";
+import type { PrismaClient } from "../generated/prisma/client.js";
+import { CLOCK, type Clock } from "../shared/clock.js";
 import { DemoSeeder } from "../demo/demo-seeder.js";
 import { DEMO_SEED_VERSION } from "../demo/domain/demo-seed.js";
 
@@ -77,6 +81,8 @@ export class MaintenanceConsumer
     private readonly reminders: ReminderSender,
     private readonly timeChanges: TimeChangeNotifier,
     private readonly retention: RetentionJob,
+    @Inject(PRISMA) private readonly prisma: PrismaClient,
+    @Inject(CLOCK) private readonly clock: Clock,
     @InjectPinoLogger(MaintenanceConsumer.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -222,7 +228,14 @@ export class MaintenanceConsumer
       }
       case MAINTENANCE_JOBS.retention: {
         const outcome = await this.retention.run();
-        this.logger.info(outcome, "Retention job finished");
+        const inviteRequests = await purgeInviteRequests(
+          this.prisma,
+          this.clock.now(),
+        );
+        this.logger.info(
+          { ...outcome, inviteRequests },
+          "Retention job finished",
+        );
         return;
       }
       case MAINTENANCE_JOBS.legacyDemoPurgeFiles: {

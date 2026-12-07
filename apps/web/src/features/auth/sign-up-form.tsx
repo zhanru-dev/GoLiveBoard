@@ -106,6 +106,17 @@ export function SignUpForm({
           {...register("inviteCode")}
         />
       ) : null}
+      {codeRequired ? (
+        <p className="-mt-2 text-sm">
+          No code?{" "}
+          <Link
+            href="/request-invite"
+            className="font-medium text-primary underline underline-offset-4"
+          >
+            Ask for one
+          </Link>
+        </p>
+      ) : null}
       <FormField
         label="Your name"
         autoComplete="name"

@@ -70,11 +70,43 @@ model SignUpCode {
   createdById String?   @map("created_by_id") @db.Uuid
   createdAt   DateTime  @map("created_at") @db.Timestamptz(3)
   withdrawnAt DateTime? @map("withdrawn_at") @db.Timestamptz(3)
+  /// For an approved request (FR-ADM-2): only this address may use it.
+  email       String?   @db.Citext
 
-  createdBy User?           @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdBy User?            @relation(fields: [createdById], references: [id], onDelete: SetNull)
   uses      SignUpCodeUse[]
+  requests  InviteRequest[]
 
   @@map("sign_up_codes")
+}
+
+enum InviteRequestStatus {
+  PENDING
+  APPROVED
+  DECLINED
+
+  @@map("invite_request_status")
+}
+
+/// Someone asked for an invite code on the sign-up page (FR-ADM-2). The
+/// admin approves it (a code bound to the address is emailed) or declines
+/// it. Deleted 30 days after the answer, or 90 days after it came if never
+/// answered.
+model InviteRequest {
+  id        String              @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name      String
+  email     String              @db.Citext
+  reason    String              @default("")
+  status    InviteRequestStatus @default(PENDING)
+  createdAt DateTime            @map("created_at") @db.Timestamptz(3)
+  decidedAt DateTime?           @map("decided_at") @db.Timestamptz(3)
+  codeId    String?             @map("code_id") @db.Uuid
+
+  code SignUpCode? @relation(fields: [codeId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@unique([email], map: "invite_requests_pending_email_key", where: raw("status = 'PENDING'::invite_request_status"))
+  @@map("invite_requests")
 }
 
 /// A sign-up with a code: who, and when. One per account.

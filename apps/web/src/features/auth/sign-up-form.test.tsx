@@ -43,6 +43,7 @@ describe("SignUpForm", () => {
     renderScreen(<SignUpForm />);
 
     expect(screen.queryByLabelText("Invite code")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Ask for one" })).toBeNull();
     await fillIn();
 
     expect(bodies).toEqual([
@@ -58,6 +59,11 @@ describe("SignUpForm", () => {
   it("sends the invite code when one is required", async () => {
     const bodies = acceptSignUp();
     renderScreen(<SignUpForm codeRequired />);
+    // Without a code, one can be asked for (FR-ADM-2).
+    expect(screen.getByRole("link", { name: "Ask for one" })).toHaveAttribute(
+      "href",
+      "/request-invite",
+    );
 
     await fillIn("kestrel-lantern");
 

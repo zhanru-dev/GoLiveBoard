@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { Email, PersonName } from "./auth.js";
+
 /**
  * Platform administration (FR-ADM-1): invite codes for sign-up. Only the
  * platform admin, named in the deployment's configuration, may use these
@@ -43,6 +45,8 @@ export const SignUpCodeView = z.object({
   withdrawnAt: z.iso.datetime().nullable(),
   /** Brought in from the deployment's old SIGN_UP_CODES parameter. */
   imported: z.boolean(),
+  /** For an approved request: only this address may use it (FR-ADM-2). */
+  email: z.string().nullable(),
   status: SignUpCodeStatus,
   /** Who signed up with it, oldest first. */
   uses: z.array(
@@ -69,3 +73,40 @@ export const CreatedSignUpCode = z.object({
   signUpCode: SignUpCodeView,
 });
 export type CreatedSignUpCode = z.infer<typeof CreatedSignUpCode>;
+
+/**
+ * `POST /auth/invite-requests` (FR-ADM-2): asking for an invite code.
+ * `website` is a field people do not see: a form that fills it is a robot,
+ * answered like anyone and ignored.
+ */
+export const InviteRequestInput = z.object({
+  name: PersonName,
+  email: Email,
+  reason: z
+    .string()
+    .trim()
+    .max(500, { error: "Use at most 500 characters" })
+    .default(""),
+  website: z.string().max(200).default(""),
+});
+export type InviteRequestInput = z.infer<typeof InviteRequestInput>;
+
+export const InviteRequestStatus = z.enum(["PENDING", "APPROVED", "DECLINED"]);
+export type InviteRequestStatus = z.infer<typeof InviteRequestStatus>;
+
+export const InviteRequestView = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  email: z.string(),
+  reason: z.string(),
+  status: InviteRequestStatus,
+  createdAt: z.iso.datetime(),
+  decidedAt: z.iso.datetime().nullable(),
+});
+export type InviteRequestView = z.infer<typeof InviteRequestView>;
+
+/** `GET /admin/invite-requests`: waiting ones first, oldest first; then answered ones, newest first. */
+export const InviteRequestList = z.object({
+  items: z.array(InviteRequestView),
+});
+export type InviteRequestList = z.infer<typeof InviteRequestList>;

@@ -24,6 +24,15 @@ Codes are made in the app by the platform admin (FR-ADM-1): the account whose ad
 2. Under **New invite code**, give a label naming who it is for (lower case, digits and hyphens, up to 40 characters, not used yet: `acme-interview`), how many sign-ups it allows (1 for one person) and how long it works (30 days unless there is a reason).
 3. **Make a code.** The code is shown once: copy it and send it to the person by a channel only they read. Do not keep a copy; if it is lost, make another.
 
+### Answer a request
+
+Someone used **No code? Ask for one** on the sign-up page, and you got an email "Invite code request: …". On **Invite codes**, under **Requests**:
+
+- **Approve and email a code**: they get a code that works once, for their address only, within 14 days. You never see it; if it goes astray, approve a new request or make them a code yourself.
+- **Decline**: nothing is sent.
+
+Requests are deleted 30 days after the answer, and after 90 days if never answered.
+
 ### Withdraw a code
 
 On **Invite codes**, **Withdraw** the code and confirm. It stops working at once. Accounts already made with it stay; to remove one too, its workspace's Owner can be disabled (docs/01, FR-WS-4).
