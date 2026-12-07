@@ -41,6 +41,8 @@ import {
   ListEventsQuery,
   LivenessReport,
   LiveOps,
+  HoldState,
+  PutHoldRequest,
   Me,
   Member,
   ModerateQuestionRequest,
@@ -1117,6 +1119,19 @@ export const ROUTES: readonly RouteSpec[] = [
     params: ids("eventId"),
     status: 200,
     response: LiveOps,
+  },
+  {
+    method: "put",
+    path: "/events/{eventId}/hold",
+    operationId: "putHold",
+    tag: "Live",
+    summary:
+      "Show the holding slate instead of the live stream, or the stream again",
+    access: MANAGER,
+    params: ids("eventId"),
+    body: PutHoldRequest,
+    status: 200,
+    response: HoldState,
   },
   {
     method: "get",

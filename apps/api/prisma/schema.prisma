@@ -202,6 +202,11 @@ model Event {
   /// rule version 2: an empty set of critical checks no longer passes
   /// unconfirmed). Moot once a critical task exists.
   criticalChecksWaivedAt DateTime?   @map("critical_checks_waived_at") @db.Timestamptz(3)
+  /// While live, since when attendees see the holding slate instead of the
+  /// stream (FR-RN-9, an emergency switch in the operations room); null
+  /// while they see the stream. Not a change to the event's settings, so it
+  /// leaves `version` alone.
+  onHoldSince            DateTime?   @map("on_hold_since") @db.Timestamptz(3)
   /// Incremented by every change; clients send it back in If-Match.
   version                Int         @default(1)
   /// The last sequence number given out on each real-time channel. Taking

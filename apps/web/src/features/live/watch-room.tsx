@@ -44,10 +44,13 @@ const STATE_NOTES: Partial<Record<ConnectionState, string>> = {
 export function WatchRoom({ info }: Readonly<{ info: WatchInfo }>) {
   const { slug } = info;
   const router = useRouter();
-  const { connection, state, status, joined } = useLiveConnection(slug, {
-    initialStatus: info.status,
-  });
+  const { connection, state, status, onHold, joined } = useLiveConnection(
+    slug,
+    { initialStatus: info.status, initialOnHold: info.onHold },
+  );
   const current = status ?? info.status;
+  // On hold (FR-RN-9), the picture goes at once, before the page reloads.
+  const held = onHold ?? info.onHold;
   const sources = useMemo(
     () => ({
       chat: {
@@ -87,12 +90,16 @@ export function WatchRoom({ info }: Readonly<{ info: WatchInfo }>) {
   }
 
   // The stream's address comes with the page: reload it when the event
-  // goes live, without the attendee doing anything.
+  // goes live, or the holding slate comes down, without the attendee doing
+  // anything.
   useEffect(() => {
-    if (status !== undefined && status !== info.status) {
+    if (
+      (status !== undefined && status !== info.status) ||
+      (onHold !== undefined && onHold !== info.onHold)
+    ) {
       router.refresh();
     }
-  }, [status, info.status, router]);
+  }, [status, onHold, info.status, info.onHold, router]);
 
   // Refused: the event may have changed before this page joined it (and
   // so before it could hear about the change). The server decides what the
@@ -173,7 +180,8 @@ export function WatchRoom({ info }: Readonly<{ info: WatchInfo }>) {
       <ErrorBoundary what="the video">
         <Player
           status={current}
-          streamUrl={current === "LIVE" ? info.streamUrl : null}
+          onHold={current === "LIVE" && held}
+          streamUrl={current === "LIVE" && !held ? info.streamUrl : null}
           slate={info.slate}
           title={info.title}
         />

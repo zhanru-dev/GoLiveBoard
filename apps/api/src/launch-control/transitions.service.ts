@@ -82,6 +82,8 @@ export class TransitionsService {
           version: { increment: 1 },
           updatedAt: now,
           ...(to === "COMPLETED" && { completedAt: now }),
+          // A hold ends with the live event (FR-RN-9).
+          ...(from === "LIVE" && { onHoldSince: null }),
         },
       });
       if (to === "COMPLETED" || to === "CANCELLED") {

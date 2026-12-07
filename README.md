@@ -60,6 +60,7 @@ The demo leaves out what only an Owner can do (webhooks, the team), and its emai
    - Going live opens the operations room: the stream as attendees see it, with chat, questions and polls beside it.
    - As the Manager, moderate them there, and try **AI suggestions** after asking the same question twice. The stack groups identical questions without a model (`AI_PROVIDER=offline`).
    - Below the stream are the audience, the incidents and the timeline.
+   - **Show the holding slate** takes the picture off every attendee's screen at once, without touching the encoder, until **Show the stream again**.
 5. **Record:** end the event, then open its **Report** and export the CSV. The audit trail has every change.
 
 **See it from the inside:** Grafana at <http://127.0.0.1:3037> has the **GoLiveBoard overview** dashboard, its alerts, and a trace of every request.

@@ -260,3 +260,47 @@ describe("the live stream's player (the owner's real-live test, December 2026)",
     expect(connections).toHaveLength(0);
   });
 });
+
+describe("the holding slate in place of the stream (FR-RN-9)", () => {
+  const SLATE = {
+    url: "https://assets.example.com/slate.png",
+    expiresAt: "2026-12-01T17:05:00.000Z",
+  };
+
+  it("shows the slate, saying the stream comes back here, and plays nothing", () => {
+    render(
+      <Player
+        status="LIVE"
+        onHold
+        streamUrl={STREAM}
+        slate={SLATE}
+        title="Launch"
+      />,
+    );
+
+    expect(document.querySelector("video")).toBeNull();
+    expect(
+      screen.getByRole("img", { name: "Launch: holding slate" }),
+    ).toHaveAttribute("src", SLATE.url);
+    // Over the slate, which may say "starting soon": what is true now.
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "We'll be right back. The stream continues here.",
+    );
+  });
+
+  it("says so without a slate too", () => {
+    render(
+      <Player
+        status="LIVE"
+        onHold
+        streamUrl={null}
+        slate={null}
+        title="Launch"
+      />,
+    );
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "We'll be right back. The stream continues here.",
+    );
+  });
+});

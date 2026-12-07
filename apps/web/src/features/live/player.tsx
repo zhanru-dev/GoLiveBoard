@@ -7,29 +7,37 @@ import { useEffect, useRef, useState } from "react";
 const HLS_TYPE = "application/vnd.apple.mpegurl";
 
 /**
- * The stream once the event is live (FR-RN-1), the holding slate before.
- * Safari plays HLS itself; elsewhere hls.js is loaded, and only then: it
- * is the page's largest library.
+ * The stream once the event is live (FR-RN-1), the holding slate before,
+ * and while the team holds the stream back (FR-RN-9). Safari plays HLS
+ * itself; elsewhere hls.js is loaded, and only then: it is the page's
+ * largest library.
  */
 export function Player({
   status,
+  onHold = false,
   streamUrl,
   slate,
   title,
 }: Readonly<{
   status: PublicEventStatus;
+  /** Live, but the team shows the holding slate instead of the stream. */
+  onHold?: boolean;
   streamUrl: string | null;
   slate: WatchInfo["slate"];
   title: string;
 }>) {
-  if (status === "LIVE" && streamUrl !== null) {
+  if (status === "LIVE" && !onHold && streamUrl !== null) {
     return <StreamVideo url={streamUrl} title={title} />;
   }
+  const caption = onHold ? HOLD_CAPTION : CAPTIONS[status];
   return (
-    <figure className="grid aspect-video place-items-center overflow-hidden rounded-lg border bg-muted">
+    <figure className="relative grid aspect-video place-items-center overflow-hidden rounded-lg border bg-muted">
       {slate === null ? (
-        <figcaption className="p-6 text-center text-muted-foreground">
-          {CAPTIONS[status]}
+        <figcaption
+          role={onHold ? "status" : undefined}
+          className="p-6 text-center text-muted-foreground"
+        >
+          {caption}
         </figcaption>
       ) : (
         <>
@@ -37,14 +45,25 @@ export function Player({
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={slate.url}
-            alt={`${title}: ${CAPTIONS[status]}`}
+            alt={`${title}: ${onHold ? "holding slate" : caption}`}
             className="size-full object-contain"
           />
+          {onHold ? (
+            // The slate may say "starting soon": over it, what is true now.
+            <figcaption
+              role="status"
+              className="absolute inset-x-0 bottom-0 bg-black/70 px-4 py-2 text-center text-sm font-medium text-white"
+            >
+              {HOLD_CAPTION}
+            </figcaption>
+          ) : null}
         </>
       )}
     </figure>
   );
 }
+
+const HOLD_CAPTION = "We'll be right back. The stream continues here.";
 
 const CAPTIONS: Readonly<Record<PublicEventStatus, string>> = {
   UPCOMING: "The event has not started yet. The stream starts here.",

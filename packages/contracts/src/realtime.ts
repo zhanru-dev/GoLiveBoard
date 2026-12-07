@@ -255,21 +255,28 @@ export const ChannelLeave = z.object({
 });
 export type ChannelLeave = z.infer<typeof ChannelLeave>;
 
-/** server → client `event.status`: switches the watch page to the stream. */
+/**
+ * server → client `event.status`: switches the watch page to the stream,
+ * or to the holding slate while the event is on hold (FR-RN-9).
+ */
 export const EventStatusChanged = z.object({
   slug: Slug,
   status: PublicEventStatus,
+  onHold: z.boolean(),
 });
 export type EventStatusChanged = z.infer<typeof EventStatusChanged>;
 
 /**
  * `GET /public/events/:slug/watch`: what the watch page shows (FR-RN-1).
- * The stream's address is given only while the event is live.
+ * The stream's address is given only while the event is live and not on
+ * hold.
  */
 export const WatchInfo = z.object({
   slug: Slug,
   title: z.string(),
   status: PublicEventStatus,
+  /** FR-RN-9: the team has put the holding slate up in place of the stream. */
+  onHold: z.boolean(),
   streamUrl: z.string().nullable(),
   /** The holding slate, with a short-lived link. */
   slate: z.object({ url: z.url(), expiresAt: z.iso.datetime() }).nullable(),

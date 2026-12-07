@@ -18,7 +18,10 @@ export const AccessChangeBody = z.discriminatedUnion("type", [
     scope: z.enum(RECHECK_SCOPES),
     ids: z.array(z.uuid()).min(1).max(IDS_PER_CHANGE),
   }),
-  /** An event's status changed (and its connections are re-checked too). */
+  /**
+   * An event's status changed, or the holding slate went up or down
+   * (FR-RN-9); its connections are re-checked too.
+   */
   z.object({
     type: z.literal("status"),
     eventId: z.uuid(),
@@ -32,7 +35,7 @@ export type AccessChangeBody = z.infer<typeof AccessChangeBody>;
 /**
  * Records changes the real-time gateways must act on: a revocation ends live
  * connections within seconds (FR-AD-4, docs/02, section 7.6), and a status
- * change switches the watch page (FR-RN-1).
+ * change or a hold switches the watch page (FR-RN-1, FR-RN-9).
  *
  * Written in the transaction that makes the change, so it exists exactly
  * when the change does, whatever fails afterwards. Every API instance reads

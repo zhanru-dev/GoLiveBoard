@@ -27,6 +27,7 @@ const SNAPSHOT: LiveOps = {
     startsAt: "2026-12-01T17:00:00.000Z",
     endsAt: "2026-12-01T18:00:00.000Z",
     timeZone: "Europe/London",
+    onHold: false,
   },
   stream: null,
   audience: { current: 0, peak: 0, series: [] },

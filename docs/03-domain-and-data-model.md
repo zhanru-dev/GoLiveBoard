@@ -162,6 +162,7 @@ erDiagram
     bigint chatSequence
     bigint questionsSequence
     boolean questionsPreModerated
+    timestamptz onHoldSince
     timestamptz createdAt
     timestamptz updatedAt
   }

@@ -148,11 +148,13 @@ export {
   TriageSuggestions,
 } from "./triage.js";
 export {
+  HoldState,
   LiveOps,
   LiveOpsAudience,
   LiveOpsMoment,
   LiveOpsRates,
   LiveOpsStreamStatus,
+  PutHoldRequest,
 } from "./live-ops.js";
 export {
   AnswerBody,
