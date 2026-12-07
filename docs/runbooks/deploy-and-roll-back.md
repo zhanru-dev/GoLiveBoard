@@ -60,6 +60,7 @@ STACK_API_IMAGE=goliveboard-api:previous STACK_WEB_IMAGE=goliveboard-web:previou
 
 - The deploy workflow (`.github/workflows/deploy.yml`) runs the smoke tests after each deploy. When they fail, or the release never becomes healthy or ready, it deploys the previous release again by itself and the run goes red (docs/06, section 4).
 - **By hand:** in GitHub, **Actions → Deploy → Run workflow**, with **sha** set to the commit to go back to. Its images are already in ECR (immutable tags, the last 20 kept), so nothing is rebuilt; the host runs `ACTION=deploy SHA=<sha>` through SSM.
+- **After several merges in a row:** the deploy after CI releases only the head of main. A run whose commit main has already moved past deploys nothing, and says so in its log, so an older release never replaces a newer one. The newer commit's own run deploys it once its CI is green. If that CI fails, deploy the older commit by hand, as above.
 - **Without GitHub:** run the same command on the host directly:
 
   ```bash
