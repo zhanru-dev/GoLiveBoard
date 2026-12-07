@@ -172,6 +172,39 @@ describe("the live stream's player (the owner's real-live test, December 2026)",
     expect(screen.queryByTestId("paused-cover")).toBeNull();
   });
 
+  it("keeps the replayed seconds quiet under the cover, then gives the attendee their sound back", async () => {
+    await start(SLATE);
+    const picture = screen.getByLabelText<HTMLVideoElement>(/live stream/);
+    expect(picture.muted).toBe(true);
+    await pass(10_000, true);
+    // The attendee turns the sound on.
+    picture.muted = false;
+
+    await pass(STALL_MS, false);
+    expect(screen.getByTestId("paused-cover")).toBeInTheDocument();
+    expect(picture.muted).toBe(true);
+    await pass(retryDelay(0), false);
+    await pass(6_000, true);
+    expect(picture.muted).toBe(true);
+
+    await pass(4_000, true);
+    expect(screen.queryByTestId("paused-cover")).toBeNull();
+    expect(picture.muted).toBe(false);
+  });
+
+  it("leaves a picture the attendee kept muted muted after the cover", async () => {
+    await start();
+    const picture = screen.getByLabelText<HTMLVideoElement>(/live stream/);
+    await pass(10_000, true);
+
+    await pass(STALL_MS, false);
+    await pass(retryDelay(0), false);
+    await pass(SAMPLES_TO_RECOVER * WATCH_EVERY_MS, true);
+
+    expect(screen.queryByTestId("paused-cover")).toBeNull();
+    expect(picture.muted).toBe(true);
+  });
+
   it("covers the picture in black, with the words, when there is no slate", async () => {
     await start();
     await pass(10_000, true);
@@ -180,7 +213,9 @@ describe("the live stream's player (the owner's real-live test, December 2026)",
 
     const cover = screen.getByTestId("paused-cover");
     expect(cover.querySelector("img")).toBeNull();
-    expect(cover).toHaveTextContent("The broadcast has paused. Reconnecting");
+    expect(cover).toHaveTextContent(
+      "The broadcast has paused. Reconnecting by itself: no need to reload.",
+    );
   });
 
   it("waits for a live stream that ended at the encoder, without playing its last minutes again", async () => {
