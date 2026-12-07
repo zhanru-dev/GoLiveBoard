@@ -149,6 +149,27 @@ function StreamVideo({
   const attempts = useRef(0);
   // Once the stream has played live, its end means the encoder stopped.
   const wasLive = useRef(false);
+  // The attendee's own sound setting while the cover keeps the picture
+  // quiet; null while there is no cover.
+  const ownMuted = useRef<boolean | null>(null);
+
+  // Under the cover, each new connection may replay the last seconds of a
+  // stream that has stopped: silent, as well as hidden (the owner's third
+  // live run on a phone, sound on: the sound came and went under the cover).
+  // The attendee's own setting comes back with the picture.
+  useEffect(() => {
+    const element = video.current;
+    if (element === null) {
+      return;
+    }
+    if (reconnecting) {
+      ownMuted.current ??= element.muted;
+      element.muted = true;
+    } else if (ownMuted.current !== null) {
+      element.muted = ownMuted.current;
+      ownMuted.current = null;
+    }
+  }, [reconnecting]);
 
   useEffect(() => {
     const element = video.current;
@@ -352,7 +373,7 @@ function PausedCover({ slate }: Readonly<{ slate: WatchInfo["slate"] }>) {
           aria-hidden="true"
           className="size-4 shrink-0 animate-spin motion-reduce:animate-none"
         />
-        The broadcast has paused. Reconnecting…
+        The broadcast has paused. Reconnecting by itself: no need to reload.
       </p>
     </div>
   );
