@@ -96,9 +96,14 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function start() {
+const SLATE = {
+  url: "https://assets.example.org/slate.png",
+  expiresAt: "2026-12-07T20:00:00.000Z",
+};
+
+async function start(slate: { url: string; expiresAt: string } | null = null) {
   render(
-    <Player status="LIVE" streamUrl={STREAM} slate={null} title="Launch" />,
+    <Player status="LIVE" streamUrl={STREAM} slate={slate} title="Launch" />,
   );
   await act(async () => {
     await vi.dynamicImportSettled();
@@ -141,6 +146,41 @@ describe("the live stream's player (the owner's real-live test, December 2026)",
     // Ten seconds of it is: no reload needed.
     await pass(4_000, true);
     expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("covers the picture while it reconnects, with the holding slate, until the stream is back", async () => {
+    await start(SLATE);
+    await pass(10_000, true);
+    expect(screen.queryByTestId("paused-cover")).toBeNull();
+
+    await pass(STALL_MS, false);
+
+    // Over the picture, not under it: the picture may replay old seconds
+    // or go black while it reconnects.
+    const cover = screen.getByTestId("paused-cover");
+    expect(cover.previousElementSibling).toBe(
+      screen.getByLabelText(/live stream/),
+    );
+    expect(cover).toHaveClass("absolute", "inset-0");
+    expect(cover).toContainElement(screen.getByRole("status"));
+    expect(cover.querySelector("img")).toHaveAttribute("src", SLATE.url);
+    // An old picture replayed underneath does not lift it.
+    await pass(retryDelay(0), false);
+    await pass(6_000, true);
+    expect(screen.getByTestId("paused-cover")).toBeInTheDocument();
+    await pass(4_000, true);
+    expect(screen.queryByTestId("paused-cover")).toBeNull();
+  });
+
+  it("covers the picture in black, with the words, when there is no slate", async () => {
+    await start();
+    await pass(10_000, true);
+
+    await pass(STALL_MS, false);
+
+    const cover = screen.getByTestId("paused-cover");
+    expect(cover.querySelector("img")).toBeNull();
+    expect(cover).toHaveTextContent("The broadcast has paused. Reconnecting");
   });
 
   it("waits for a live stream that ended at the encoder, without playing its last minutes again", async () => {

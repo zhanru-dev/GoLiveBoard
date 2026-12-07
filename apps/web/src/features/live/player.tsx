@@ -30,7 +30,14 @@ export function Player({
   title: string;
 }>) {
   if (status === "LIVE" && !onHold && streamUrl !== null) {
-    return <StreamVideo url={streamUrl} liveSince={liveSince} title={title} />;
+    return (
+      <StreamVideo
+        url={streamUrl}
+        liveSince={liveSince}
+        slate={slate}
+        title={title}
+      />
+    );
   }
   const caption = onHold ? HOLD_CAPTION : CAPTIONS[status];
   return (
@@ -126,8 +133,14 @@ export function simulivePosition(
 function StreamVideo({
   url,
   liveSince,
+  slate,
   title,
-}: Readonly<{ url: string; liveSince: string | null; title: string }>) {
+}: Readonly<{
+  url: string;
+  liveSince: string | null;
+  slate: WatchInfo["slate"];
+  title: string;
+}>) {
   const video = useRef<HTMLVideoElement>(null);
   // Each value is one connection; a new one reconnects.
   const [connection, setConnection] = useState(0);
@@ -281,33 +294,66 @@ function StreamVideo({
 
   return (
     <div className="grid gap-2">
-      <video
-        ref={video}
-        controls
-        autoPlay
-        muted
-        playsInline
-        aria-label={`${title}: live stream`}
-        className="aspect-video w-full rounded-lg bg-black"
-      />
-      {reconnecting ? (
-        <p
-          role="status"
-          className="flex items-center gap-2 text-sm text-muted-foreground"
-        >
-          <LoaderCircle
-            aria-hidden="true"
-            className="size-4 shrink-0 animate-spin motion-reduce:animate-none"
-          />
-          The broadcast has paused. Reconnecting…
-        </p>
-      ) : null}
+      <div className="relative">
+        <video
+          ref={video}
+          controls
+          autoPlay
+          muted
+          playsInline
+          aria-label={`${title}: live stream`}
+          className="aspect-video w-full rounded-lg bg-black"
+        />
+        {reconnecting ? <PausedCover slate={slate} /> : null}
+      </div>
       {unsupported ? (
         <p role="alert" className="text-sm text-destructive">
           This browser cannot play the stream. Try a recent version of Chrome,
           Edge, Firefox or Safari.
         </p>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * Over the picture while it reconnects (the owner's real-live test on an
+ * Android phone, December 2026: during the outage each new connection
+ * replayed the last few seconds, so the picture stuttered, then went black
+ * as the stream came back, and the attendee reloaded; the words below it
+ * went unseen). The holding slate, or black, with what is happening on it.
+ * The picture carries on underneath and shows again once the stream is
+ * back for real.
+ */
+function PausedCover({ slate }: Readonly<{ slate: WatchInfo["slate"] }>) {
+  return (
+    <div
+      data-testid="paused-cover"
+      className="absolute inset-0 grid place-items-center overflow-hidden rounded-lg bg-black"
+    >
+      {slate === null ? null : (
+        // A presigned link to object storage, not an optimisable asset.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={slate.url}
+          alt=""
+          className="absolute inset-0 size-full object-contain"
+        />
+      )}
+      <p
+        role="status"
+        className={
+          slate === null
+            ? "relative flex items-center gap-2 px-4 text-center text-sm font-medium text-white"
+            : "absolute inset-x-0 bottom-0 flex items-center justify-center gap-2 bg-black/70 px-4 py-2 text-sm font-medium text-white"
+        }
+      >
+        <LoaderCircle
+          aria-hidden="true"
+          className="size-4 shrink-0 animate-spin motion-reduce:animate-none"
+        />
+        The broadcast has paused. Reconnecting…
+      </p>
     </div>
   );
 }
