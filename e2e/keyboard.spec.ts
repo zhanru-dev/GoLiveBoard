@@ -237,6 +237,10 @@ test("the golden flow works by keyboard alone, with focus always visible (NFR-6)
       .getByRole("log", { name: "Chat messages" })
       .getByText("Hello by keyboard"),
   ).toBeVisible();
+  // Questions are the next tab: the arrow keys move between tabs.
+  await tabTo(visitor, visitor.getByRole("tab", { name: /^Chat/ }));
+  await visitor.keyboard.press("ArrowRight");
+  await expect(visitor.getByRole("tab", { name: /^Q&A/ })).toBeFocused();
   await typeInto(
     visitor,
     visitor.getByLabel("Your question"),

@@ -22,6 +22,7 @@ import type { ConnectionState } from "./realtime-connection";
 import { useChat, useLiveConnection, useQuestions } from "./use-live";
 import { usePolls } from "./use-polls";
 import { ErrorBoundary } from "@/components/error-boundary";
+import { PanelTabs } from "@/components/panel-tabs";
 
 /** FR-RN-7: attendees say they are watching every 30 seconds. */
 export const HEARTBEAT_MS = 30_000;
@@ -159,7 +160,7 @@ export function WatchRoom({ info }: Readonly<{ info: WatchInfo }>) {
   const closedReason = open ? undefined : "The event has ended.";
   const note = STATE_NOTES[state];
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-6" data-wide="">
       {note === undefined ? null : (
         <PublicNotice role={state === "reconnecting" ? "status" : "alert"}>
           <p>{note}</p>
@@ -175,39 +176,70 @@ export function WatchRoom({ info }: Readonly<{ info: WatchInfo }>) {
           ? "Live: chat and questions update as they happen."
           : "Connecting…"}
       </p>
-      {/* The video, the chat and the questions fail on their own: a broken
-          chat leaves the stream playing (error-boundary.tsx). */}
-      <ErrorBoundary what="the video">
-        <Player
-          status={current}
-          onHold={current === "LIVE" && held}
-          streamUrl={current === "LIVE" && !held ? info.streamUrl : null}
-          slate={info.slate}
-          title={info.title}
-        />
-      </ErrorBoundary>
-      <ErrorBoundary what="the poll">
-        <PollCard polls={polls.polls} onAnswer={answer} error={pollError} />
-      </ErrorBoundary>
-      <div className="grid gap-8 md:grid-cols-2">
-        <ErrorBoundary what="the chat">
-          <ChatPanel
-            messages={chat.messages}
-            pending={chat.pending}
-            onSend={chat.send}
-            onRetry={chat.retry}
-            disabledReason={closedReason}
+      {/* On a wide screen chat and questions sit beside the picture, so
+          attendees take part without scrolling away from it; on a phone
+          they follow it (the owner's walkthrough, December 2026). */}
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
+        <div className="grid min-w-0 gap-6">
+          {/* The video, the chat and the questions fail on their own: a
+              broken chat leaves the stream playing (error-boundary.tsx). */}
+          <ErrorBoundary what="the video">
+            <Player
+              status={current}
+              onHold={current === "LIVE" && held}
+              streamUrl={current === "LIVE" && !held ? info.streamUrl : null}
+              slate={info.slate}
+              title={info.title}
+            />
+          </ErrorBoundary>
+          <ErrorBoundary what="the poll">
+            <PollCard polls={polls.polls} onAnswer={answer} error={pollError} />
+          </ErrorBoundary>
+        </div>
+        <aside
+          aria-label="Chat and questions"
+          className="grid min-w-0 gap-3 rounded-lg border p-4 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto"
+        >
+          <PanelTabs
+            label="Chat and questions"
+            tabs={[
+              {
+                id: "chat",
+                label: "Chat",
+                count: chat.messages.length,
+                panel: (
+                  <ErrorBoundary what="the chat">
+                    <ChatPanel
+                      messages={chat.messages}
+                      pending={chat.pending}
+                      onSend={chat.send}
+                      onRetry={chat.retry}
+                      disabledReason={closedReason}
+                      titled={false}
+                    />
+                  </ErrorBoundary>
+                ),
+              },
+              {
+                id: "questions",
+                label: "Q&A",
+                count: qa.questions.length,
+                panel: (
+                  <ErrorBoundary what="the questions">
+                    <QuestionsPanel
+                      questions={qa.questions}
+                      onAsk={ask}
+                      onVote={(question) => void vote(question)}
+                      disabledReason={closedReason}
+                      error={questionError}
+                      titled={false}
+                    />
+                  </ErrorBoundary>
+                ),
+              },
+            ]}
           />
-        </ErrorBoundary>
-        <ErrorBoundary what="the questions">
-          <QuestionsPanel
-            questions={qa.questions}
-            onAsk={ask}
-            onVote={(question) => void vote(question)}
-            disabledReason={closedReason}
-            error={questionError}
-          />
-        </ErrorBoundary>
+        </aside>
       </div>
     </div>
   );

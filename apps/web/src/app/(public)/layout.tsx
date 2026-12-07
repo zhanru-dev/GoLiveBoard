@@ -9,7 +9,9 @@ export default function PublicLayout({
   children,
 }: Readonly<{ children: ReactNode }>) {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-8 px-6 py-10">
+    // A page with a panel beside the picture (the watch page) marks itself
+    // `data-wide`, and gets the room for it.
+    <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-8 px-6 py-10 has-[[data-wide]]:max-w-6xl">
       {children}
     </main>
   );
