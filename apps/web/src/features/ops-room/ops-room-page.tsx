@@ -288,7 +288,7 @@ function Room({
               </h2>
               <MinuteChart
                 label="Viewers per minute"
-                unit="viewers"
+                unit={{ one: "viewer", other: "viewers" }}
                 timeZone={zone}
                 points={room.audience.series.map(({ minute, viewers }) => ({
                   minute,

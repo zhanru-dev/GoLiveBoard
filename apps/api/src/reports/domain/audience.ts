@@ -17,9 +17,9 @@ export interface AudienceSummary {
 /**
  * Concurrent audience (FR-RC-3) from attendance minutes (one row per
  * attendee and minute in which they sent a heartbeat). The series runs over
- * the scheduled window, widened to any minute someone watched outside it,
- * so a late start or an overrun is shown, and minutes nobody watched count
- * as 0 in the average.
+ * the window given (the schedule, ended where the event completed early),
+ * widened to any minute someone watched outside it, so a late start or an
+ * overrun is shown, and minutes nobody watched count as 0 in the average.
  */
 export function summariseAudience(
   minutes: readonly { readonly minute: Date; readonly viewers: number }[],

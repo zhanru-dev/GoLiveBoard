@@ -29,7 +29,7 @@ export async function recordReport(
 ): Promise<void> {
   const event = await tx.event.findUniqueOrThrow({
     where: { id: eventId },
-    select: { startsAt: true, endsAt: true },
+    select: { startsAt: true, endsAt: true, completedAt: true },
   });
   const [minutes, [attended]] = await Promise.all([
     tx.$queryRaw<{ minute: Date; viewers: number }[]>`
@@ -40,7 +40,14 @@ export async function recordReport(
       SELECT count(DISTINCT attendee_id)::int AS attended
       FROM attendance_minutes WHERE event_id = ${eventId}::uuid`,
   ]);
-  const audience = summariseAudience(minutes, event.startsAt, event.endsAt);
+  // An event completed early ends there: nobody can watch it after (a
+  // heartbeat needs it LIVE), so the minutes left of its schedule would
+  // only be zeros that pull the average down (#10, the deployed live test).
+  const end =
+    event.completedAt !== null && event.completedAt < event.endsAt
+      ? event.completedAt
+      : event.endsAt;
+  const audience = summariseAudience(minutes, event.startsAt, end);
   const data: StoredReport = {
     attended: attended?.attended ?? 0,
     peak: audience.peak,
