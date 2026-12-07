@@ -32,7 +32,8 @@ describe("loadConfig", () => {
         from: "GoLiveBoard <no-reply@goliveboard.test>",
       },
       demo: { enabled: false, streamUrl: undefined },
-      signUp: { codes: undefined },
+      signUp: { required: false, legacyCodes: undefined },
+      platformAdmin: { email: undefined },
       triage: {
         provider: "none",
         apiKey: undefined,
@@ -189,11 +190,29 @@ describe("loadConfig", () => {
       loadConfig({
         ...REQUIRED,
         SIGN_UP_CODES: `acme:${sha256.toString("hex")}`,
-      }).signUp.codes,
-    ).toEqual([{ label: "acme", sha256 }]);
-    expect(loadConfig({ ...REQUIRED, SIGN_UP_CODES: "" }).signUp.codes).toBe(
-      undefined,
-    );
+      }).signUp,
+    ).toEqual({ required: true, legacyCodes: [{ label: "acme", sha256 }] });
+    expect(loadConfig({ ...REQUIRED, SIGN_UP_CODES: "" }).signUp).toEqual({
+      required: false,
+      legacyCodes: undefined,
+    });
+    expect(
+      loadConfig({ ...REQUIRED, SIGN_UP_CODE_REQUIRED: "true" }).signUp
+        .required,
+    ).toBe(true);
+  });
+
+  it("names the platform admin by address, in lower case, or nobody (FR-ADM-1)", () => {
+    expect(
+      loadConfig({ ...REQUIRED, PLATFORM_ADMIN_EMAIL: "Admin@Example.com" })
+        .platformAdmin.email,
+    ).toBe("admin@example.com");
+    expect(
+      loadConfig({ ...REQUIRED, PLATFORM_ADMIN_EMAIL: "" }).platformAdmin.email,
+    ).toBeUndefined();
+    expect(() =>
+      loadConfig({ ...REQUIRED, PLATFORM_ADMIN_EMAIL: "not an address" }),
+    ).toThrow(/PLATFORM_ADMIN_EMAIL/);
   });
 
   it("refuses invite codes that are not digests, naming the variable", () => {

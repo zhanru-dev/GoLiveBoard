@@ -105,6 +105,14 @@ A membership, invitation or workspace outside the session's active workspace is 
 | `POST /team-invitations/preview`                             | Pub             | Token in the body; workspace, email, role and whether an account exists                                        |
 | `POST /team-invitations/accept`                              | Pub             | Token in the body; creates the user (name and password required) or links an existing one, then the membership |
 
+**Platform administration (FR-ADM-1).** The deployment's platform admin only (`PLATFORM_ADMIN_EMAIL`); to anyone else these routes do not exist (`404`). Not scoped to a workspace.
+
+| Method and path                              | Notes                                                                                                                                           |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /admin/sign-up-codes`                   | Invite codes, newest first: status, sign-ups, end, who used each and when; and whether sign-up needs one                                        |
+| `POST /admin/sign-up-codes`                  | `201`; `label`, `maxUses` (null: no limit), `validDays` (null: no end). The code is in this response only; a label in use is `400` on its field |
+| `POST /admin/sign-up-codes/:codeId/withdraw` | Stops the code at once; accounts made with it stay. Withdrawing again keeps the first time                                                      |
+
 ### 3.3 Events and Launch Control
 
 | Method and path                                   | Role      | Notes                                                                                                                                                                                                                                                                                                                                                                      |

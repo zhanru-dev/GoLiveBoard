@@ -78,6 +78,10 @@ export function AppShell({
       ? [{ href: "/settings/integrations", label: "Integrations" }]
       : []),
     { href: "/help", label: "Help and features" },
+    // The deployment's platform admin only (FR-ADM-1).
+    ...(me.platformAdmin
+      ? [{ href: "/admin/invites", label: "Invite codes" }]
+      : []),
   ];
 
   return (

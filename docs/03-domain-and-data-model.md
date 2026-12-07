@@ -87,6 +87,8 @@ erDiagram
   User ||--o{ Session : signs_in_with
   Workspace ||--o{ TeamInvitation : sends
   User ||--o{ PasswordResetToken : requests
+  SignUpCode ||--o{ SignUpCodeUse : used_by
+  User ||--o| SignUpCodeUse : signed_up_with
 
   User {
     uuid id PK
@@ -132,6 +134,20 @@ erDiagram
     uuid userId FK
     text tokenHash UK
     timestamptz expiresAt
+    timestamptz usedAt
+  }
+  SignUpCode {
+    uuid id PK
+    text label UK
+    bytea digest UK "SHA-256 of the code"
+    int maxUses "null: no limit"
+    timestamptz expiresAt
+    timestamptz withdrawnAt
+  }
+  SignUpCodeUse {
+    uuid id PK
+    uuid codeId FK
+    uuid userId FK,UK
     timestamptz usedAt
   }
 ```

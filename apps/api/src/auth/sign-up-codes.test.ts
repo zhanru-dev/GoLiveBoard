@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   digestSignUpCode,
-  matchSignUpCode,
+  generateSignUpCode,
+  normaliseSignUpCode,
   parseSignUpCodes,
+  signUpCodeDigests,
 } from "./sign-up-codes.js";
 
 const hex = (code: string) => digestSignUpCode(code).toString("hex");
@@ -41,27 +43,38 @@ describe("parseSignUpCodes", () => {
   });
 });
 
-describe("matchSignUpCode", () => {
-  const digests = parseSignUpCodes(
-    `acme:${hex("first-code")},globex:${hex("second-code")}`,
-  );
+describe("new codes (FR-ADM-1)", () => {
+  it("are 20 characters in groups of five, none that reads as another", () => {
+    const codes = Array.from({ length: 200 }, () => generateSignUpCode());
 
-  it("names the code that matches", () => {
-    expect(matchSignUpCode(digests, "second-code")).toBe("globex");
+    for (const code of codes) {
+      expect(code).toMatch(
+        /^([0-9A-HJKMNP-TV-Z]{5}-){3}[0-9A-HJKMNP-TV-Z]{5}$/,
+      );
+    }
+    expect(new Set(codes).size).toBe(codes.length);
   });
 
-  it("ignores spaces around the code, as people paste them", () => {
-    expect(matchSignUpCode(digests, "  first-code\n")).toBe("acme");
+  it("match however they are typed: case, spaces and hyphens aside", () => {
+    const code = generateSignUpCode();
+    const stored = digestSignUpCode(normaliseSignUpCode(code));
+
+    for (const typed of [
+      code,
+      code.toLowerCase(),
+      ` ${code.replaceAll("-", " ")} `,
+    ]) {
+      expect(
+        signUpCodeDigests(typed).some((digest) => digest.equals(stored)),
+      ).toBe(true);
+    }
   });
 
-  it.each(["", "first-cod", "First-code", "first-code-2"])(
-    "matches nothing for %j",
-    (code) => {
-      expect(matchSignUpCode(digests, code)).toBeUndefined();
-    },
-  );
+  it("still match an imported code exactly as it was given", () => {
+    const legacy = "Qx3+mixedCase/Code";
 
-  it("matches nothing when there are no codes", () => {
-    expect(matchSignUpCode([], "first-code")).toBeUndefined();
+    expect(signUpCodeDigests(`  ${legacy}\n`)[0]).toEqual(
+      digestSignUpCode(legacy),
+    );
   });
 });

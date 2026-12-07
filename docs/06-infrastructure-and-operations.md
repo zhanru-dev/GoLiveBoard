@@ -257,7 +257,7 @@ The demo environment runs with `DEMO_MODE=true`:
 - **AI triage** has a daily budget: 30 runs or $1, whichever comes first, per UK calendar day; when it is spent, the panel says so and Q&A carries on normally. Real workspaces have none unless `TRIAGE_DAILY_BUDGET_USD` is set.
 - **Nightly reset** at 03:00 UK time restores the seed data; real workspaces are never touched.
 - **A test stream**: visitors cannot enter a stream URL (stream checks fetch whatever address is entered), except the deployment's own public test stream (`DEMO_STREAM_URL`, compared exactly): Launch Control offers it as one button, so a demo event can become Ready and go live. Every other workspace is offered the same stream as "Try a test stream" while it has none of its own, labelled as a sample video wherever it is in use, and confirmed before going live with it (FR-ST-1).
-- **Sign-up by invitation**: anyone can try the demo workspace, but creating a workspace of one's own needs an invite code (`SIGN_UP_CODES`, digests only; [runbook](runbooks/issue-an-invite-code.md)). The web server is only told whether a code is needed (`SIGN_UP_CODE_REQUIRED`), never the codes.
+- **Sign-up by invitation**: anyone can try the demo workspace, but creating a workspace of one's own needs an invite code (`SIGN_UP_CODE_REQUIRED`, on by default in AWS). The platform admin (`PLATFORM_ADMIN_EMAIL`) makes and withdraws codes in the app; the database keeps their digests only ([runbook](runbooks/issue-an-invite-code.md), FR-ADM-1). Codes still in the old `SIGN_UP_CODES` parameter are imported as the API starts.
 
 **What runs today** (milestone 4):
 

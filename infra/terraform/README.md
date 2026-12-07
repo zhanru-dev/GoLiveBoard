@@ -75,7 +75,9 @@ Each step creates billed resources; the demo's budget is set in step 3.
    - `SENTRY_DSN`;
    - `OTEL_EXPORTER_OTLP_ENDPOINT`, and `OTEL_EXPORTER_OTLP_HEADERS` (SecureString), for Grafana Cloud;
    - `DEMO_STREAM_URL` (String), the public test stream the demo may use, and every other workspace may try, for example `https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8`; without it, demo events cannot go live and nobody is offered a test stream;
-   - `SIGN_UP_CODES` (SecureString), to make sign-up by invitation only: digests of invite codes, never the codes ([Issue or withdraw an invite code](../../docs/runbooks/issue-an-invite-code.md)). Without it, anyone can create a workspace.
+   - `PLATFORM_ADMIN_EMAIL` (String), the address of the platform admin's account, who makes invite codes in the app ([Issue or withdraw an invite code](../../docs/runbooks/issue-an-invite-code.md)). Without it, nobody can make codes;
+   - `SIGN_UP_CODE_REQUIRED` (String), `false` to let anyone create a workspace; sign-up needs an invite code unless it is set so;
+   - `SIGN_UP_CODES` (SecureString), legacy: digests of invite codes from before they were kept in the database. They are imported as the API starts; the parameter can then be removed.
 5. **GitHub:**
    - Create the environment `demo`, limited to the `main` branch.
    - Set its variables from the outputs:

@@ -1,6 +1,10 @@
 import { z } from "zod";
 
 import {
+  CreatedSignUpCode,
+  CreateSignUpCodeRequest,
+  SignUpCodeList,
+  SignUpCodeView,
   ChangePasswordRequest,
   AcceptInvitationRequest,
   Accepted,
@@ -108,7 +112,9 @@ export type Access =
   | { readonly kind: "attendee" }
   | { readonly kind: "public" }
   /** Public, but acts on the session named by the refresh cookie. */
-  | { readonly kind: "refresh" };
+  | { readonly kind: "refresh" }
+  /** The deployment's platform admin only; `404` to anyone else. */
+  | { readonly kind: "platform-admin" };
 
 /** A response body that is not JSON. */
 export interface RawBody {
@@ -147,6 +153,7 @@ export interface RouteSpec {
 const ANALYST = { kind: "staff", role: "ANALYST" } as const;
 const MANAGER = { kind: "staff", role: "MANAGER" } as const;
 const OWNER = { kind: "staff", role: "OWNER" } as const;
+const PLATFORM_ADMIN = { kind: "platform-admin" } as const;
 const ATTENDEE = { kind: "attendee" } as const;
 const PUBLIC = { kind: "public" } as const;
 const REFRESH = { kind: "refresh" } as const;
@@ -334,6 +341,40 @@ export const ROUTES: readonly RouteSpec[] = [
     access: ANALYST,
     body: ChangePasswordRequest,
     status: 204,
+  },
+
+  // Platform administration
+  {
+    method: "get",
+    path: "/admin/sign-up-codes",
+    operationId: "listSignUpCodes",
+    tag: "Admin",
+    summary: "Invite codes for sign-up, newest first, with who used them",
+    access: PLATFORM_ADMIN,
+    status: 200,
+    response: SignUpCodeList,
+  },
+  {
+    method: "post",
+    path: "/admin/sign-up-codes",
+    operationId: "createSignUpCode",
+    tag: "Admin",
+    summary: "Make an invite code; the code is in this response only",
+    access: PLATFORM_ADMIN,
+    body: CreateSignUpCodeRequest,
+    status: 201,
+    response: CreatedSignUpCode,
+  },
+  {
+    method: "post",
+    path: "/admin/sign-up-codes/{codeId}/withdraw",
+    operationId: "withdrawSignUpCode",
+    tag: "Admin",
+    summary: "Stop an invite code at once; accounts made with it stay",
+    access: PLATFORM_ADMIN,
+    params: ids("codeId"),
+    status: 200,
+    response: SignUpCodeView,
   },
 
   // Workspace and team

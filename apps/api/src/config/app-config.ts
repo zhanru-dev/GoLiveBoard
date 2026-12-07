@@ -166,9 +166,23 @@ const AppConfigSchema = z
       z.url({ protocol: /^https$/, error: "Must be an https URL" }),
     ),
     /**
-     * Invite codes for sign-up (FR-WS-1), as `label:sha256,…`: the digests
-     * of the codes, never the codes. Unset, anyone may sign up; set, sign-up
-     * needs one of them (docs/runbooks/issue-an-invite-code.md).
+     * Sign-up needs an invite code (FR-WS-1): the codes are made in the
+     * platform admin's page. Also on while SIGN_UP_CODES is set.
+     */
+    SIGN_UP_CODE_REQUIRED: Flag,
+    /**
+     * The platform admin's account (FR-ADM-1): whoever signs in with this
+     * address may manage invite codes. Named here only, never through
+     * sign-up or the UI. Unset, there is no admin.
+     */
+    PLATFORM_ADMIN_EMAIL: optional(
+      z.email().transform((email) => email.toLowerCase()),
+    ),
+    /**
+     * Legacy: invite codes as `label:sha256,…`, the digests of the codes,
+     * from before they were kept in the database. Imported into it as the
+     * API starts, each label once, so a withdrawn code does not come back;
+     * while set, sign-up needs a code (docs/runbooks/issue-an-invite-code.md).
      */
     SIGN_UP_CODES: optional(
       z.string().transform((value, context) => {
@@ -278,7 +292,12 @@ const AppConfigSchema = z
             smtpUrl: env.SMTP_URL ?? "",
           },
     demo: { enabled: env.DEMO_MODE, streamUrl: env.DEMO_STREAM_URL },
-    signUp: { codes: env.SIGN_UP_CODES },
+    signUp: {
+      required: env.SIGN_UP_CODE_REQUIRED || env.SIGN_UP_CODES !== undefined,
+      /** Imported into the database as the API starts (legacy). */
+      legacyCodes: env.SIGN_UP_CODES,
+    },
+    platformAdmin: { email: env.PLATFORM_ADMIN_EMAIL },
     triage: {
       provider: env.AI_PROVIDER,
       apiKey: env.ANTHROPIC_API_KEY,

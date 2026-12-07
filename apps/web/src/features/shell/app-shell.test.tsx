@@ -55,6 +55,22 @@ describe("AppShell", () => {
     expect(screen.queryByRole("menuitem", { name: "Account" })).toBeNull();
   });
 
+  it("links to the invite codes for the platform admin only (FR-ADM-1)", () => {
+    const anyone = renderScreen(<AppShell me={OWNER}>Page</AppShell>);
+    const main = () => screen.getByRole("navigation", { name: "Main" });
+    expect(
+      within(main()).queryByRole("link", { name: "Invite codes" }),
+    ).toBeNull();
+    anyone.unmount();
+
+    renderScreen(
+      <AppShell me={{ ...OWNER, platformAdmin: true }}>Page</AppShell>,
+    );
+    expect(
+      within(main()).getByRole("link", { name: "Invite codes" }),
+    ).toHaveAttribute("href", "/admin/invites");
+  });
+
   it("shows no such warning in a real workspace", () => {
     renderScreen(<AppShell me={OWNER}>Content</AppShell>);
 

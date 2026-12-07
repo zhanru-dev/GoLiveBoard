@@ -1,16 +1,19 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { Me } from "@goliveboard/contracts";
 
+import { APP_CONFIG, type AppConfig } from "../config/app-config.js";
 import { PRISMA } from "../database/prisma.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { RealtimeSignals } from "../live/realtime-signals.js";
 import { DomainError } from "../shared/domain/domain-error.js";
 import type { Actor } from "./actor.js";
+import { isPlatformAdmin } from "./platform-admin.js";
 
 @Injectable()
 export class MeService {
   constructor(
     @Inject(PRISMA) private readonly prisma: PrismaClient,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly signals: RealtimeSignals,
   ) {}
 
@@ -41,6 +44,7 @@ export class MeService {
       user: { id: user.id, name: user.name, email: user.email },
       activeWorkspace,
       memberships,
+      platformAdmin: isPlatformAdmin(this.config, user.email),
     };
   }
 
