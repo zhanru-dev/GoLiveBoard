@@ -94,12 +94,18 @@ export function EventHeader({
   event,
   move,
   task,
+  onChangeTime,
 }: Readonly<{
   control: LaunchControl;
   event: EventDetail;
   move: Move;
   /** The current task, once readiness is known. */
   task?: CurrentTask;
+  /**
+   * Opens the details form at the times (#8, the owner's walkthrough: the
+   * schedule could only be changed under All settings), if it may change.
+   */
+  onChangeTime?: () => void;
 }>) {
   const [pagesOpen, setPagesOpen] = useState(false);
   const pagesId = useId();
@@ -154,6 +160,19 @@ export function EventHeader({
       >
         {formatInZone(event.startsAt, event.timeZone)} –{" "}
         {formatInZone(event.endsAt, event.timeZone)}
+        {onChangeTime === undefined ? null : (
+          <>
+            {" "}
+            <button
+              type="button"
+              aria-label="Change the time"
+              className="-my-3 inline-block px-1 py-3 font-medium text-primary hover:underline"
+              onClick={onChangeTime}
+            >
+              Change
+            </button>
+          </>
+        )}
       </p>
       {compactInfo ? null : pagesToggle}
       <div id={pagesId} className={cn("lg:block", !pagesOpen && "hidden")}>

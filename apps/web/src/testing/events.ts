@@ -20,6 +20,7 @@ export function anEvent(changes: Partial<EventDetail> = {}): EventDetail {
     allowedTransitions: ["READY", "CANCELLED"],
     expectedAttendance: null,
     questionsPreModerated: false,
+    confirmedAttendees: 0,
     version: 3,
     createdAt: "2026-11-13T09:00:00.000Z",
     updatedAt: "2026-11-13T09:00:00.000Z",

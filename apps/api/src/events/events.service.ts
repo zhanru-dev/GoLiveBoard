@@ -9,6 +9,7 @@ import {
 } from "@goliveboard/contracts";
 import { z } from "zod";
 
+import { recordTimeChange } from "../attendees/time-change-notices.js";
 import { recordAudit } from "../audit/audit.js";
 import type { Actor } from "../auth/actor.js";
 import { PRISMA } from "../database/prisma.js";
@@ -167,8 +168,9 @@ export class EventsService {
     actor: Actor,
     eventId: string,
     expectedVersion: number,
-    changes: UpdateEventRequest,
+    request: UpdateEventRequest,
   ): Promise<EventDetail> {
+    const { notifyAttendees = false, ...changes } = request;
     return this.prisma.$transaction(async (tx) => {
       const current = await this.findOrThrow(tx, actor, eventId);
       assertWritable(current);
@@ -185,6 +187,7 @@ export class EventsService {
         );
       }
 
+      const now = this.clock.now();
       const { count } = await tx.event.updateMany({
         where: {
           id: eventId,
@@ -195,7 +198,7 @@ export class EventsService {
         data: {
           ...changes,
           version: { increment: 1 },
-          updatedAt: this.clock.now(),
+          updatedAt: now,
         },
       });
       if (count === 0) {
@@ -210,6 +213,33 @@ export class EventsService {
         eventId,
         ...changedFields(editableFields(current), changes),
       });
+      const startMoved = moves(changes.startsAt, current.startsAt);
+      if (startMoved || moves(changes.endsAt, current.endsAt)) {
+        const startsAt = new Date(changes.startsAt ?? current.startsAt);
+        const endsAt = new Date(changes.endsAt ?? current.endsAt);
+        const notified = await recordTimeChange(tx, {
+          eventId,
+          status: current.status,
+          startsAt,
+          endsAt,
+          startMoved,
+          notify: notifyAttendees,
+          now,
+        });
+        if (notified > 0) {
+          await recordAudit(tx, actor, {
+            action: "event.attendees_notified",
+            targetType: "event",
+            targetId: eventId,
+            eventId,
+            after: {
+              recipients: notified,
+              startsAt: startsAt.toISOString(),
+              endsAt: endsAt.toISOString(),
+            },
+          });
+        }
+      }
       return toEventDetail(await this.findOrThrow(tx, actor, eventId));
     });
   }
@@ -270,6 +300,11 @@ function assertWritable(event: EventRow): void {
   if (isReadOnly(event.status)) {
     throw new DomainError("EVENT_ARCHIVED");
   }
+}
+
+/** Whether an edit's new time differs from the stored one. */
+function moves(requested: string | undefined, stored: Date): boolean {
+  return requested !== undefined && Date.parse(requested) !== stored.getTime();
 }
 
 /** The request schema checks this for creates; edits need the stored values. */

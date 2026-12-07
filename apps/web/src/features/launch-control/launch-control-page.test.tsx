@@ -5,7 +5,7 @@ import type {
   Readiness,
   RunbookTask,
 } from "@goliveboard/contracts";
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
@@ -728,6 +728,9 @@ describe("LaunchControlPage", () => {
     expect(screen.queryByLabelText("New check")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Upload an image")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save details" })).toBeDisabled();
+    expect(
+      screen.queryByRole("button", { name: "Change the time" }),
+    ).toBeNull();
   });
 
   it("saves only what changed, so a time in a repeated hour does not move", async () => {
@@ -758,6 +761,152 @@ describe("LaunchControlPage", () => {
 
     await vi.waitFor(() => {
       expect(body).toEqual({ title: "Renamed launch" });
+    });
+  });
+
+  describe("a change of time (#8, FR-EV-5)", () => {
+    /** Serves the event, and records what each save sends. */
+    function serveSaves(event = anEvent()) {
+      serveEvent(event);
+      const bodies: unknown[] = [];
+      server.use(
+        http.patch(`*/api/v1/events/${EVENT_ID}`, async ({ request }) => {
+          bodies.push(await request.json());
+          return HttpResponse.json({ ...event, version: event.version + 1 });
+        }),
+      );
+      return bodies;
+    }
+
+    /** Moves the start an hour later, from the details form. */
+    async function moveStart() {
+      const starts = await screen.findByLabelText("Starts", {
+        selector: "input",
+      });
+      fireEvent.change(starts, { target: { value: "2026-12-01T19:00" } });
+      await userEvent.click(
+        screen.getByRole("button", { name: "Save details" }),
+      );
+    }
+
+    it("opens the details at the times from the header", async () => {
+      serveEvent(anEvent({ status: "READY" }));
+      renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Change the time" }),
+      );
+
+      expect(
+        await screen.findByRole("heading", { name: "Details" }),
+      ).toBeInTheDocument();
+      await vi.waitFor(() => {
+        expect(document.activeElement).toHaveAttribute("name", "startsLocal");
+      });
+    });
+
+    it("is not offered once the event has gone live", async () => {
+      serveEvent(anEvent({ status: "LIVE", allowedTransitions: [] }));
+      renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+
+      expect(
+        await screen.findByRole("heading", { name: "Product launch" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Change the time" }),
+      ).toBeNull();
+    });
+
+    it("asks first when people have registered, and emails them unless told not to", async () => {
+      const bodies = serveSaves(
+        anEvent({ status: "READY", confirmedAttendees: 12 }),
+      );
+      renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+      await openSettings();
+      const user = userEvent.setup();
+
+      await moveStart();
+      const question = await screen.findByRole("alertdialog", {
+        name: "Change the time?",
+      });
+      expect(question).toHaveTextContent(
+        "12 people have registered for this event.",
+      );
+      const email = within(question).getByRole("checkbox", {
+        name: "Email them the new time",
+      });
+      expect(email).toBeChecked();
+      await user.click(
+        within(question).getByRole("button", { name: "Change the time" }),
+      );
+
+      await vi.waitFor(() => {
+        expect(bodies).toEqual([
+          { startsAt: "2026-12-01T19:00:00.000Z", notifyAttendees: true },
+        ]);
+      });
+      expect(
+        await screen.findByText(
+          "Event details saved. 12 people will get an email with the new time.",
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it("can move the time without telling anyone, or think again", async () => {
+      const bodies = serveSaves(
+        anEvent({ status: "CONFIGURING", confirmedAttendees: 1 }),
+      );
+      renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+      await openSettings();
+      const user = userEvent.setup();
+
+      await moveStart();
+      let question = await screen.findByRole("alertdialog");
+      expect(question).toHaveTextContent(
+        "1 person has registered for this event.",
+      );
+      await user.click(
+        within(question).getByRole("button", { name: "Cancel" }),
+      );
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+      expect(bodies).toEqual([]);
+
+      await user.click(screen.getByRole("button", { name: "Save details" }));
+      question = await screen.findByRole("alertdialog");
+      await user.click(
+        within(question).getByRole("checkbox", {
+          name: "Email them the new time",
+        }),
+      );
+      expect(question).toHaveTextContent(
+        "They will not be told. The event page shows the new time.",
+      );
+      await user.click(
+        within(question).getByRole("button", { name: "Change the time" }),
+      );
+
+      await vi.waitFor(() => {
+        expect(bodies).toEqual([
+          { startsAt: "2026-12-01T19:00:00.000Z", notifyAttendees: false },
+        ]);
+      });
+      // An earlier test's toast may still be showing: sonner's are global.
+      expect(
+        await screen.findAllByText("Event details saved"),
+      ).not.toHaveLength(0);
+    });
+
+    it("does not ask when nobody has registered", async () => {
+      const bodies = serveSaves(anEvent({ confirmedAttendees: 0 }));
+      renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+      await openSettings();
+
+      await moveStart();
+
+      await vi.waitFor(() => {
+        expect(bodies).toEqual([{ startsAt: "2026-12-01T19:00:00.000Z" }]);
+      });
+      expect(screen.queryByRole("alertdialog")).toBeNull();
     });
   });
 

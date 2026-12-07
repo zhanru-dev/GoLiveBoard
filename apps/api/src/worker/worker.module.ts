@@ -4,6 +4,7 @@ import type { DestinationStream } from "pino";
 
 import { AttendeeMail } from "../attendees/attendee-mail.js";
 import { ReminderSender } from "../attendees/reminder-sender.js";
+import { TimeChangeNotifier } from "../attendees/time-change-notices.js";
 import { RetentionJob } from "../attendees/retention-job.js";
 import type { AppConfig } from "../config/app-config.js";
 import { ConfigModule } from "../config/config.module.js";
@@ -77,6 +78,7 @@ export class WorkerModule {
         StreamChecksConsumer,
         AttendeeMail,
         ReminderSender,
+        TimeChangeNotifier,
         RetentionJob,
         MaintenanceConsumer,
         WebhooksConsumer,
