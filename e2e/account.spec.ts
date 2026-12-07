@@ -16,7 +16,7 @@ test("a signed-in person changes their password from their account (FR-AUTH-6)",
   });
 
   await page.goto("/events");
-  await page.getByRole("button", { name: "Ada Lovelace" }).click();
+  await page.getByRole("button", { name: "Ada Lovelace", exact: true }).click();
   await page.getByRole("menuitem", { name: "Account" }).click();
   await expect(page.getByRole("heading", { name: "Account" })).toBeVisible();
   await page.getByLabel("Current password").fill(PASSWORD);
