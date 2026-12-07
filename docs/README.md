@@ -25,7 +25,7 @@ What milestone 9 measured and checked, kept next to the documents it holds to ac
 - **[Security review](security-review.md)** — OWASP ASVS 5.0 level 2, with a ZAP scan.
 - **[Runbooks](runbooks/README.md)** — what to do when something goes wrong, each rehearsed once.
 - **[Production acceptance, 27 November 2026](acceptance/2026-11-27-production.md)** — the live site checked by hand after the November features, and the credentials bug it found.
-- **[A real live stream on the live site, 7 December 2026](acceptance/2026-12-07-real-live-stream.md)** — an encoder on a laptop, checked from AWS and watched on a phone: cut, back, stopped; and the report bug it found.
+- **[A real live stream on the live site, 7 December 2026](acceptance/2026-12-07-real-live-stream.md)** — an encoder on a laptop, checked from AWS and watched on a phone: cut, back, stopped; and the two bugs it found.
 
 ## Conventions used in these documents
 

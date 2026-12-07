@@ -1,15 +1,16 @@
 # A real live stream on the live site, 7 December 2026
 
-Every earlier test of the stream used a recording, a fake, or a stream on a laptop checked from that same laptop. This run put a real live stream through the deployed site, https://goliveboard.zhanru.dev, from end to end: an encoder on a laptop, checked from AWS, watched on a phone, cut in the middle, brought back, and stopped after the event. It found one bug, in the report, fixed in #81.
+Every earlier test of the stream used a recording, a fake, or a stream on a laptop checked from that same laptop. This run put a real live stream through the deployed site, https://goliveboard.zhanru.dev, from end to end: an encoder on a laptop, checked from AWS, watched on a phone, cut in the middle, brought back, and stopped after the event. It was run twice, and found two bugs: one in the report (fixed in #81), and one in the attendee's player on the phone (fixed in #83).
 
 ## How
 
 - **The stream:** ffmpeg on a laptop encoding a test pattern with a clock and a tone (720p, 30 fps, H.264 at 1.5 Mb/s, AAC), as live HLS: 2-second segments, the last six in the playlist. A small web server shared it, and a Cloudflare quick tunnel gave it a public HTTPS address, as a streaming provider would. The site only knows that address (ADR-0009: video stays with the customer's provider).
 - **The organiser:** a test account of its own, made with a one-use invite code, its mail going to the SES mailbox simulator. It set the event up through the API (the same calls the pages make): public, the stream's address, a holding slate, no checklist (waived), ready, live. A script followed it in a browser, took the screenshots below, and cut the encoder.
-- **The viewer:** the site's owner on their own phone: registered on the public page, confirmed through the email that SES delivered, then watched, chatted and asked a question.
+- **The viewer:** the site's owner on their own phone (Android, Chrome): registered on the public page, confirmed through the email that SES delivered, then watched, chatted and asked a question.
+- **Two runs:** the first from 17:53; the second from 18:37, with the watch page kept in front through the outage, to see what the phone shows.
 - **Times** are UK time, which in December is UTC.
 
-## Timeline
+## Timeline of the first run
 
 | Time     | What happened                                                                                                                                                               |
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -25,7 +26,9 @@ Every earlier test of the stream used a recording, a fake, or a stream on a lapt
 | 18:12:58 | Encoder stopped                                                                                                                                                             |
 | 18:13:27 | The report, 29 s later, without a reload: "The stream has stopped at your streaming provider"                                                                               |
 
-**Why 72 s and 40 s.** A frozen playlist counts as down once it has not changed for 30 s, and an incident opens after two failed checks in a row and closes after two good ones (FR-ST-2), so that one bad check pages nobody. With checks 30 s apart, the first check to see the freeze was at 18:07:13 and the second at 18:07:43; after the restart, the checks at 18:08:13 and 18:08:43 passed. These are the designed figures, now measured on the live site.
+**The second run** (18:37–18:45) gave the same picture: the encoder cut at 18:39:42, an incident at 18:40:43 (61 s); started again at 18:41:14, resolved at 18:42:13 (60 s); completed early, and the report saw the stream stop 29 s after it did. The phone counted as a viewer throughout, outage included.
+
+**Why about a minute.** A frozen playlist counts as down once it has not changed for 30 s, and an incident opens after two failed checks in a row and closes after two good ones (FR-ST-2), so that one bad check pages nobody. With checks 30 s apart, an incident opens 60–90 s after a freeze and closes 30–60 s after the stream is back, depending on where the checks fall: in the first run the checks at 18:07:13 and 18:07:43 saw the freeze, and those at 18:08:13 and 18:08:43 the stream back. These are the designed figures, now measured on the live site.
 
 ## What it looked like
 
@@ -49,18 +52,17 @@ The report after completing early, while the encoder still ran, then 29 s after 
 
 ## Results
 
-| Area                      | Checked                                                                                                                       | Result                         |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| Stream check (FR-ST-1, 2) | A live HLS stream on the internet, reached from AWS through the SSRF guard, every 30 s                                        | Pass                           |
-| Outage (FR-ST-2)          | Cut: an incident in 72 s, shown in the operations room without a reload; back: resolved in 40 s                               | Pass                           |
-| Attendee (FR-AD-3, FR-RN) | A real phone: registration, the confirmation email through SES, the watch page playing, chat and a question reaching the room | Pass                           |
-| Audience                  | The phone counted while it watched; registered 2, confirmed 2, attended 1                                                     | Pass                           |
-| After the event (FR-ST-4) | The report says the stream is still live at the provider, then that it has stopped, 29 s after it did                         | Pass                           |
-| Report of an early end    | The audience chart and average                                                                                                | **Failed, then fixed** (below) |
+| Area                        | Checked                                                                                                                       | Result                         |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| Stream check (FR-ST-1, 2)   | A live HLS stream on the internet, reached from AWS through the SSRF guard, every 30 s                                        | Pass                           |
+| Outage (FR-ST-2)            | Cut: an incident in 72 s, shown in the operations room without a reload; back: resolved in 40 s                               | Pass                           |
+| Attendee (FR-AD-3, FR-RN)   | A real phone: registration, the confirmation email through SES, the watch page playing, chat and a question reaching the room | Pass                           |
+| The phone through an outage | The player comes back by itself once the stream does                                                                          | **Failed, then fixed** (below) |
+| Audience                    | The phone counted while it watched; registered 2, confirmed 2, attended 1                                                     | Pass                           |
+| After the event (FR-ST-4)   | The report says the stream is still live at the provider, then that it has stopped, 29 s after it did                         | Pass                           |
+| Report of an early end      | The audience chart and average                                                                                                | **Failed, then fixed** (below) |
 
-**Not observed:** what the phone showed during the outage. It stopped counting as a viewer during the 18:08 minute and did not count again before the end. A watch page counts only while it is open and in front, so the page was put away or closed then; whether its player had come back by itself is not known from this run. The player's own recovery (a frozen or ended playlist, then the stream back, without a reload) is covered by its component tests and was checked in Chromium on the local stack on 6 December.
-
-## The bug: an early end counted as empty minutes
+## Bug 1: an early end counted as empty minutes
 
 **Symptom.** The report of the event, completed at 18:12 when it was scheduled until 19:06, drew the audience until 19:06 and gave an **average of 0**: three minutes with one viewer, over 62 minutes. The chart's summary also said "peak 1 viewers".
 
@@ -68,6 +70,21 @@ The report after completing early, while the encoder still ran, then 29 s after 
 
 **Fix (#81).** The series ends at the minute the event completed when that is before its scheduled end; an overrun still keeps every minute watched. An integration test completes an event early and checks the series and the average; mutations of the rule fail it. The summary now says "1 viewer". Reports are stored once, at completion, so this run's report keeps its old figures.
 
+## Bug 2: on the phone, the picture stuttered, went black, and was reloaded
+
+**Symptom.** In the second run the owner kept the watch page in front. Soon after the cut the picture began to stutter, with "The broadcast has paused. Reconnecting…" in small type under it; then it went black, and after under half a minute of black they reloaded the page, which brought the stream back.
+
+**Reproduced** on the local stack, with no reload, in Chromium. Chromium plays HLS itself, as Android Chrome does (`canPlayType` answers "maybe"), so it takes the player's own-HLS path, not hls.js. The outage was the same 92 seconds, sampled every 2 s:
+
+- **The stutter:** each reconnection during the outage loaded the frozen playlist and replayed its last 6 seconds, then stalled again, about every 20 s.
+- **The black:** 5 s after the encoder came back, a reconnection failed with `MEDIA_ERR_SRC_NOT_SUPPORTED` (its new playlist had only just started). The picture stayed black until the next attempt, 10 s later.
+- **Coming back on its own:** the stream played again 15 s after the encoder did, and the message went 10 s after that. So the player does recover, but nothing told the attendee to wait, and what they saw looked broken. They reloaded just before it came back.
+
+**Fix (#83).** While the player reconnects, a cover lies over the picture: the event's holding slate, or black, with "The broadcast has paused. Reconnecting…" on it. The picture carries on underneath, so the replays and the black are hidden. The cover lifts once the stream has played for 10 s, because a replay of a few old seconds is not the stream back. Run again on the rebuilt stack, the cover was up for the whole outage and lifted 27 s after the encoder came back. The component tests cover it, with mutations.
+
+![The player during the outage, after the fix: the holding slate and the message](images/2026-12-07-6-paused-cover.png)
+
 ## Follow-ups
 
-- Watch the outage on a phone, with the page kept in front, and note what the player shows and how long it takes to come back.
+- Watch an outage on the phone again once #83 is live, and leave the page alone.
+- The cover lifts 10 s after the picture moves again. A sooner sign that the stream is really back would be new media arriving: the buffered range grows past where this connection began.
