@@ -21,6 +21,14 @@ describe("test container images", () => {
       expect(compose).toContain(`image: ${image}`);
     },
   );
+
+  // Production runs Valkey in a container of its own (PostgreSQL is RDS,
+  // and objects S3): the tests use the version it runs.
+  it("is the Valkey that production runs (infra/deploy/docker-compose.aws.yml)", () => {
+    expect(read("infra/deploy/docker-compose.aws.yml")).toContain(
+      `image: ${VALKEY_IMAGE}`,
+    );
+  });
 });
 
 describe("SeaweedFS storage flags", () => {

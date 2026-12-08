@@ -24,8 +24,8 @@ import {
  * use the same versions.
  */
 export const POSTGRES_IMAGE = "postgres:18.6-alpine";
-export const VALKEY_IMAGE = "valkey/valkey:9.1.3-alpine";
-export const SEAWEEDFS_IMAGE = "chrislusf/seaweedfs:4.54";
+export const VALKEY_IMAGE = "valkey/valkey:9.2.0-alpine";
+export const SEAWEEDFS_IMAGE = "chrislusf/seaweedfs:4.55";
 
 /**
  * How long a container may take to start. Testcontainers waits 60 s by
