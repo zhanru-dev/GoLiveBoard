@@ -155,9 +155,13 @@ export class StreamMonitor {
         locked.status === "COMPLETED" || role === "BACKUP"
           ? "NONE"
           : await this.updateIncident(tx, eventId, url, checkedAt);
-      // FR-ST-5: the main stream just went down; attendees move to a
-      // backup that plays, at once, under the same lock.
-      if (incident === "OPEN") {
+      // FR-ST-5: a check of the main stream failed; attendees move to a
+      // backup that plays, at once, under the same lock. Not waiting for
+      // the incident (a second failed check, 30 s later): a move only
+      // interrupts the picture briefly, and the backup is the same
+      // broadcast, so a needless one costs little; the incident pages
+      // people, and still waits (decided with the owner, 8 December 2026).
+      if (role === "MAIN" && !healthy) {
         const latestBackupCheck =
           locked.backupStreamUrl === null
             ? null
