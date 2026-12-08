@@ -447,9 +447,17 @@ test("the watch page puts chat and questions beside the picture, and below it on
   const wide = await box();
   expect(wide.right.x).toBeGreaterThanOrEqual(wide.left.x + wide.left.width);
   expect(wide.right.y).toBeLessThan(wide.left.y + wide.left.height);
-  // As tall as the window, whatever is said (the owner, December 2026: the
-  // chat grew with every message), with the input in view.
-  expect(wide.right.height).toBeCloseTo(900 - 32, -1);
+  // Down to the screen's bottom, whatever is said (the owner, December
+  // 2026: the chat grew with every message), with the input on screen
+  // without scrolling (the owner's newcomer test, 8 December 2026: it was
+  // 120 px below the screen).
+  expect(wide.right.y + wide.right.height).toBeLessThanOrEqual(900 - 15);
+  expect(wide.right.y + wide.right.height).toBeGreaterThan(900 - 20);
+  expect(
+    await panel
+      .getByLabel("Your message")
+      .evaluate((element) => element.getBoundingClientRect().bottom),
+  ).toBeLessThanOrEqual(900);
   for (let n = 1; n <= 3; n += 1) {
     await sayStored(ada.page, `Hello ${String(n)}`);
   }
@@ -457,11 +465,14 @@ test("the watch page puts chat and questions beside the picture, and below it on
   await expect(panel.getByLabel("Your message")).toBeInViewport();
 
   await ada.page.setViewportSize({ width: 390, height: 844 });
+  // On a phone, a height of its own: 36rem, or 80% of a short screen. The
+  // wide screen's fitted height goes once the page has measured again.
+  await expect
+    .poll(async () => Math.round((await box()).right.height))
+    .toBe(576);
   const narrow = await box();
   expect(narrow.right.y).toBeGreaterThanOrEqual(
     narrow.left.y + narrow.left.height,
   );
-  // On a phone, a height of its own: 36rem, or 80% of a short screen.
-  expect(narrow.right.height).toBeCloseTo(576, -1);
   await ada.context.close();
 });
