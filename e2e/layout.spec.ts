@@ -38,10 +38,8 @@ async function layoutProblems(page: Page, path: string, shows?: string) {
     // <details> holds (the sample streams' buttons), laid over what
     // follows it.
     const targets = [...document.querySelectorAll(selector)]
-      .filter(
-        (element) =>
-          element instanceof HTMLElement && element.checkVisibility(),
-      )
+      .filter((element) => element instanceof HTMLElement)
+      .filter((element) => element.checkVisibility())
       .map((element) => ({ element, box: element.getBoundingClientRect() }))
       .filter(({ box }) => box.width > 0 && box.height > 0);
     const exempt = (element: HTMLElement) => {
