@@ -46,9 +46,12 @@ updates:
       base-images:
         patterns: ["*"]
 
-  # The service images in docker-compose.yml and docker-compose.prod.yml.
+  # The service images in docker-compose.yml and docker-compose.prod.yml,
+  # and production's own (infra/deploy/docker-compose.aws.yml: Valkey and
+  # Caddy), which the integration tests' images must match
+  # (apps/api/src/testing/containers.test.ts).
   - package-ecosystem: docker-compose
-    directory: /
+    directories: ["/", "/infra/deploy"]
     schedule:
       interval: weekly
       day: monday
@@ -57,3 +60,9 @@ updates:
     groups:
       service-images:
         update-types: [minor, patch]
+    ignore:
+      # PostgreSQL's major version follows production's: RDS, version 18
+      # (infra/terraform/modules/database). Moving both is a planned
+      # upgrade, with the database's own migration, not a weekly bump.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
