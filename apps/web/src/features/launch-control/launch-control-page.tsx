@@ -35,6 +35,7 @@ import { HoldingSlateSection } from "./holding-slate-section";
 import { LiveSection } from "./live-section";
 import { ReadinessPanel, useReadiness } from "./readiness-panel";
 import { RunbookSection } from "./runbook-section";
+import { ShareWithAttendees } from "./share-with-attendees";
 import { StepList, StepView, stepTitleId } from "./step-list";
 import { StreamSection } from "./stream-section";
 import { TaskAction } from "./task-actions";
@@ -224,6 +225,15 @@ function Loaded({
             Try again
           </button>
         </div>
+      ) : null}
+      {event.status === "READY" || event.status === "LIVE" ? (
+        <ShareWithAttendees
+          control={control}
+          event={event}
+          onShowAudience={() => {
+            settings.show("audience");
+          }}
+        />
       ) : null}
       {shown === undefined ? null : (
         <Work

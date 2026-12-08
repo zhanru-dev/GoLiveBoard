@@ -29,7 +29,11 @@ import { remember } from "../onboarding/visits";
 import { useMe } from "../shell/me-context";
 import { EventStatusBadge, STATUS_LABELS } from "../events/event-status";
 import { LiveDesk } from "../launch-control/live-section";
+import { ConfirmTransition } from "../launch-control/confirm-transition";
+import { COMPLETE_EARLY } from "../launch-control/event-header";
 import { MoveButton } from "../launch-control/move-button";
+import { ShareWithAttendees } from "../launch-control/share-with-attendees";
+import { StopStreamNote } from "../launch-control/stop-stream";
 import { useReadiness } from "../launch-control/readiness-panel";
 import { offeredMove } from "../launch-control/task-card";
 import {
@@ -128,6 +132,10 @@ function OpsRoom({ eventId }: Readonly<{ eventId: string }>) {
             <MainMove control={control} event={control.event.data} />
           )}
         </div>
+        {control.event.data !== undefined &&
+        (room?.event.status === "READY" || room?.event.status === "LIVE") ? (
+          <ShareWithAttendees control={control} event={control.event.data} />
+        ) : null}
       </header>
       {connection === "LOST" ? (
         <Alert variant="destructive">
@@ -431,10 +439,31 @@ function MainMove({
 }: Readonly<{ control: LaunchControl; event: EventDetail }>) {
   const readiness = useReadiness(control, event.id);
   const move = useMove(control, event.id);
-  const to = offeredMove(readiness.data?.task, event, control.canEdit);
-  return to === undefined ? null : (
-    <MoveButton to={to} event={event} move={move} />
-  );
+  const task = readiness.data?.task;
+  const to = offeredMove(task, event, control.canEdit);
+  if (to !== undefined) {
+    return <MoveButton to={to} event={event} move={move} />;
+  }
+  // Before the end time the task is to run it live, and offers no move:
+  // ending early is here too, where the team is while live (the owner's
+  // newcomer test, 8 December 2026: it was only under Launch Control's
+  // More actions).
+  return control.canEdit && task?.kind === "RUN_LIVE" ? (
+    <ConfirmTransition
+      label={COMPLETE_EARLY.label}
+      description={COMPLETE_EARLY.confirm}
+      disabled={move.isPending}
+      note={
+        <StopStreamNote
+          streamUrl={event.streamUrl}
+          backupStreamUrl={event.backupStreamUrl}
+        />
+      }
+      onConfirm={() => {
+        move.to("COMPLETED");
+      }}
+    />
+  ) : null;
 }
 
 /** A stream's latest check: reachable, or down and why (FR-ST-2). */

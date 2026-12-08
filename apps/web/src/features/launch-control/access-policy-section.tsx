@@ -52,17 +52,9 @@ export function AccessPolicySection({
  * The policy and its form, in the section or in the current task card.
  * `onDirtyChange` hears whether the form holds unsaved changes.
  */
-export function AccessPolicyEditor({
-  control,
-  eventId,
-  onDirtyChange,
-}: Readonly<{
-  control: LaunchControl;
-  eventId: string;
-  onDirtyChange?: (dirty: boolean) => void;
-}>) {
-  const { workspaceId } = control;
-  const policy = useQuery({
+/** Who can attend the event: null until it is decided. */
+export function useAccessPolicy(workspaceId: string, eventId: string) {
+  return useQuery({
     queryKey: eventKeys.accessPolicy(workspaceId, eventId),
     queryFn: async ({ signal }) => {
       try {
@@ -80,6 +72,19 @@ export function AccessPolicyEditor({
       }
     },
   });
+}
+
+export function AccessPolicyEditor({
+  control,
+  eventId,
+  onDirtyChange,
+}: Readonly<{
+  control: LaunchControl;
+  eventId: string;
+  onDirtyChange?: (dirty: boolean) => void;
+}>) {
+  const { workspaceId } = control;
+  const policy = useAccessPolicy(workspaceId, eventId);
 
   return (
     <>

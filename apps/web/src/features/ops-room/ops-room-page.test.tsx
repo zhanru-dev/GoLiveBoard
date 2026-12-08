@@ -86,6 +86,9 @@ function serveEvent(task = aReadiness().task) {
     http.get(`*/api/v1/events/${EVENT_ID}/polls`, () =>
       HttpResponse.json({ items: [] }),
     ),
+    http.get(`*/api/v1/events/${EVENT_ID}/access-policy`, () =>
+      HttpResponse.json(problem(404, "NOT_FOUND"), { status: 404 }),
+    ),
     http.get(`*/api/v1/events/${EVENT_ID}/question-triage-runs/latest`, () =>
       HttpResponse.json(
         {
@@ -99,6 +102,17 @@ function serveEvent(task = aReadiness().task) {
     ),
   );
 }
+
+/** Live, before its end time: the task is to run it, with no move. */
+const RUN_LIVE = {
+  kind: "RUN_LIVE",
+  title: "Run the event from the operations room",
+  reason: "",
+  outcome: "",
+  canAct: true,
+  section: null,
+  waiting: null,
+} as const;
 
 const COMPLETE = {
   kind: "COMPLETE_EVENT",
@@ -487,6 +501,94 @@ describe("OpsRoomPage", () => {
       await vi.waitFor(() => {
         expect(router.push).toHaveBeenCalledWith(`/events/${EVENT_ID}/report`);
       });
+    });
+
+    it("offers to complete the event early while live, confirmed, with where to stop the stream (the owner's newcomer test)", async () => {
+      serveEvent(RUN_LIVE);
+      const moves: unknown[] = [];
+      server.use(
+        http.post(
+          `*/api/v1/events/${EVENT_ID}/transitions`,
+          async ({ request }) => {
+            moves.push(await request.json());
+            return HttpResponse.json(
+              anEvent({ id: EVENT_ID, status: "COMPLETED" }),
+            );
+          },
+        ),
+      );
+      show();
+      const user = userEvent.setup();
+
+      await user.click(
+        await screen.findByRole("button", { name: "Complete event early" }),
+      );
+      const dialog = await screen.findByRole("alertdialog");
+      expect(dialog).toHaveTextContent(
+        "It has not reached its end time. This cannot be undone.",
+      );
+      expect(dialog).toHaveTextContent(/keeps sending the stream/);
+      expect(moves).toEqual([]);
+      await user.click(
+        within(dialog).getByRole("button", { name: "Complete event early" }),
+      );
+
+      await vi.waitFor(() => {
+        expect(moves).toEqual([{ to: "COMPLETED" }]);
+      });
+    });
+
+    it("gives the attendees' link beside the room, one click from the clipboard", async () => {
+      const writeText = vi.fn(() => Promise.resolve());
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: { writeText },
+      });
+      show();
+
+      const share = await screen.findByRole("region", {
+        name: "Share with attendees",
+      });
+      const link = `${window.location.origin}/e/${anEvent().slug}`;
+      expect(
+        within(share).getByRole("textbox", { name: "The attendees' link" }),
+      ).toHaveValue(link);
+      await userEvent.click(
+        within(share).getByRole("button", { name: "Copy link" }),
+      );
+      expect(writeText).toHaveBeenCalledWith(link);
+      expect(
+        await screen.findByText("Link copied, ready to send."),
+      ).toBeVisible();
+    });
+
+    it("offers an Analyst no early completion", async () => {
+      serveEvent(RUN_LIVE);
+      let asked = false;
+      server.use(
+        http.get(`*/api/v1/events/${EVENT_ID}/readiness`, () => {
+          asked = true;
+          return HttpResponse.json(aReadiness({ steps: [], task: RUN_LIVE }));
+        }),
+      );
+      renderScreen(<OpsRoomPage eventId={EVENT_ID} />, {
+        ...OWNER,
+        activeWorkspace: { ...OWNER.activeWorkspace, role: "ANALYST" },
+      });
+      act(() => {
+        FakeEventSource.last().open();
+        FakeEventSource.last().emit("snapshot", ROOM);
+      });
+
+      await screen.findByRole("region", { name: "Share with attendees" });
+      await vi.waitFor(() => {
+        expect(asked).toBe(true);
+      });
+      // Long enough for the button to show, as it does for the Owner.
+      await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+      expect(
+        screen.queryByRole("button", { name: "Complete event early" }),
+      ).toBeNull();
     });
 
     it("offers no move to an Analyst", async () => {
