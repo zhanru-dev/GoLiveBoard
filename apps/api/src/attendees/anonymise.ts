@@ -42,6 +42,10 @@ export async function anonymiseAttendee(
       erasedAt: now,
       remindersOptIn: false,
       demoInboxKeyHash: null,
+      // What became of their email says something about their address.
+      emailStatus: null,
+      emailStatusAt: null,
+      emailBounceReason: null,
       updatedAt: now,
     },
   });

@@ -1,9 +1,13 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { InjectPinoLogger, PinoLogger } from "nestjs-pino";
 
+import { PRISMA } from "../database/prisma.js";
 import { isDemoWorkspace } from "../demo/demo-workspace.js";
-import type { Prisma } from "../generated/prisma/client.js";
+import type { Prisma, PrismaClient } from "../generated/prisma/client.js";
+import { ATTENDEE_TAG } from "../mail/domain/ses-event.js";
+import { recordEmailStatus } from "../mail/email-status.js";
 import { Mailer, mailDeliveryError, type MailMessage } from "../mail/mailer.js";
+import { CLOCK, type Clock } from "../shared/clock.js";
 
 /** Demo inbox messages kept per attendee; older ones are deleted. */
 export const DEMO_INBOX_PER_ATTENDEE = 10;
@@ -26,6 +30,8 @@ export interface Recipient {
 export class AttendeeMail {
   constructor(
     private readonly mailer: Mailer,
+    @Inject(PRISMA) private readonly prisma: PrismaClient,
+    @Inject(CLOCK) private readonly clock: Clock,
     @InjectPinoLogger(AttendeeMail.name) private readonly logger: PinoLogger,
   ) {}
 
@@ -65,13 +71,43 @@ export class AttendeeMail {
       return () => undefined;
     }
     return () => {
-      this.mailer.send(message).catch((error: unknown) => {
-        // The address is personal data: logged by attendee only.
-        this.logger.error(
-          { err: mailDeliveryError(error), attendeeId: recipient.attendeeId },
-          "Could not send an email to an attendee",
-        );
-      });
+      void this.send(recipient.attendeeId, message);
     };
+  }
+
+  /**
+   * Sends, tagged with the attendee so SES's reports find them, and keeps
+   * whether it left (FR-AD-7): sent, or refused by the mail service. The
+   * time is taken before sending, so a report from SES is always later.
+   */
+  private async send(attendeeId: string, message: MailMessage): Promise<void> {
+    const at = this.clock.now();
+    let sent = true;
+    try {
+      await this.mailer.send({
+        ...message,
+        tags: { [ATTENDEE_TAG]: attendeeId },
+      });
+    } catch (error) {
+      sent = false;
+      // The address is personal data: logged by attendee only.
+      this.logger.error(
+        { err: mailDeliveryError(error), attendeeId },
+        "Could not send an email to an attendee",
+      );
+    }
+    try {
+      await recordEmailStatus(this.prisma, {
+        attendeeId,
+        status: sent ? "SENT" : "NOT_SENT",
+        reason: null,
+        at,
+      });
+    } catch (error) {
+      this.logger.error(
+        { err: error, attendeeId },
+        "Could not record whether an email to an attendee was sent",
+      );
+    }
   }
 }

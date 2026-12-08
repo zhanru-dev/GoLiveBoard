@@ -37,6 +37,9 @@ const ATTENDEE_SELECT = {
   remindersOptIn: true,
   createdAt: true,
   verifiedAt: true,
+  emailStatus: true,
+  emailStatusAt: true,
+  emailBounceReason: true,
 } as const satisfies Prisma.AttendeeSelect;
 
 type AttendeeRow = Prisma.AttendeeGetPayload<{
@@ -340,6 +343,16 @@ function toStaffAttendee(row: AttendeeRow, actor: Actor): StaffAttendee {
     remindersOptIn: row.remindersOptIn,
     registeredAt: row.createdAt.toISOString(),
     verifiedAt: row.verifiedAt?.toISOString() ?? null,
+    emailDelivery:
+      row.status === "ERASED" ||
+      row.emailStatus === null ||
+      row.emailStatusAt === null
+        ? null
+        : {
+            status: row.emailStatus,
+            at: row.emailStatusAt.toISOString(),
+            reason: row.emailBounceReason,
+          },
   };
 }
 

@@ -28,6 +28,7 @@ import { createLogger } from "./observability/logger.js";
 import { type Clock, ClockModule } from "./shared/clock.js";
 import { DemoApiModule } from "./demo/demo-api.module.js";
 import { WebhooksModule } from "./webhooks/webhooks.module.js";
+import { EmailEventsModule } from "./mail/email-events.module.js";
 import { WorkspacesModule } from "./workspaces/workspaces.module.js";
 import { ObservabilityModule } from "./observability/observability.module.js";
 
@@ -73,6 +74,7 @@ export class AppModule {
         TriageModule,
         BrowserTelemetryModule,
         WebhooksModule,
+        EmailEventsModule,
         DemoApiModule,
         AdminModule,
         OpenApiModule,

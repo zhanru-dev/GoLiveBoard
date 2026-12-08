@@ -6,6 +6,12 @@ export interface MailMessage {
   readonly subject: string;
   /** Plain text: readable everywhere, and nothing for a mail client to block. */
   readonly text: string;
+  /**
+   * Names SES reports this email's fate under (FR-AD-7): `attendee` names
+   * who it was for. Letters, digits, `_`, `-`, `.` and `@` only. Other
+   * transports ignore them.
+   */
+  readonly tags?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -27,9 +33,9 @@ export class SmtpMailer extends Mailer {
     this.from = settings.from;
   }
 
-  async send(message: MailMessage): Promise<void> {
+  async send({ to, subject, text }: MailMessage): Promise<void> {
     try {
-      await this.transport.sendMail({ from: this.from, ...message });
+      await this.transport.sendMail({ from: this.from, to, subject, text });
     } catch (error) {
       throw mailDeliveryError(error);
     }
@@ -65,15 +71,23 @@ export class SesMailer extends Mailer {
     this.configurationSet = settings.configurationSet;
   }
 
-  async send(message: MailMessage): Promise<void> {
+  async send({ to, subject, text, tags = {} }: MailMessage): Promise<void> {
+    const emailTags = Object.entries(tags).map(([Name, Value]) => ({
+      Name,
+      Value,
+    }));
     try {
       await this.transport.sendMail({
         from: this.from,
-        ...message,
-        ses:
-          this.configurationSet === undefined
-            ? {}
-            : { ConfigurationSetName: this.configurationSet },
+        to,
+        subject,
+        text,
+        ses: {
+          ...(this.configurationSet !== undefined && {
+            ConfigurationSetName: this.configurationSet,
+          }),
+          ...(emailTags.length > 0 && { EmailTags: emailTags }),
+        },
       });
     } catch (error) {
       // SES names a refused recipient in its message too: as for SMTP,

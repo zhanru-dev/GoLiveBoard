@@ -44,6 +44,7 @@ import { api, ApiError } from "@/lib/api";
 import { formatInZone } from "@/lib/time";
 
 import { eventKeys } from "../events/event-keys";
+import { EmailDeliveryNote } from "./email-delivery";
 import { useMe } from "../shell/me-context";
 import { Section } from "./section";
 import type { LaunchControl } from "./use-launch-control";
@@ -185,7 +186,10 @@ function AttendeeList({
               {rows.map((attendee) => (
                 <TableRow key={attendee.id}>
                   <TableCell>{attendee.name}</TableCell>
-                  <TableCell>{attendee.email ?? "—"}</TableCell>
+                  <TableCell className="min-w-56 whitespace-normal">
+                    {attendee.email ?? "—"}
+                    <EmailDeliveryNote delivery={attendee.emailDelivery} />
+                  </TableCell>
                   <TableCell>
                     <Badge variant="outline">
                       {STATUS_LABELS[attendee.status]}

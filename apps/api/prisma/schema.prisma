@@ -28,12 +28,12 @@ enum Role {
 }
 
 model User {
-  id           String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  email        String    @unique @db.Citext
-  name         String
-  passwordHash String    @map("password_hash")
-  disabledAt   DateTime? @map("disabled_at") @db.Timestamptz(3)
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  id            String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  email         String    @unique @db.Citext
+  name          String
+  passwordHash  String    @map("password_hash")
+  disabledAt    DateTime? @map("disabled_at") @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   /// Two-step verification (FR-AUTH-7): the authenticator app's secret,
   /// sealed (AES-256-GCM, a key derived from JWT_SECRET), and the key's ID.
   /// Set while it is being set up; on once totpEnabledAt is set.
@@ -96,7 +96,7 @@ model SignUpCode {
   /// For an approved request (FR-ADM-2): only this address may use it.
   email       String?   @db.Citext
 
-  createdBy User?            @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdBy User?           @relation(fields: [createdById], references: [id], onDelete: SetNull)
   uses      SignUpCodeUse[]
   requests  InviteRequest[]
 
@@ -127,8 +127,8 @@ model InviteRequest {
 
   code SignUpCode? @relation(fields: [codeId], references: [id], onDelete: SetNull)
 
-  @@index([status, createdAt])
   @@unique([email], map: "invite_requests_pending_email_key", where: raw("status = 'PENDING'::invite_request_status"))
+  @@index([status, createdAt])
   @@map("invite_requests")
 }
 
@@ -147,14 +147,14 @@ model SignUpCodeUse {
 }
 
 model Workspace {
-  id                          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  id                          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
   name                        String
   /// Days that attendee personal data is kept after an event ends.
-  retentionDays               Int      @default(90) @map("retention_days")
-  isDemo                      Boolean  @default(false) @map("is_demo")
+  retentionDays               Int       @default(90) @map("retention_days")
+  isDemo                      Boolean   @default(false) @map("is_demo")
   /// The demo seed's version this workspace was last seeded from (the demo
   /// workspace only): a deploy with a newer seed resets the demo once.
-  demoSeedVersion             Int?     @map("demo_seed_version")
+  demoSeedVersion             Int?      @map("demo_seed_version")
   /// When the demo workspace last finished starting again, by the database's
   /// clock: a visitor's request is done once this is at or after it.
   demoResetAt                 DateTime? @map("demo_reset_at") @db.Timestamptz(3)
@@ -162,8 +162,8 @@ model Workspace {
    * FR-RC-2 / docs/04 section 6.2: whether `attendee.registered` webhooks
    * carry the attendee's name and address. Off by default.
    */
-  webhooksIncludePersonalData Boolean  @default(false) @map("webhooks_include_personal_data")
-  createdAt                   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  webhooksIncludePersonalData Boolean   @default(false) @map("webhooks_include_personal_data")
+  createdAt                   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   memberships      Membership[]
   webhookEndpoints WebhookEndpoint[]
@@ -472,19 +472,19 @@ model AccessPolicy {
 
 /// One fetch of the event's stream manifest by the worker (FR-ST-2).
 model StreamCheck {
-  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  eventId    String   @map("event_id") @db.Uuid
+  id         String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  eventId    String          @map("event_id") @db.Uuid
   /// The URL that was checked, so checks of an old URL never count for a new one.
   url        String
   /// The time the check was scheduled for: the 30-second slot, or the moment
   /// a manager asked for it. Unique per event, so a job that runs twice
   /// records one check.
-  slot       DateTime @db.Timestamptz(3)
-  checkedAt  DateTime @map("checked_at") @db.Timestamptz(3)
+  slot       DateTime        @db.Timestamptz(3)
+  checkedAt  DateTime        @map("checked_at") @db.Timestamptz(3)
   ok         Boolean
   /// Null when no response arrived (DNS failure, timeout, refused address).
-  httpStatus Int?     @map("http_status")
-  latencyMs  Int      @map("latency_ms")
+  httpStatus Int?            @map("http_status")
+  latencyMs  Int             @map("latency_ms")
   /// Why the check failed, in words safe to show to staff.
   failure    String?
   /// What the media playlist was, and where it stood: the next check of the
@@ -497,7 +497,7 @@ model StreamCheck {
 
   /// Which of the event's streams was checked (FR-ST-5): each has its own
   /// check per slot.
-  role       StreamRole @default(MAIN)
+  role StreamRole @default(MAIN)
 
   @@unique([eventId, slot, role])
   // The latest check per event, for readiness and the check history.
@@ -583,29 +583,64 @@ enum AttendeeStatus {
   @@map("attendee_status")
 }
 
+/// What became of the latest email to an attendee (FR-AD-7).
+enum EmailDeliveryStatus {
+  /// Handed to the mail service; nothing reported yet.
+  SENT
+  /// The attendee's mail server accepted it.
+  DELIVERED
+  /// Their mail server has not taken it yet; the mail service keeps trying.
+  DELAYED
+  BOUNCED
+  /// The attendee marked it as spam.
+  COMPLAINED
+  /// The mail service refused it before it left.
+  NOT_SENT
+
+  @@map("email_delivery_status")
+}
+
+/// Why an email bounced (FR-AD-7), from Amazon SES's bounce type.
+enum EmailBounceReason {
+  NO_SUCH_ADDRESS
+  SUPPRESSED
+  MAILBOX_FULL
+  REJECTED_AS_UNWANTED
+  TOO_LARGE
+  UNSUBSCRIBED
+  REFUSED
+
+  @@map("email_bounce_reason")
+}
+
 /// Someone who registered for an event (FR-AD-3). Personal data (name and
 /// email) is anonymised on request or once the workspace's retention period
 /// after the event has passed; the row stays, so counts and authorship do.
 model Attendee {
-  id                   String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  eventId              String         @map("event_id") @db.Uuid
+  id                   String               @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  eventId              String               @map("event_id") @db.Uuid
   /// After anonymisation a random placeholder under `.invalid`.
-  email                String         @db.Citext
+  email                String               @db.Citext
   name                 String
-  status               AttendeeStatus @default(PENDING)
+  status               AttendeeStatus       @default(PENDING)
   /// The privacy notice version shown when they registered (FR-AD-6).
-  consentNoticeVersion String         @map("consent_notice_version")
-  consentedAt          DateTime       @map("consented_at") @db.Timestamptz(3)
-  remindersOptIn       Boolean        @default(true) @map("reminders_opt_in")
-  verifiedAt           DateTime?      @map("verified_at") @db.Timestamptz(3)
-  revokedAt            DateTime?      @map("revoked_at") @db.Timestamptz(3)
-  erasedAt             DateTime?      @map("erased_at") @db.Timestamptz(3)
+  consentNoticeVersion String               @map("consent_notice_version")
+  consentedAt          DateTime             @map("consented_at") @db.Timestamptz(3)
+  remindersOptIn       Boolean              @default(true) @map("reminders_opt_in")
+  verifiedAt           DateTime?            @map("verified_at") @db.Timestamptz(3)
+  revokedAt            DateTime?            @map("revoked_at") @db.Timestamptz(3)
+  erasedAt             DateTime?            @map("erased_at") @db.Timestamptz(3)
   /// Demo workspace only: SHA-256 of the key in the registering browser's
   /// demo-inbox cookie. Mail to this attendee goes to that inbox instead of
   /// being sent.
-  demoInboxKeyHash     String?        @map("demo_inbox_key_hash")
-  createdAt            DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt            DateTime       @default(now()) @map("updated_at") @db.Timestamptz(3)
+  demoInboxKeyHash     String?              @map("demo_inbox_key_hash")
+  /// The latest email's fate (FR-AD-7), and when the mail service said so:
+  /// a report older than the one kept is ignored.
+  emailStatus          EmailDeliveryStatus? @map("email_status")
+  emailStatusAt        DateTime?            @map("email_status_at") @db.Timestamptz(3)
+  emailBounceReason    EmailBounceReason?   @map("email_bounce_reason")
+  createdAt            DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime             @default(now()) @map("updated_at") @db.Timestamptz(3)
 
   event              Event                       @relation(fields: [eventId], references: [id], onDelete: Cascade)
   verificationTokens AttendeeVerificationToken[]
