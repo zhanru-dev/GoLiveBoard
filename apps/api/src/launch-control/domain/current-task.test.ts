@@ -202,9 +202,42 @@ describe("currentTask", () => {
     const after = currentTask(input({ status: "LIVE", now: END }));
 
     expect(during.task.kind).toBe("RUN_LIVE");
-    expect(during.steps).toEqual([]);
     expect(after.task.kind).toBe("COMPLETE_EVENT");
   });
+
+  it("keeps the steps while the event is live, every one done", () => {
+    const { steps } = currentTask(input({ status: "LIVE" }));
+
+    expect(steps.map(({ kind, state }) => `${kind}:${state}`)).toEqual([
+      "SET_ACCESS_POLICY:DONE",
+      "CONFIRM_STREAM:DONE",
+      "UPLOAD_HOLDING_SLATE:DONE",
+      "FINISH_CRITICAL_TASKS:DONE",
+      "MARK_READY:DONE",
+    ]);
+    expect(steps.every(({ needs }) => needs.length === 0)).toBe(true);
+  });
+
+  it("shows a live event's failing check as a step to do again", () => {
+    const { steps } = currentTask(
+      input({ status: "LIVE", readiness: readiness(["STREAM_REACHABLE"]) }),
+    );
+
+    expect(steps.map(({ state }) => state)).toEqual([
+      "DONE",
+      "TO_DO",
+      "DONE",
+      "DONE",
+      "DONE",
+    ]);
+  });
+
+  it.each(["COMPLETED", "ARCHIVED", "CANCELLED"] as const)(
+    "has no steps once the event is %s",
+    (status) => {
+      expect(currentTask(input({ status })).steps).toEqual([]);
+    },
+  );
 
   it("leads to the report of a completed event, and asks nothing of a closed one", () => {
     expect(currentTask(input({ status: "COMPLETED" })).task.kind).toBe(

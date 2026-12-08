@@ -90,11 +90,25 @@ const MARK_READY = {
   waiting: null,
 } as const;
 
-/** Opens All settings, where every section is (closed by default). */
+/**
+ * Opens All settings, where every section is (closed by default) but those
+ * that are a step's form.
+ */
 async function openSettings() {
   await userEvent.click(
     await screen.findByRole("button", { name: "All settings" }),
   );
+}
+
+/** Opens a step that is not the current one from the list: its form. */
+async function openStep(title: string) {
+  const steps = await screen.findByRole("navigation", {
+    name: "Preparation steps",
+  });
+  await userEvent.click(
+    within(steps).getByRole("button", { name: new RegExp(`^${title}:`) }),
+  );
+  return screen.findByRole("region", { name: title });
 }
 
 /** Every request Launch Control makes, answered with a fresh event. */
@@ -225,7 +239,7 @@ describe("LaunchControlPage", () => {
       />,
       demo,
     );
-    await openSettings();
+    await openStep("Confirm the video stream");
 
     expect(
       await screen.findByRole("button", { name: "Check the sample video" }),
@@ -236,7 +250,7 @@ describe("LaunchControlPage", () => {
     // Without a test stream, the demo cannot set one at all.
     serveEvent();
     renderScreen(<LaunchControlPage eventId={EVENT_ID} />, demo);
-    await openSettings();
+    await openStep("Confirm the video stream");
     expect(
       await screen.findByText(/Stream checks are switched off in the demo/),
     ).toBeInTheDocument();
@@ -275,7 +289,7 @@ describe("LaunchControlPage", () => {
         <LaunchControlPage eventId={EVENT_ID} demoStreamUrl={TEST_STREAM} />,
         OWNER,
       );
-      await openSettings();
+      await openStep("Confirm the video stream");
       expect(screen.queryByText(IN_USE)).toBeNull();
 
       await userEvent.click(
@@ -299,7 +313,7 @@ describe("LaunchControlPage", () => {
         <LaunchControlPage eventId={EVENT_ID} />,
         OWNER,
       );
-      await openSettings();
+      await openStep("Confirm the video stream");
       expect(
         await screen.findByLabelText("Video playback link"),
       ).toBeInTheDocument();
@@ -315,7 +329,7 @@ describe("LaunchControlPage", () => {
         <LaunchControlPage eventId={EVENT_ID} demoStreamUrl={TEST_STREAM} />,
         OWNER,
       );
-      await openSettings();
+      await openStep("Confirm the video stream");
       expect(
         await screen.findByLabelText("Video playback link"),
       ).toBeInTheDocument();
@@ -341,7 +355,7 @@ describe("LaunchControlPage", () => {
         }),
       );
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
-      await openSettings();
+      await openStep("Confirm the video stream");
       const user = userEvent.setup();
 
       await user.click(
@@ -811,30 +825,27 @@ describe("LaunchControlPage", () => {
     renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
     const user = userEvent.setup();
 
-    // A first policy starts at version 1 of the notice; this one is newer.
-    await openSettings();
+    // The current step: its form is in the card. A first policy needs only
+    // the choice, and starts at version 1 of the notice.
     const editor = within(
-      await screen.findByRole("region", { name: "Access policy" }),
+      await screen.findByRole("region", { name: "What to do now" }),
     );
-    const first = editor.getByLabelText("Privacy notice version");
-    expect(first).toHaveValue("1");
-    await user.clear(first);
-    await user.type(first, "2026-11");
+    await editor.findByRole("radio", { name: "Anyone can register" });
+    expect(editor.queryByLabelText("Privacy notice version")).toBeNull();
     await user.click(
-      editor.getByRole("button", { name: "Save access policy" }),
+      editor.getByRole("button", { name: "Save registration rules" }),
     );
-    // After the refresh the form shows the stored policy, version 1.
     await vi.waitFor(() => {
-      expect(screen.getByLabelText("Privacy notice version")).not.toBe(first);
+      expect(stored).toEqual({ privacyNoticeVersion: "1", version: 1 });
     });
-    const notice = screen.getByLabelText("Privacy notice version");
-    expect(notice).toHaveValue("2026-11");
+    // Once set, the notice's version can change too, with the version.
+    await user.click(await editor.findByText("Privacy notice version: 1"));
+    const notice = editor.getByLabelText("Privacy notice version");
+    expect(notice).toHaveValue("1");
     await user.clear(notice);
     await user.type(notice, "2026-12");
     await user.click(
-      editor.getByRole("button", {
-        name: "Save access policy",
-      }),
+      editor.getByRole("button", { name: "Save registration rules" }),
     );
 
     await vi.waitFor(() => {
@@ -883,7 +894,7 @@ describe("LaunchControlPage", () => {
       ),
     );
     renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
-    await openSettings();
+    await openStep("Add the image attendees see before the start");
     const user = userEvent.setup();
 
     await user.upload(
@@ -905,7 +916,7 @@ describe("LaunchControlPage", () => {
   it("refuses a file that is not an accepted image before uploading", async () => {
     serveEvent();
     renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
-    await openSettings();
+    await openStep("Add the image attendees see before the start");
     const user = userEvent.setup({ applyAccept: false });
 
     await user.upload(
@@ -944,7 +955,7 @@ describe("LaunchControlPage", () => {
         ),
       );
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
-      await openSettings();
+      await openStep("Add the image attendees see before the start");
       await userEvent
         .setup({ applyAccept: false })
         .upload(
@@ -1214,6 +1225,7 @@ describe("LaunchControlPage", () => {
       );
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
       await openSettings();
+      await openStep("Confirm the video stream");
       expect(
         await screen.findByText(
           "No hard blockers: the event can be marked ready.",
@@ -1719,6 +1731,181 @@ describe("LaunchControlPage", () => {
 
       expect(fold).toHaveAttribute("aria-expanded", "false");
     });
+
+    it("puts a draft's steps where every later stage keeps them, and its score under the card", async () => {
+      serveEvent(
+        anEvent({ status: "DRAFT" }),
+        aReadiness({
+          task: {
+            kind: "START_CONFIGURING",
+            title: "Start preparing the event",
+            reason: "A draft is not scored yet.",
+            outcome: "Launch Control then hands you each step in turn.",
+            canAct: true,
+            section: null,
+            waiting: null,
+          },
+          steps: aReadiness().steps.map((step) => ({
+            ...step,
+            state: "TO_DO" as const,
+          })),
+        }),
+      );
+      renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+
+      const now = await screen.findByRole("region", { name: "What to do now" });
+      const steps = await stepList();
+      const score = screen.getByRole("complementary", { name: "Readiness" });
+      // The steps first, then one column: the card, and under it the score.
+      const column = now.parentElement?.parentElement;
+      expect(score.parentElement).toBe(column);
+      expect(column?.parentElement).toBe(steps.parentElement);
+      expect(
+        steps.compareDocumentPosition(now) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(
+        now.compareDocumentPosition(score) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      // The card's score, there at every stage, leads to it, not to All
+      // settings.
+      await userEvent.click(
+        within(now).getByRole("link", { name: "Readiness 35/100" }),
+      );
+      expect(
+        within(score).getByRole("heading", { name: "Readiness" }),
+      ).toHaveFocus();
+      expect(
+        screen.getByRole("button", { name: "All settings" }),
+      ).toHaveAttribute("aria-expanded", "false");
+    });
+
+    it("keeps the steps once the event is live, and says what a change does now", async () => {
+      serveEvent(
+        anEvent({
+          status: "LIVE",
+          allowedTransitions: ["COMPLETED"],
+          streamUrl: "https://stream.example.com/live.m3u8",
+        }),
+        aReadiness({
+          blockers: [],
+          task: {
+            kind: "RUN_LIVE",
+            title: "Run the event from the operations room",
+            reason: "It shows the stream, the audience, chat and incidents.",
+            outcome: "Complete the event here when it ends.",
+            canAct: true,
+            section: null,
+            waiting: null,
+          },
+          steps: aReadiness().steps.map((step) => ({
+            ...step,
+            state: "DONE" as const,
+            needs: [],
+          })),
+        }),
+      );
+      server.use(
+        http.get(`*/api/v1/events/${EVENT_ID}/runbook-tasks`, () =>
+          HttpResponse.json([]),
+        ),
+      );
+      renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+
+      const stream = await openStep("Confirm the video stream");
+      expect(
+        within(stream).getByText(
+          "The event is live: attendees move to a new link within seconds.",
+        ),
+      ).toBeVisible();
+      // What was under All settings comes with it: the recent checks.
+      expect(
+        within(stream).getByRole("heading", { name: "Recent checks" }),
+      ).toBeVisible();
+      await userEvent.click(
+        within(stream).getByRole("button", {
+          name: "Back to what to do now: Run the event from the operations room",
+        }),
+      );
+      expect(
+        await screen.findByRole("region", { name: "What to do now" }),
+      ).toBeVisible();
+
+      const access = await openStep("Decide who can attend");
+      expect(
+        within(access).getByText(/a stricter rule disconnects the attendees/),
+      ).toBeVisible();
+      const slate = await openStep(
+        "Add the image attendees see before the start",
+      );
+      expect(
+        within(slate).getByText(
+          /attendees see this image whenever the stream is put on hold/,
+        ),
+      ).toBeVisible();
+      // The checklist is locked: nothing to add, and nothing to waive.
+      const checks = await openStep("Finish the critical checks");
+      expect(
+        within(checks).getByText(/so the checklist is locked/),
+      ).toBeVisible();
+      expect(
+        await within(checks).findByText("No critical checks have been added."),
+      ).toBeVisible();
+      expect(
+        within(checks).queryByRole("button", { name: "Add the usual checks" }),
+      ).toBeNull();
+    });
+
+    it("opens a setting that is a step's form as that step, from All settings", async () => {
+      serveEvent();
+      renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+      const video = () =>
+        within(
+          screen.getByRole("navigation", { name: "Settings sections" }),
+        ).getByRole("link", { name: "Video" });
+      await openSettings();
+
+      await userEvent.click(video());
+
+      const stream = await screen.findByRole("region", {
+        name: "Confirm the video stream",
+      });
+      expect(stream).toBeVisible();
+      expect(
+        within(stream).getByRole("heading", {
+          name: "Confirm the video stream",
+        }),
+      ).toHaveFocus();
+      expect(
+        screen.getByRole("button", { name: "All settings" }),
+      ).toHaveAttribute("aria-expanded", "false");
+      // And again, every time it is asked for.
+      await userEvent.click(
+        within(stream).getByRole("button", { name: /^Back to the current/ }),
+      );
+      expect(stream).not.toBeVisible();
+      await openSettings();
+      await userEvent.click(video());
+      expect(stream).toBeVisible();
+    });
+
+    it("opens a link to such a setting as its step, with All settings closed", async () => {
+      window.location.hash = "#holding-slate";
+      try {
+        serveEvent();
+        renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+
+        expect(
+          await screen.findByRole("region", {
+            name: "Add the image attendees see before the start",
+          }),
+        ).toBeVisible();
+        expect(
+          screen.getByRole("button", { name: "All settings" }),
+        ).toHaveAttribute("aria-expanded", "false");
+      } finally {
+        window.location.hash = "";
+      }
+    });
   });
 
   describe("the current task card", () => {
@@ -1751,7 +1938,8 @@ describe("LaunchControlPage", () => {
           .getAllByRole("listitem")
           .find((item) => item.getAttribute("aria-current") === "step"),
       ).toHaveTextContent(/Decide who can attend.*: now, shown/);
-      // Every section waits in All settings, closed.
+      // Every other section waits in All settings, closed; those that are
+      // a step's form are not repeated there.
       const settings = screen.getByRole("button", { name: "All settings" });
       expect(settings).toHaveAttribute("aria-expanded", "false");
       expect(screen.queryByRole("heading", { name: "Checklist" })).toBeNull();
@@ -1759,9 +1947,9 @@ describe("LaunchControlPage", () => {
       expect(
         await screen.findByRole("heading", { name: "Checklist" }),
       ).toBeVisible();
-      expect(
-        screen.getByRole("heading", { name: "Access policy" }),
-      ).toBeVisible();
+      for (const name of ["Access policy", "Stream", "Holding slate"]) {
+        expect(screen.queryByRole("heading", { name })).toBeNull();
+      }
     });
 
     it("hands over the critical checks, keeping a ticked one with who confirmed it (#7)", async () => {
@@ -2626,7 +2814,7 @@ describe("a backup stream (FR-ST-5)", () => {
       }),
     );
     renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
-    await openSettings();
+    await openStep("Confirm the video stream");
     const backup = await screen.findByLabelText(
       "Backup playback link (optional)",
     );
@@ -2680,6 +2868,12 @@ describe("sharing the attendees' link (the owner's newcomer test, 8 December 202
     const share = await screen.findByRole("region", {
       name: "Share with attendees",
     });
+    // Under the card, so that the card and the steps keep their place.
+    const now = screen.getByRole("region", { name: "What to do now" });
+    expect(share.parentElement).toBe(now.parentElement?.parentElement);
+    expect(
+      now.compareDocumentPosition(share) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     const link = `${window.location.origin}/e/${anEvent().slug}`;
     expect(
       within(share).getByRole("textbox", { name: "The attendees' link" }),

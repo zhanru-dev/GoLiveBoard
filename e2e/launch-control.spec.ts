@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { call, openEvent } from "./api.js";
+import { call, draftEvent, openEvent } from "./api.js";
 import { expect, openAllSettings, SIGNED_IN_MS, test } from "./fixtures.js";
 
 const PASSWORD = "correct horse battery staple";
@@ -158,8 +158,13 @@ test("a storage failure keeps the file, and retrying confirmation does not send 
 }) => {
   const event = await openEvent(page.request);
   await page.goto(`/events/${event.id}`);
-  await openAllSettings(page);
-  const editor = page.getByRole("region", { name: "Holding slate" });
+  await page
+    .getByRole("navigation", { name: "Preparation steps" })
+    .getByRole("button", { name: /^Add the image attendees see/ })
+    .click();
+  const editor = page.getByRole("region", {
+    name: "Add the image attendees see before the start",
+  });
   let sends = 0;
   let confirmations = 0;
   await page.route("**/*", async (route) => {
@@ -249,18 +254,33 @@ test("a Manager prepares an event in Launch Control until only the stream blocks
   await expect(
     page.getByRole("heading", { name: "Autumn product launch" }),
   ).toBeVisible();
+  // The score is in the first view, in the card as at every later stage
+  // (the owner's walkthrough, December 2026: the draft had a layout of its
+  // own), and every criterion is under the card, before any settings.
   const readiness = page.getByRole("complementary", { name: "Readiness" });
-  await expect(readiness).toBeInViewport({ ratio: 1 });
+  const score = page
+    .getByRole("region", { name: "What to do now" })
+    .getByRole("link", { name: /^Readiness \d+\/100$/ });
+  await expect(score).toBeInViewport({ ratio: 1 });
   await expect(readiness.getByRole("listitem")).toHaveCount(6);
   const settings = page.getByRole("button", { name: "All settings" });
   await expect(settings).toHaveAttribute("aria-expanded", "false");
+  await score.click();
+  await expect(
+    readiness.getByRole("heading", { name: "Readiness" }),
+  ).toBeFocused();
+  await expect(readiness).toBeInViewport();
+  await expect(settings).toHaveAttribute("aria-expanded", "false");
+  await page.evaluate(() => {
+    window.scrollTo(0, 0);
+  });
   for (const viewport of [
     { width: 390, height: 844 },
     { width: 320, height: 640 },
   ]) {
     await page.setViewportSize(viewport);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
-    await expect(readiness).toBeInViewport({ ratio: 1 });
+    await expect(score).toBeInViewport({ ratio: 1 });
     await expect(
       page.getByRole("button", { name: "Start configuring" }),
     ).toBeInViewport({ ratio: 1 });
@@ -316,12 +336,21 @@ test("a Manager prepares an event in Launch Control until only the stream blocks
   await expect(step).toContainText("Confirm the video stream");
   await expect(now.getByLabel("Video playback link")).toBeVisible();
 
-  // The holding slate goes from the browser straight to object storage.
-  await page.getByLabel("Upload an image").setInputFiles({
-    name: "slate.png",
-    mimeType: "image/png",
-    buffer: ONE_PIXEL_PNG,
-  });
+  // The holding slate, a step opened from the list, goes from the browser
+  // straight to object storage.
+  await steps
+    .getByRole("button", { name: /^Add the image attendees see/ })
+    .click();
+  await page
+    .getByRole("region", {
+      name: "Add the image attendees see before the start",
+    })
+    .getByLabel("Upload an image")
+    .setInputFiles({
+      name: "slate.png",
+      mimeType: "image/png",
+      buffer: ONE_PIXEL_PNG,
+    });
   const slate = page.getByRole("img", { name: "Current holding slate" });
   await expect(slate).toBeVisible();
   // Loaded, not just present: storage served it and the CSP allowed it.
@@ -404,4 +433,48 @@ test("on a phone, Launch Control shows the task, not every setting", async ({
       .getByLabel("Video playback link"),
   ).toBeInViewport();
   expect(height).toBeLessThan(MOST_PHONE_HEIGHT);
+});
+
+/**
+ * The owner's walkthrough, December 2026: from the draft to the first step
+ * and on, the page was laid out again each time, and what to do moved.
+ * Now the steps and the card keep their place.
+ */
+test("the steps and the card keep their place from one step to the next", async ({
+  page,
+}) => {
+  const event = await draftEvent(page.request);
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto(`/events/${event.id}`);
+  const now = page.getByRole("region", { name: "What to do now" });
+  const steps = page.getByRole("navigation", { name: "Preparation steps" });
+  const where = async () => {
+    const [card, list] = await Promise.all([
+      now.boundingBox(),
+      steps.boundingBox(),
+    ]);
+    return {
+      card: [card?.x, card?.y, card?.width],
+      steps: [list?.x, list?.y, list?.width],
+    };
+  };
+
+  const start = now.getByRole("button", { name: "Start configuring" });
+  await expect(start).toBeVisible();
+  const draft = await where();
+  // Side by side: the steps on the left, the card beside them.
+  expect(draft.steps[0]).toBeLessThan(draft.card[0] ?? 0);
+  expect(draft.steps[1]).toBe(draft.card[1]);
+
+  await start.click();
+  await expect(
+    now.getByRole("heading", { name: "Decide who can attend" }),
+  ).toBeVisible();
+  expect(await where()).toEqual(draft);
+
+  await now.getByRole("button", { name: "Save registration rules" }).click();
+  await expect(
+    now.getByRole("heading", { name: "Confirm the video stream" }),
+  ).toBeVisible();
+  expect(await where()).toEqual(draft);
 });

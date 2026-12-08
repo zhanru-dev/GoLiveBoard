@@ -302,7 +302,11 @@ function StreamLinkHelp({ title }: Readonly<{ title: string }>) {
   );
 }
 
-function RecentChecks({
+/**
+ * The last few checks, and an open incident: in the section, and with the
+ * stream's step once it is opened from the list.
+ */
+export function RecentChecks({
   control,
   event,
 }: Readonly<{ control: LaunchControl; event: EventDetail }>) {
