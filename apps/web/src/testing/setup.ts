@@ -34,6 +34,17 @@ Object.defineProperty(window, "matchMedia", {
     }) as Partial<MediaQueryList> as MediaQueryList,
 });
 
+// jsdom has no ResizeObserver either; the chat panel follows the page with
+// one (lib/use-fit-to-screen.ts). Nothing resizes in jsdom: it never calls.
+Object.defineProperty(globalThis, "ResizeObserver", {
+  configurable: true,
+  value: class {
+    observe = () => undefined;
+    unobserve = () => undefined;
+    disconnect = () => undefined;
+  },
+});
+
 // The App Router's hooks need a running Next.js app; tests use a fake router.
 export const router = { replace: vi.fn(), push: vi.fn(), refresh: vi.fn() };
 vi.mock("next/navigation", () => ({

@@ -77,6 +77,25 @@ test("the operations room puts chat, questions and polls beside what attendees s
   }
   expect(right.x).toBeGreaterThanOrEqual(left.x + left.width);
   expect(right.y).toBeLessThan(left.y + left.height);
+  // From where it starts down to the screen's bottom: all of it on screen,
+  // its message box included, on any desktop, without scrolling (the
+  // owner's newcomer test, 8 December 2026: the box was 120 to 140 px
+  // below the bottom of every screen).
+  for (const [width, height] of [
+    [1280, 720],
+    [1366, 768],
+    [1920, 1080],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect
+      .poll(() =>
+        desk.evaluate((element) => element.getBoundingClientRect().bottom),
+      )
+      .toBeLessThanOrEqual(height - 15);
+    expect(
+      await desk.evaluate((element) => element.getBoundingClientRect().bottom),
+    ).toBeGreaterThan(height - 20);
+  }
 
   // On a phone, right after the picture and before the figures.
   await page.setViewportSize({ width: 390, height: 844 });

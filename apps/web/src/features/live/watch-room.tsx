@@ -9,7 +9,7 @@ import type {
   WatchInfo,
 } from "@goliveboard/contracts";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { requestPublic } from "@/lib/public-api";
 
@@ -23,6 +23,7 @@ import { useChat, useLiveConnection, useQuestions } from "./use-live";
 import { usePolls } from "./use-polls";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { PanelTabs } from "@/components/panel-tabs";
+import { useFitToScreen } from "@/lib/use-fit-to-screen";
 
 /** FR-RN-7: attendees say they are watching every 30 seconds. */
 export const HEARTBEAT_MS = 30_000;
@@ -45,6 +46,8 @@ const STATE_NOTES: Partial<Record<ConnectionState, string>> = {
 export function WatchRoom({ info }: Readonly<{ info: WatchInfo }>) {
   const { slug } = info;
   const router = useRouter();
+  const panel = useRef<HTMLElement>(null);
+  const panelHeight = useFitToScreen(panel);
   const { connection, state, status, onHold, onBackup, streamKey, joined } =
     useLiveConnection(slug, {
       initialStatus: info.status,
@@ -215,6 +218,12 @@ export function WatchRoom({ info }: Readonly<{ info: WatchInfo }>) {
           </ErrorBoundary>
         </div>
         <aside
+          ref={panel}
+          // On a wide screen, from where it starts to the screen's bottom,
+          // so the message box is always on screen.
+          style={
+            panelHeight === undefined ? undefined : { height: panelHeight }
+          }
           aria-label="Chat and questions"
           className="flex h-[min(36rem,80dvh)] min-w-0 flex-col gap-3 rounded-lg border p-4 lg:sticky lg:top-4 lg:h-[calc(100dvh-2rem)]"
         >

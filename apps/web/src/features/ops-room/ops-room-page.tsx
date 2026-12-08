@@ -9,7 +9,7 @@ import type {
 } from "@goliveboard/contracts";
 import { cn } from "cn";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { timeInZone } from "@/lib/time";
+import { useFitToScreen } from "@/lib/use-fit-to-screen";
 import { useStreamPolicy } from "@/lib/navigation";
 
 import { MinuteChart } from "../charts/minute-chart";
@@ -160,6 +161,8 @@ function Room({
 }: Readonly<{ room: LiveOps; control: LaunchControl }>) {
   const zone = room.event.timeZone;
   const event = control.event.data;
+  const panel = useRef<HTMLElement>(null);
+  const panelHeight = useFitToScreen(panel);
   return (
     <>
       {/* On a wide screen the picture and the figures are on the left and
@@ -210,6 +213,12 @@ function Room({
           </ErrorBoundary>
         </div>
         <aside
+          ref={panel}
+          // On a wide screen, from where it starts to the screen's bottom,
+          // so the message box is always on screen.
+          style={
+            panelHeight === undefined ? undefined : { height: panelHeight }
+          }
           aria-label="Chat, questions and polls"
           className="flex h-[min(36rem,80dvh)] min-w-0 flex-col gap-3 self-start rounded-2xl border p-4 lg:sticky lg:top-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:h-[calc(100dvh-2rem)]"
         >
