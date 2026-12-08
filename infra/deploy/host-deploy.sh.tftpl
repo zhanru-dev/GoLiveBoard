@@ -66,6 +66,16 @@ umask 022
 
 aws ecr get-login-password --region "$REGION" | docker login --username AWS --password-stdin "$REGISTRY" >/dev/null
 
+# Room for the release's images, before the migration pulls the first of
+# them, and once the release is healthy: every image that no container uses
+# goes. The running release's stay (its containers use them); going back to
+# an older release pulls its images again from ECR, which keeps the last 20. (8 December 2026: a day of deploys filled the disk with releases less
+# than a week old, which the prune after a deploy kept, and the next pull
+# failed with "no space left on device".)
+free_space() {
+  docker image prune -af >/dev/null
+}
+
 export API_IMAGE="$REGISTRY/goliveboard-api:$SHA"
 export WEB_IMAGE="$REGISTRY/goliveboard-web:$SHA"
 export RDS_CA="$ROOT/rds-ca.pem"
@@ -73,19 +83,23 @@ cd "$RELEASE"
 
 case "$ACTION" in
   migrate)
+    free_space
     docker compose pull --quiet migrate
     docker compose run --rm migrate
     ;;
   deploy)
     echo "previous=$(current_sha)"
+    # No room made here: the migration, just before, did, and pulled the
+    # API image this needs; a rollback finds the previous release's images
+    # still there, since nothing has removed them yet.
     docker compose pull --quiet
     # Recreates what changed and waits for every health check; a release
     # that never becomes healthy fails here, and the pipeline rolls back.
     docker compose up -d --wait --wait-timeout 180 --remove-orphans
     ln -sfn "$RELEASE" "$ROOT/current"
     echo "deployed=$SHA"
-    # Images older than a week that nothing uses; ECR keeps the last 20.
-    docker image prune -af --filter "until=168h" >/dev/null
+    # The previous release's images: nothing uses them now.
+    free_space
     ;;
   *)
     echo "Unknown ACTION: $ACTION" >&2
