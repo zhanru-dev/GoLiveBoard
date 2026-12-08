@@ -169,7 +169,7 @@ export const EVIDENCE: readonly Evidence[] = [
   {
     title: "A backup stream",
     detail:
-      "Two real encoders: the main one cut, attendees moved to the backup by themselves within about a minute, without a reload, and back by hand.",
+      "Two real encoders: the main one cut, attendees moved to the backup by themselves within about half a minute, without a reload, and back by hand.",
     path: "docs/acceptance/2026-12-08-backup-stream.md",
   },
   {
