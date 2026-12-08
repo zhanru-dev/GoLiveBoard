@@ -20,7 +20,7 @@ import { cookieHeader } from "../testing/cookies.js";
 import { createTestDatabase, type TestDatabase } from "../testing/database.js";
 import { memberOf, prepareForLaunch } from "../testing/events.js";
 import { CapturingMailer } from "../testing/fakes.js";
-import { listen, RealtimeClient } from "../testing/realtime.js";
+import { listen, RealtimeClient, streamKey } from "../testing/realtime.js";
 import { createTestApp } from "../testing/test-app.js";
 
 let addressCounter = 0;
@@ -147,11 +147,13 @@ describe(
           status: "LIVE",
           onHold: false,
           onBackup: true,
+          streamKey: streamKey(BACKUP),
         });
       expect(await watch()).toMatchObject({
         status: "LIVE",
         onBackup: true,
         streamUrl: BACKUP,
+        streamKey: streamKey(BACKUP),
       });
 
       const back = await move(api, owner, event.id, false);
@@ -167,6 +169,7 @@ describe(
           status: "LIVE",
           onHold: false,
           onBackup: false,
+          streamKey: streamKey(STREAM),
         });
       expect(await watch()).toMatchObject({
         onBackup: false,

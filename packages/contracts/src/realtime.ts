@@ -265,6 +265,12 @@ export const EventStatusChanged = z.object({
   onHold: z.boolean(),
   /** FR-ST-5: attendees watch the backup stream (left out by older APIs). */
   onBackup: z.boolean().optional(),
+  /**
+   * Names the stream attendees are given, not its URL: when it differs from
+   * the watch page's `streamKey`, the page fetches the new stream (a stream
+   * changed while live). Left out by older APIs.
+   */
+  streamKey: z.string().nullable().optional(),
 });
 export type EventStatusChanged = z.infer<typeof EventStatusChanged>;
 
@@ -285,6 +291,8 @@ export const WatchInfo = z.object({
    */
   onBackup: z.boolean(),
   streamUrl: z.string().nullable(),
+  /** Names `streamUrl`, as `event.status` does: null when it is null. */
+  streamKey: z.string().nullable(),
   /**
    * While live, when the event went live: a recording as the stream plays
    * from (now − liveSince) modulo its length, so every attendee sees the

@@ -8,7 +8,7 @@ import { isOnHold } from "./hold.js";
  */
 export const BACKUP_CHECK_FRESH_MS = 90_000;
 
-interface Streams {
+export interface Streams {
   readonly status: EventStatus;
   readonly onHoldSince: Date | null;
   readonly onBackupSince: Date | null;

@@ -11,6 +11,7 @@ import { PRISMA } from "../database/prisma.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { CLOCK, type Clock } from "../shared/clock.js";
 import { isOnBackup, watchedStreamUrl } from "./domain/backup.js";
+import { watchedStreamKey } from "./stream-key.js";
 import { isOnHold } from "./domain/hold.js";
 import { Participants } from "./participants.js";
 import type { Sender } from "./chat.service.js";
@@ -67,6 +68,7 @@ export class WatchService {
       // On hold, the page has no stream to play: the slate is all it shows.
       // On the backup (FR-ST-5), it plays the backup.
       streamUrl: watchedStreamUrl(event),
+      streamKey: watchedStreamKey(event),
       liveSince: wentLive?.createdAt.toISOString() ?? null,
       slate: await this.assets.slateLinkFor(eventId),
     };
