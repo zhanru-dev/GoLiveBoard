@@ -218,6 +218,40 @@ describe("host-deploy.sh", { timeout: 30_000 }, () => {
     },
   );
 
+  const pruned = (call) => call.startsWith("docker image prune -af ");
+
+  it("makes room before the migration pulls the release's image: every image no container uses goes", () => {
+    const run = host("migrate", {}, { running: PREVIOUS });
+
+    expect(run.status, run.stderr).toBe(0);
+    const prune = run.calls.findIndex(pruned);
+    const pull = run.calls.findIndex((call) =>
+      call.startsWith("docker compose pull"),
+    );
+    expect(prune).toBeGreaterThanOrEqual(0);
+    expect(prune).toBeLessThan(pull);
+  });
+
+  it("removes the previous release's images once the new one is healthy, and none before", () => {
+    const run = host("deploy", {}, { running: PREVIOUS });
+
+    expect(run.status, run.stderr).toBe(0);
+    const up = run.calls.findIndex((call) =>
+      call.startsWith("docker compose up"),
+    );
+    // Before: the image the migration pulled stays, and so do the running
+    // release's, for a rollback.
+    expect(run.calls.slice(0, up).some(pruned)).toBe(false);
+    expect(run.calls.slice(up + 1).some(pruned)).toBe(true);
+  });
+
+  it("removes nothing when the new release never becomes healthy", () => {
+    const run = host("deploy", { FAIL_UP: "1" }, { running: PREVIOUS });
+
+    expect(run.status).not.toBe(0);
+    expect(run.calls.some(pruned)).toBe(false);
+  });
+
   it("refuses anything but a full commit SHA before it fetches anything", () => {
     const run = host("deploy", { SHA: "latest" });
 
