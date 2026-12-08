@@ -3,12 +3,13 @@ import { cn } from "cn";
 import type { ReactNode } from "react";
 import { PageLink } from "@/components/page-link";
 
-export type EventPage = "launch-control" | "ops-room" | "report";
+export type EventPage = "launch-control" | "ops-room" | "report" | "audit";
 
 /**
  * An event's pages, each with what it is for (docs/design/learnability.md):
- * the same tabs on Launch Control, the ops room and the report. The report
- * exists once the event has ended; until then the tab says so.
+ * the same tabs on Launch Control, the ops room, the report and the event's
+ * audit trail. The report exists once the event has ended; until then the
+ * tab says so. Only the public page leaves the event, in a new tab.
  */
 export function EventTabs({
   event,
@@ -53,8 +54,8 @@ export function EventTabs({
         external
       />
       <Tab
-        href={`/audit?eventId=${event.id}`}
-        current={false}
+        href={`/events/${event.id}/audit`}
+        current={current === "audit"}
         label="Audit trail"
         hint="Every change"
       />

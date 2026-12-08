@@ -130,10 +130,20 @@ test("the audit trail shows an event's actions from its Launch Control", async (
     .getByRole("link", { name: "Audit trail" })
     .click();
 
+  // A page of the event: its tabs and title stay (the owner's newcomer
+  // test, 8 December 2026: the workspace's trail had neither).
+  await page.waitForURL(`**/events/${event.id}/audit`);
   await expect(
-    page.getByRole("heading", { name: "Audit trail" }),
+    page.getByRole("heading", {
+      level: 1,
+      name: `Audit trail: ${event.title}`,
+    }),
   ).toBeVisible();
-  await expect(page.getByText("For one event only.")).toBeVisible();
+  await expect(
+    page
+      .getByRole("navigation", { name: "Event pages" })
+      .getByRole("link", { name: /Audit trail/ }),
+  ).toHaveAttribute("aria-current", "page");
   // Newest first: openEvent created it, set its policy, then moved it.
   await expect(
     page.getByRole("cell", { name: /^(event|access_policy)\./ }),
@@ -145,6 +155,10 @@ test("the audit trail shows an event's actions from its Launch Control", async (
   await expect(
     page.getByRole("cell", { name: "status: DRAFT → CONFIGURING" }),
   ).toBeVisible();
+
+  // A link to the workspace's trail for the event, made before, lands there.
+  await page.goto(`/audit?eventId=${event.id}`);
+  await page.waitForURL(`**/events/${event.id}/audit`);
 });
 
 test("an Owner's integrations screen refuses a receiver on a private address", async ({
