@@ -1,6 +1,6 @@
 # A backup stream (FR-ST-5)
 
-**Status:** decided 7 December 2026 with the owner; built in three pull requests.
+**Status:** decided 7 December 2026 with the owner; built in three pull requests (#88, #92, #93), and run with two real encoders on 8 December ([record](../acceptance/2026-12-08-backup-stream.md)).
 
 ## Why
 
@@ -32,7 +32,7 @@ Nothing for GoLiveBoard: video never passes through it, and checking a second UR
    - Every move is audited (`event.backup_started` / `event.backup_ended`, by a person or by the system with `automatic: true`) and is a moment in the timeline.
    - Attendees' pages hear it in real time (`event.status` carries `onBackup`) and reload the watch information for the other stream's address; the player changes stream under its reconnection cover.
    - Leaving the live state, or taking the backup away, ends the move.
-3. **After the end and the record** (this pull request, then the live run):
+3. **After the end and the record** (#93, and the [live run](../acceptance/2026-12-08-backup-stream.md)):
    - Both streams are checked for 30 minutes after the end, as before; `GET /events/:id/stream/after-end` judges each on its own checks (`backup`), and the report says, for each, whether it still runs at its provider, with where to stop it, or that it has stopped. Completing the event says beforehand that both encoders keep sending until they are stopped, each with its link.
    - A live run with two encoders: the main one cut, attendees moved to the backup, and back by hand.
 
