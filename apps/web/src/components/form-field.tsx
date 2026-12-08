@@ -45,7 +45,10 @@ export function FormField({
     />
   );
   return (
-    <div className="grid gap-2">
+    // content-start: beside a taller field (one with a hint), the rows stay
+    // at the top instead of stretching, so the boxes of fields side by side
+    // line up (the owner's newcomer test, 8 December 2026).
+    <div className="grid content-start gap-2">
       <Label htmlFor={id}>{label}</Label>
       {trailing === undefined ? (
         control

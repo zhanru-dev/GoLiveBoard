@@ -95,6 +95,93 @@ async function layoutProblems(page: Page, path: string, shows?: string) {
   });
 }
 
+/**
+ * Fields side by side whose labels or boxes do not line up: a field with a
+ * hint beside one without stretched the shorter one's rows (the owner's
+ * newcomer test, 8 December 2026: Time zone 24 px below Expected
+ * attendance, Assigned to 14 px below Due).
+ */
+async function misalignedFields(page: Page, path: string, shows: string) {
+  await page.goto(path);
+  await expect(page.getByLabel(shows).first()).toBeVisible();
+  return page.evaluate(() => {
+    const fields = [...document.querySelectorAll("label[for]")].flatMap(
+      (label) => {
+        const control = document.getElementById(
+          label.getAttribute("for") ?? "",
+        );
+        const field = label.parentElement;
+        const row = field?.parentElement;
+        if (
+          control === null ||
+          field === null ||
+          row === null ||
+          row === undefined ||
+          control.getClientRects().length === 0 ||
+          (control instanceof HTMLInputElement &&
+            (control.type === "checkbox" || control.type === "radio"))
+        ) {
+          return [];
+        }
+        return [{ label, control, field, row }];
+      },
+    );
+    const problems: string[] = [];
+    const top = (element: Element) =>
+      Math.round(element.getBoundingClientRect().top);
+    for (const one of fields) {
+      for (const other of fields) {
+        // Each pair once: side by side in one grid row.
+        if (
+          one === other ||
+          one.row !== other.row ||
+          top(one.field) !== top(other.field) ||
+          one.field.getBoundingClientRect().left >=
+            other.field.getBoundingClientRect().left
+        ) {
+          continue;
+        }
+        const name = `${one.label.textContent} and ${other.label.textContent}`;
+        if (Math.abs(top(one.label) - top(other.label)) > 1) {
+          problems.push(
+            `${name}: labels ${String(Math.abs(top(one.label) - top(other.label)))} px apart`,
+          );
+        }
+        if (Math.abs(top(one.control) - top(other.control)) > 1) {
+          problems.push(
+            `${name}: boxes ${String(Math.abs(top(one.control) - top(other.control)))} px apart`,
+          );
+        }
+      }
+    }
+    return problems;
+  });
+}
+
+test.describe("fields side by side line up", () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test("in the event form, the checklist and the team invitation", async ({
+    page,
+  }) => {
+    const event = await openEvent(page.request);
+    const found: Record<string, string[]> = {};
+    for (const [path, shows] of [
+      ["/events/new", "Expected attendance"],
+      [`/events/${event.id}#details`, "Expected attendance"],
+      [`/events/${event.id}#runbook`, "Assigned to"],
+      ["/settings/team", "Email address"],
+    ] as const) {
+      const problems = await misalignedFields(page, path, shows);
+      if (problems.length > 0) {
+        found[path] = problems;
+      }
+    }
+
+    expect(found).toEqual({});
+  });
+});
+
 test.describe("reflow and target size at 320 CSS pixels (NFR-6)", () => {
   test.use({ viewport: { width: 320, height: 640 } });
 
