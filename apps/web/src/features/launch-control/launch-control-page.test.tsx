@@ -2020,6 +2020,52 @@ describe("LaunchControlPage", () => {
       ).toHaveAttribute("href", "https://dashboard.mux.com");
     });
 
+    it("says the same of the backup stream, with where to stop it there (FR-ST-5)", async () => {
+      serveEvent(
+        anEvent({
+          status: "LIVE",
+          streamUrl: "https://stream.mux.com/abc123.m3u8",
+          backupStreamUrl:
+            "https://customer-ab12.cloudflarestream.com/xyz/manifest/video.m3u8",
+          allowedTransitions: ["COMPLETED"],
+        }),
+        aReadiness({
+          steps: [],
+          task: {
+            kind: "COMPLETE_EVENT",
+            title: "Complete the event",
+            reason: "It ended at 18:00.",
+            outcome: "Its report is ready.",
+            canAct: true,
+            section: null,
+            waiting: null,
+          },
+        }),
+      );
+      renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+      const user = userEvent.setup();
+
+      await user.click(
+        within(await card()).getByRole("button", { name: "Complete event" }),
+      );
+
+      const dialog = await screen.findByRole("alertdialog");
+      expect(dialog).toHaveTextContent(
+        "So does the backup stream's encoder, to Cloudflare Stream.",
+      );
+      expect(
+        within(dialog).getByRole("link", {
+          name: /Stop the backup stream at Cloudflare Stream/,
+        }),
+      ).toHaveAttribute(
+        "href",
+        "https://dash.cloudflare.com/?to=/:account/stream",
+      );
+      expect(
+        within(dialog).getByRole("link", { name: /Stop the stream at Mux/ }),
+      ).toHaveAttribute("href", "https://dashboard.mux.com");
+    });
+
     it("sends a link to live chat and Q&A to the operations room", async () => {
       window.location.hash = "#live-interaction";
       try {

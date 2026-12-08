@@ -29,6 +29,8 @@ import { Server, type Socket } from "socket.io";
 import { ATTENDEE_COOKIE } from "../attendees/attendee-cookies.js";
 import { AttendeeSessions } from "../attendees/attendee-sessions.js";
 import { publicStatusOf } from "../attendees/domain/admission.js";
+import { isOnBackup } from "./domain/backup.js";
+import { watchedStreamKey } from "./stream-key.js";
 import { isOnHold } from "./domain/hold.js";
 import { ActorLoader } from "../auth/actor-loader.js";
 import { ACCESS_COOKIE } from "../auth/cookies.js";
@@ -697,7 +699,14 @@ export class RealtimeGateway
   protected async announceStatus(eventId: string): Promise<void> {
     const event = await this.prisma.event.findUnique({
       where: { id: eventId },
-      select: { slug: true, status: true, onHoldSince: true },
+      select: {
+        slug: true,
+        status: true,
+        onHoldSince: true,
+        onBackupSince: true,
+        streamUrl: true,
+        backupStreamUrl: true,
+      },
     });
     if (event === null) {
       return;
@@ -710,6 +719,8 @@ export class RealtimeGateway
         slug: event.slug,
         status: publicStatusOf(event.status),
         onHold: isOnHold(event),
+        onBackup: isOnBackup(event),
+        streamKey: watchedStreamKey(event),
       });
   }
 
@@ -832,13 +843,21 @@ export class RealtimeGateway
   ): Promise<void> {
     const event = await this.prisma.event.findUnique({
       where: { id: eventId },
-      select: { status: true, onHoldSince: true },
+      select: {
+        status: true,
+        onHoldSince: true,
+        onBackupSince: true,
+        streamUrl: true,
+        backupStreamUrl: true,
+      },
     });
     if (event !== null && event.status !== known.status) {
       socket.emit("event.status", {
         slug: known.slug,
         status: publicStatusOf(event.status),
         onHold: isOnHold(event),
+        onBackup: isOnBackup(event),
+        streamKey: watchedStreamKey(event),
       });
     }
   }

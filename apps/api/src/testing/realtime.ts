@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import {
@@ -109,14 +109,17 @@ export class RealtimeClient {
 
   /**
    * The statuses received, each once in a row: the server says the current
-   * status (and hold, FR-RN-9) whenever it may have changed, so it can
-   * repeat itself.
+   * status (and hold, FR-RN-9, backup, FR-ST-5, and the stream given)
+   * whenever it may have changed, so it can repeat itself.
    */
   get statusChanges(): EventStatusChanged[] {
     return this.statuses.filter((status, index) => {
       const before = this.statuses[index - 1];
       return (
-        before?.status !== status.status || before.onHold !== status.onHold
+        before?.status !== status.status ||
+        before.onHold !== status.onHold ||
+        before.onBackup !== status.onBackup ||
+        before.streamKey !== status.streamKey
       );
     });
   }
@@ -184,4 +187,12 @@ export class RealtimeClient {
   close(): void {
     this.socket.close();
   }
+}
+
+/**
+ * What `event.status` and the watch information call a stream, worked out
+ * here as the API should: the first 16 hex digits of its URL's SHA-256.
+ */
+export function streamKey(url: string): string {
+  return createHash("sha256").update(url).digest("hex").slice(0, 16);
 }

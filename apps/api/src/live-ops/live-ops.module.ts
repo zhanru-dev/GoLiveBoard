@@ -3,6 +3,8 @@ import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/auth.module.js";
 import { DatabaseModule } from "../database/database.module.js";
 import { RealtimeSignalsModule } from "../live/realtime-signals.js";
+import { BackupController } from "./backup.controller.js";
+import { BackupService } from "./backup.service.js";
 import { HoldController } from "./hold.controller.js";
 import { HoldService } from "./hold.service.js";
 import { LiveOpsController } from "./live-ops.controller.js";
@@ -15,7 +17,13 @@ import { LiveOpsStreams, LiveOpsTiming } from "./live-ops-streams.js";
  */
 @Module({
   imports: [DatabaseModule, AuthModule, RealtimeSignalsModule],
-  controllers: [LiveOpsController, HoldController],
-  providers: [LiveOpsService, LiveOpsStreams, LiveOpsTiming, HoldService],
+  controllers: [LiveOpsController, HoldController, BackupController],
+  providers: [
+    LiveOpsService,
+    LiveOpsStreams,
+    LiveOpsTiming,
+    HoldService,
+    BackupService,
+  ],
 })
 export class LiveOpsModule {}

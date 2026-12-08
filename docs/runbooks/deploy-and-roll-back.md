@@ -12,6 +12,7 @@
 - **Alert email about the worker:** "Worker not reporting" (no metrics from it for over 5 minutes: down, crash-looping, or cut off from the database) or "Work waiting more than 5 minutes" (it runs, but a job or an outbox message has waited that long: stuck or overloaded).
 - **Dashboard:** "Readiness check" drops to 0, or "Share of 5xx responses" rises.
 - **Users:** pages answer 502, or a new release behaves wrongly.
+- **The deploy workflow fails at "Migrate, deploy, smoke-test"** with `migration failed; the running release stays`: the release that runs is unchanged and fine. Its log says why; `no space left on device` means the host's disk is full of old images (see Actions).
 
 - **Alert email from browsers:** "Chat connections failing in browsers" (they could not connect to the real-time endpoint, or lost it: a proxy, WebSockets blocked, an instance gone) or "Public page slow for real visitors" (the public event page's LCP above 2.5 s at p75). After a release, both point at it first. Neither sees a problem confined to one network (an office proxy that blocks WebSockets, say): everyone behind one address counts as one sender (the telemetry's limits, docs/06, section 7). When one organisation reports that chat does not work, check their network, not the alert.
 
@@ -69,6 +70,15 @@ STACK_API_IMAGE=goliveboard-api:previous STACK_WEB_IMAGE=goliveboard-web:previou
   ```
 
 - **Which release is running:** use `Action=current`, or `readlink /opt/goliveboard/current` in an SSM session.
+
+**The host's disk is full of images** (`no space left on device` in the deploy's log). The deploy script makes room before the migration pulls the new release's image, and again once the release is healthy: every image no container uses goes (`infra/deploy/host-deploy.sh.tftpl`, 8 December 2026). Before that, only images more than a week old went, and a day of deploys filled the 30 GB disk. If the host still has an older script, install the current one and deploy again:
+
+```bash
+cd infra/terraform/environments/demo
+terraform plan    # should change only the SSM document goliveboard-demo-deploy
+terraform apply
+gh workflow run deploy.yml --ref main
+```
 
 ## Verification
 

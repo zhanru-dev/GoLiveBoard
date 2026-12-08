@@ -499,6 +499,114 @@ describe("stream checks and incidents (FR-ST-2)", () => {
       });
       expect((await room()).backupStream).toBeNull();
     });
+
+    describe("moving attendees to it when the main stream goes down", () => {
+      // Each check moves the clock on: a fresh session each time, so the
+      // access token never expires part way.
+      beforeEach(async () => {
+        owner = await api.newOwner();
+      });
+
+      /** Live, set directly: going live is not what these tests are about. */
+      async function liveWithBackup() {
+        const event = await eventWithBackup();
+        await database.query(
+          "UPDATE events SET status = 'LIVE' WHERE id = $1",
+          [event.id],
+        );
+        return event;
+      }
+
+      const onBackupSince = async (eventId: string) =>
+        (
+          await database.query<{ on_backup_since: Date | null }>(
+            "SELECT on_backup_since FROM events WHERE id = $1",
+            [eventId],
+          )
+        )[0]?.on_backup_since ?? null;
+
+      const moves = (eventId: string) =>
+        database.query<{ action: string; actor_kind: string; after: unknown }>(
+          `SELECT action, actor_kind, after FROM audit_entries
+           WHERE event_id = $1 AND action LIKE 'event.backup_%' ORDER BY id`,
+          [eventId],
+        );
+
+      it("moves them at the main stream's first failed check, before its incident, and never back by itself", async () => {
+        const event = await liveWithBackup();
+        // Both streams play: no one moves, however many checks pass.
+        await checkNow(event.id);
+        await checkNow(event.id);
+        expect(await onBackupSince(event.id)).toBeNull();
+        stream.behaviour = "NOT_FOUND";
+
+        expect((await checkNow(event.id)).incident).toBe("NONE");
+
+        expect(await onBackupSince(event.id)).toEqual(clock.now());
+        expect(await moves(event.id)).toEqual([
+          {
+            action: "event.backup_started",
+            actor_kind: "SYSTEM",
+            after: { onBackup: true, automatic: true },
+          },
+        ]);
+        const room = LiveOps.parse(
+          (await api.get(owner, `/events/${event.id}/live-ops`)).body,
+        );
+        expect(room.event.onBackup).toBe(true);
+        expect(room.timeline.at(-1)).toMatchObject({
+          kind: "BACKUP_STARTED",
+          automatic: true,
+        });
+
+        // The incident, which pages people, still waits for a second
+        // failed check; attendees are moved once.
+        expect((await checkNow(event.id)).incident).toBe("OPEN");
+        expect(await moves(event.id)).toHaveLength(1);
+
+        // The main stream comes back: moving back is the team's call.
+        stream.behaviour = "OK";
+        await checkNow(event.id);
+        expect((await checkNow(event.id)).incident).toBe("RESOLVE");
+        expect(await onBackupSince(event.id)).not.toBeNull();
+        expect(await moves(event.id)).toHaveLength(1);
+      });
+
+      it("moves no one on a failed check of the backup", async () => {
+        const event = await liveWithBackup();
+        stream.backupBehaviour = "NOT_FOUND";
+
+        await checkNow(event.id);
+        await checkNow(event.id);
+
+        expect(await onBackupSince(event.id)).toBeNull();
+      });
+
+      it("leaves them on the main stream when the backup is down too", async () => {
+        const event = await liveWithBackup();
+        stream.behaviour = "NOT_FOUND";
+        stream.backupBehaviour = "NOT_FOUND";
+
+        expect((await checkNow(event.id)).incident).toBe("NONE");
+        expect(await onBackupSince(event.id)).toBeNull();
+        expect((await checkNow(event.id)).incident).toBe("OPEN");
+
+        expect(await onBackupSince(event.id)).toBeNull();
+        expect(await moves(event.id)).toEqual([]);
+      });
+
+      it("moves no one before the event is live", async () => {
+        const event = await eventWithBackup();
+        await checkNow(event.id);
+        stream.behaviour = "NOT_FOUND";
+
+        expect((await checkNow(event.id)).incident).toBe("NONE");
+        expect(await onBackupSince(event.id)).toBeNull();
+        expect((await checkNow(event.id)).incident).toBe("OPEN");
+
+        expect(await onBackupSince(event.id)).toBeNull();
+      });
+    });
   });
 
   describe("a live stream that stopped or ended (the owner's real-live test, December 2026)", () => {
@@ -597,6 +705,7 @@ describe("stream checks and incidents (FR-ST-2)", () => {
 
     afterEach(() => {
       stream.behaviour = "OK";
+      stream.backupBehaviour = "OK";
       stream.media = "LIVE";
     });
 
@@ -634,6 +743,43 @@ describe("stream checks and incidents (FR-ST-2)", () => {
       expect(await incidents(event.id)).toEqual([]);
     });
 
+    it("says whether the backup stream still runs, on its own (FR-ST-5)", async () => {
+      const event = await monitoredEvent();
+      const backupUrl = stream.url(undefined, "backup.stream.test");
+      const set = await api.send(owner, "put", `/events/${event.id}/stream`, {
+        url: stream.url(),
+        backupUrl,
+      });
+      expect(set.status, set.text).toBe(200);
+      await database.query(
+        "UPDATE events SET status = 'COMPLETED', completed_at = $2 WHERE id = $1",
+        [event.id, clock.now()],
+      );
+      expect((await afterEnd(event.id)).backup).toEqual({
+        state: "CHECKING",
+        url: backupUrl,
+        checkedAt: null,
+      });
+
+      // The main encoder was stopped; the backup's still sends.
+      stream.behaviour = "NOT_FOUND";
+      await checkNow(event.id);
+
+      expect(await afterEnd(event.id)).toMatchObject({
+        state: "STOPPED",
+        url: stream.url(),
+        backup: {
+          state: "STILL_LIVE",
+          url: backupUrl,
+          checkedAt: clock.now().toISOString(),
+        },
+      });
+
+      stream.backupBehaviour = "NOT_FOUND";
+      await checkNow(event.id);
+      expect((await afterEnd(event.id)).backup?.state).toBe("STOPPED");
+    });
+
     it("says nothing of a recording, which nobody streams", async () => {
       stream.media = "RECORDING";
       const event = await completedEvent();
@@ -651,6 +797,7 @@ describe("stream checks and incidents (FR-ST-2)", () => {
         url: stream.url(),
         checkedAt: null,
         checkingUntil: null,
+        backup: null,
       });
     });
 

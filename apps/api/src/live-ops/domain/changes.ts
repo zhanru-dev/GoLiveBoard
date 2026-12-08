@@ -5,6 +5,8 @@ export interface Told {
   readonly status: string;
   /** FR-RN-9: whether attendees see the holding slate. */
   readonly onHold: boolean;
+  /** FR-ST-5: whether attendees watch the backup stream. */
+  readonly onBackup: boolean;
   /** The latest stream check sent, by when it was made. */
   readonly checkedAt: string | null;
   /** FR-ST-5: the same, for the backup stream. */
@@ -16,6 +18,7 @@ export interface Told {
 export interface Now {
   readonly status: string;
   readonly onHold: boolean;
+  readonly onBackup: boolean;
   readonly checkedAt: string | null;
   readonly backupCheckedAt: string | null;
   /** Every incident of the event. */
@@ -37,7 +40,11 @@ export type Change =
  * both, in that order.
  */
 export function changesBetween(told: Told, now: Now): Change[] {
-  if (now.status !== told.status || now.onHold !== told.onHold) {
+  if (
+    now.status !== told.status ||
+    now.onHold !== told.onHold ||
+    now.onBackup !== told.onBackup
+  ) {
     return [{ kind: "SNAPSHOT" }];
   }
   const changes: Change[] = [];
@@ -70,6 +77,7 @@ export function toldAfter(now: Now): Told {
   return {
     status: now.status,
     onHold: now.onHold,
+    onBackup: now.onBackup,
     checkedAt: now.checkedAt,
     backupCheckedAt: now.backupCheckedAt,
     incidents: new Map(

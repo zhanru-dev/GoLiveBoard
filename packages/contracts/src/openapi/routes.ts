@@ -53,6 +53,8 @@ import {
   LivenessReport,
   LiveOps,
   HoldState,
+  PutBackupRequest,
+  BackupState,
   PutHoldRequest,
   Me,
   Member,
@@ -1283,6 +1285,19 @@ export const ROUTES: readonly RouteSpec[] = [
     body: PutHoldRequest,
     status: 200,
     response: HoldState,
+  },
+  {
+    method: "put",
+    path: "/events/{eventId}/backup",
+    operationId: "putBackup",
+    tag: "Live",
+    summary:
+      "Move attendees of a live event to its backup stream, or back to the main one",
+    access: MANAGER,
+    params: ids("eventId"),
+    body: PutBackupRequest,
+    status: 200,
+    response: BackupState,
   },
   {
     method: "get",

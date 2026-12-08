@@ -79,7 +79,9 @@ const info = (changes: Partial<WatchInfo> = {}): WatchInfo => ({
   title: "Product launch",
   status: "UPCOMING",
   onHold: false,
+  onBackup: false,
   streamUrl: null,
+  streamKey: null,
   liveSince: null,
   slate: {
     url: "https://assets.example.com/slate.png",
@@ -223,6 +225,78 @@ describe("WatchRoom (FR-RN-1)", () => {
         onHold: false,
       });
     });
+
+    await vi.waitFor(() => {
+      expect(router.refresh).toHaveBeenCalledOnce();
+    });
+  });
+
+  it("reloads for the backup stream when attendees are moved to it, and for the main one when they are moved back (FR-ST-5)", async () => {
+    serveRoom();
+    renderScreen(
+      <WatchRoom
+        info={info({
+          status: "LIVE",
+          streamUrl: "https://stream.example.com/x.m3u8",
+        })}
+      />,
+    );
+    await screen.findByLabelText(/live stream/);
+    const tell = (onBackup?: boolean) => {
+      act(() => {
+        FakeRealtimeConnection.last?.options.onStatus?.({
+          slug: SLUG,
+          status: "LIVE",
+          onHold: false,
+          ...(onBackup !== undefined && { onBackup }),
+        });
+      });
+    };
+
+    // An older API says nothing of it: nothing to reload for.
+    tell();
+    tell(false);
+    expect(router.refresh).not.toHaveBeenCalled();
+
+    tell(true);
+
+    await vi.waitFor(() => {
+      expect(router.refresh).toHaveBeenCalledOnce();
+    });
+    // The picture stays until the backup's address comes.
+    expect(screen.getByLabelText(/live stream/)).toBeInTheDocument();
+  });
+
+  it("reloads for the stream when it is changed while live, and only then", async () => {
+    serveRoom();
+    renderScreen(
+      <WatchRoom
+        info={info({
+          status: "LIVE",
+          streamUrl: "https://stream.example.com/x.m3u8",
+          streamKey: "aaaaaaaaaaaaaaaa",
+        })}
+      />,
+    );
+    await screen.findByLabelText(/live stream/);
+    const tell = (streamKey?: string | null) => {
+      act(() => {
+        FakeRealtimeConnection.last?.options.onStatus?.({
+          slug: SLUG,
+          status: "LIVE",
+          onHold: false,
+          onBackup: false,
+          ...(streamKey !== undefined && { streamKey }),
+        });
+      });
+    };
+
+    // The same stream, or an older API that says nothing of it.
+    tell("aaaaaaaaaaaaaaaa");
+    tell();
+    expect(router.refresh).not.toHaveBeenCalled();
+
+    tell("bbbbbbbbbbbbbbbb");
 
     await vi.waitFor(() => {
       expect(router.refresh).toHaveBeenCalledOnce();

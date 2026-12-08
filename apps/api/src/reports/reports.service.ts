@@ -6,16 +6,20 @@ import type {
   OverviewQuery,
   WorkspaceOverview,
 } from "@goliveboard/contracts";
+import { z } from "zod";
 
 import type { Actor } from "../auth/actor.js";
 import { PRISMA } from "../database/prisma.js";
 import { Prisma, type PrismaClient } from "../generated/prisma/client.js";
 import { CLOCK, type Clock } from "../shared/clock.js";
 import { DomainError } from "../shared/domain/domain-error.js";
+import { backupPeriods } from "./domain/backup-periods.js";
 import { overviewSpan, summariseOverview } from "./domain/overview.js";
 import { recordReport, StoredReport } from "./report-store.js";
 
 const MINUTE_MS = 60_000;
+/** What an audit entry of a move between streams says of who made it. */
+const Automatic = z.object({ automatic: z.boolean() });
 
 /**
  * The post-event report (FR-RC-3). The audience figures were fixed when
@@ -55,33 +59,49 @@ export class ReportsService {
       event.completedAt !== null || event.status === "COMPLETED",
     );
     const audience = StoredReport.parse(stored.data);
-    const [registered, verified, asked, answered, messages, incidents, polls] =
-      await Promise.all([
-        this.prisma.attendee.count({ where: { eventId } }),
-        this.prisma.attendee.count({
-          where: { eventId, verifiedAt: { not: null } },
-        }),
-        this.prisma.question.count({ where: { eventId } }),
-        this.prisma.question.count({ where: { eventId, status: "ANSWERED" } }),
-        this.prisma.$queryRaw<{ minute: Date; messages: number }[]>`
+    const [
+      registered,
+      verified,
+      asked,
+      answered,
+      messages,
+      incidents,
+      polls,
+      moves,
+    ] = await Promise.all([
+      this.prisma.attendee.count({ where: { eventId } }),
+      this.prisma.attendee.count({
+        where: { eventId, verifiedAt: { not: null } },
+      }),
+      this.prisma.question.count({ where: { eventId } }),
+      this.prisma.question.count({ where: { eventId, status: "ANSWERED" } }),
+      this.prisma.$queryRaw<{ minute: Date; messages: number }[]>`
           SELECT date_trunc('minute', created_at) AS minute,
                  count(*)::int AS messages
           FROM chat_messages WHERE event_id = ${eventId}::uuid
           GROUP BY 1`,
-        this.incidents(eventId),
-        this.prisma.poll.findMany({
-          where: { eventId, status: "CLOSED" },
-          orderBy: [{ openedAt: "asc" }, { id: "asc" }],
-          select: {
-            id: true,
-            question: true,
-            options: {
-              select: { label: true, voteCount: true },
-              orderBy: { position: "asc" },
-            },
+      this.incidents(eventId),
+      this.prisma.poll.findMany({
+        where: { eventId, status: "CLOSED" },
+        orderBy: [{ openedAt: "asc" }, { id: "asc" }],
+        select: {
+          id: true,
+          question: true,
+          options: {
+            select: { label: true, voteCount: true },
+            orderBy: { position: "asc" },
           },
-        }),
-      ]);
+        },
+      }),
+      this.prisma.auditEntry.findMany({
+        where: {
+          eventId,
+          action: { in: ["event.backup_started", "event.backup_ended"] },
+        },
+        select: { action: true, createdAt: true, after: true },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      }),
+    ]);
     const perMinute = new Map(
       messages.map(({ minute, messages: count }) => [minute.getTime(), count]),
     );
@@ -117,6 +137,14 @@ export class ReportsService {
         }),
       },
       incidents,
+      backupPeriods: backupPeriods(
+        moves.map((entry) => ({
+          toBackup: entry.action === "event.backup_started",
+          at: entry.createdAt,
+          automatic: Automatic.safeParse(entry.after).data?.automatic ?? false,
+        })),
+        event.completedAt ?? stored.generatedAt,
+      ),
       questions: { asked, answered },
       chat: {
         messages: messages.reduce((sum, { messages: count }) => sum + count, 0),

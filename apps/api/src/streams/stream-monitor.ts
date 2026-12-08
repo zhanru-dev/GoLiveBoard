@@ -19,6 +19,9 @@ import {
   type IncidentChange,
 } from "./domain/incident-rule.js";
 import { judgePlaylist } from "./domain/playlist-verdict.js";
+import { movesToBackup } from "../live/domain/backup.js";
+import { RealtimeSignals } from "../live/realtime-signals.js";
+import { moveToBackupAutomatically } from "./backup-move.js";
 import { probeStream } from "./stream-probe.js";
 import { describeSpan, inSpan } from "../observability/spans.js";
 import { countStreamCheck } from "../observability/metrics.js";
@@ -43,6 +46,7 @@ export class StreamMonitor {
     @Inject(PRISMA) private readonly prisma: PrismaClient,
     @Inject(CLOCK) private readonly clock: Clock,
     private readonly http: SafeHttpClient,
+    private readonly signals: RealtimeSignals,
     @InjectPinoLogger(StreamMonitor.name) private readonly logger: PinoLogger,
   ) {}
 
@@ -92,6 +96,8 @@ export class StreamMonitor {
     const latencyMs = Math.round(performance.now() - started);
     const checkedAt = this.clock.now();
     let healthy = result.ok;
+    // Set in the transaction, read after it (an object: a closure's write).
+    const backup = { moved: false };
 
     const outcome = await this.prisma.$transaction(async (tx) => {
       // The event's row lock, the one transitions take (lockEvent). A check
@@ -143,15 +149,46 @@ export class StreamMonitor {
       if (count === 0) {
         return SKIPPED;
       }
-      return {
-        recorded: true,
-        // After the end a stream that stops is what should happen: the
-        // checks only say whether it did (stream-after-end.ts).
-        incident:
-          locked.status === "COMPLETED" || role === "BACKUP"
-            ? "NONE"
-            : await this.updateIncident(tx, eventId, url, checkedAt),
-      };
+      // After the end a stream that stops is what should happen: the
+      // checks only say whether it did (stream-after-end.ts).
+      const incident =
+        locked.status === "COMPLETED" || role === "BACKUP"
+          ? "NONE"
+          : await this.updateIncident(tx, eventId, url, checkedAt);
+      // FR-ST-5: a check of the main stream failed; attendees move to a
+      // backup that plays, at once, under the same lock. Not waiting for
+      // the incident (a second failed check, 30 s later): a move only
+      // interrupts the picture briefly, and the backup is the same
+      // broadcast, so a needless one costs little; the incident pages
+      // people, and still waits (decided with the owner, 8 December 2026).
+      if (role === "MAIN" && !healthy) {
+        const latestBackupCheck =
+          locked.backupStreamUrl === null
+            ? null
+            : await tx.streamCheck.findFirst({
+                where: { eventId, role: "BACKUP", url: locked.backupStreamUrl },
+                orderBy: [{ checkedAt: "desc" }, { id: "desc" }],
+                select: { ok: true, checkedAt: true },
+              });
+        if (
+          movesToBackup({
+            status: locked.status,
+            onBackupSince: locked.onBackupSince,
+            backupStreamUrl: locked.backupStreamUrl,
+            latestBackupCheck,
+            now: checkedAt,
+          })
+        ) {
+          await moveToBackupAutomatically(
+            tx,
+            this.signals,
+            { id: eventId, slug: locked.slug, workspaceId: locked.workspaceId },
+            checkedAt,
+          );
+          backup.moved = true;
+        }
+      }
+      return { recorded: true, incident };
     });
     describeSpan({
       "goliveboard.stream.role": role,
@@ -162,6 +199,12 @@ export class StreamMonitor {
     // about what attendees watch (docs/runbooks/stream-false-outages.md).
     if (role === "MAIN") {
       countStreamCheck(eventId, healthy);
+    }
+    if (backup.moved) {
+      this.logger.info(
+        { eventId },
+        "Main stream down: attendees moved to the backup stream",
+      );
     }
     if (outcome.incident !== "NONE") {
       this.logger.info(

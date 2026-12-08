@@ -17,13 +17,19 @@ import { lockWritableEvent } from "../events/event-lock.queries.js";
 import { APP_CONFIG, type AppConfig } from "../config/app-config.js";
 import { assertDemoStream } from "../demo/demo-workspace.js";
 import { EventsService } from "../events/events.service.js";
-import type { Prisma, PrismaClient } from "../generated/prisma/client.js";
+import type {
+  Prisma,
+  PrismaClient,
+  StreamRole,
+} from "../generated/prisma/client.js";
 import { decodeCursor, encodeCursor } from "../http/cursor.js";
 import { SafeHttpClient, SafeHttpError } from "../net/safe-http.js";
 import { writeOutbox } from "../outbox/outbox.js";
 import { RATE_LIMITS, RateLimiter } from "../rate-limit/rate-limiter.js";
 import { CLOCK, type Clock } from "../shared/clock.js";
 import { DomainError } from "../shared/domain/domain-error.js";
+import { isOnBackup, watchedStreamUrl } from "../live/domain/backup.js";
+import { RealtimeSignals } from "../live/realtime-signals.js";
 import { afterEndState } from "./domain/after-end.js";
 import { AFTER_END_MS } from "./domain/stream-schedule.js";
 
@@ -39,6 +45,7 @@ export class StreamsService {
     private readonly events: EventsService,
     private readonly rateLimiter: RateLimiter,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly signals: RealtimeSignals,
   ) {}
 
   /**
@@ -70,7 +77,14 @@ export class StreamsService {
       await lockWritableEvent(tx, actor.workspaceId, eventId);
       const before = await tx.event.findUniqueOrThrow({
         where: { id: eventId },
-        select: { streamUrl: true, backupStreamUrl: true },
+        select: {
+          slug: true,
+          status: true,
+          streamUrl: true,
+          backupStreamUrl: true,
+          onHoldSince: true,
+          onBackupSince: true,
+        },
       });
       const backup =
         backupUrl === undefined ? before.backupStreamUrl : backupUrl;
@@ -92,6 +106,8 @@ export class StreamsService {
         data: {
           streamUrl: url,
           backupStreamUrl: backup,
+          // Without a backup, attendees cannot be on it (FR-ST-5).
+          ...(backup === null && { onBackupSince: null }),
           version: { increment: 1 },
           updatedAt: now,
         },
@@ -111,6 +127,36 @@ export class StreamsService {
           backupStreamUrl: auditableUrl(backup),
         },
       });
+      // FR-ST-5: a backup taken away while attendees watch it moves them
+      // back to the main stream: a move like the team's, in the timeline
+      // and the report (their pages are told below).
+      if (backup === null && isOnBackup(before)) {
+        await recordAudit(tx, actor, {
+          action: "event.backup_ended",
+          targetType: "event",
+          targetId: eventId,
+          eventId,
+          before: { onBackup: true },
+          after: { onBackup: false, automatic: false },
+        });
+      }
+      // While live, attendees' pages are told when the stream they are given
+      // changes (the main one, or the backup while they watch it), and fetch
+      // it without a reload; one they are not given changes nothing for them.
+      const after = {
+        ...before,
+        streamUrl: url,
+        backupStreamUrl: backup,
+        onBackupSince: backup === null ? null : before.onBackupSince,
+      };
+      if (watchedStreamUrl(after) !== watchedStreamUrl(before)) {
+        await this.signals.statusChanged(
+          tx,
+          eventId,
+          before.slug,
+          before.status,
+        );
+      }
       await this.requestCheckIn(tx, actor, eventId, now);
       return this.events.getWith(tx, actor, eventId);
     });
@@ -251,38 +297,56 @@ export class StreamsService {
 
   /**
    * #11: once the event has completed, whether its stream still runs at the
-   * provider, from the checks made since (afterEndState).
+   * provider, from the checks made since (afterEndState); and its backup's
+   * (FR-ST-5), each from its own checks.
    *
    * @throws DomainError NOT_FOUND for an event outside the workspace
    */
   async afterEnd(actor: Actor, eventId: string): Promise<StreamAfterEnd> {
     const event = await this.prisma.event.findFirst({
       where: { id: eventId, workspaceId: actor.workspaceId },
-      select: { status: true, completedAt: true, streamUrl: true },
+      select: {
+        status: true,
+        completedAt: true,
+        streamUrl: true,
+        backupStreamUrl: true,
+      },
     });
     if (event === null) {
       throw new DomainError("NOT_FOUND");
     }
-    const { completedAt, streamUrl: url } = event;
+    const { completedAt, streamUrl: url, backupStreamUrl } = event;
     if (event.status !== "COMPLETED" || completedAt === null || url === null) {
-      return { state: "NONE", url, checkedAt: null, checkingUntil: null };
+      return {
+        state: "NONE",
+        url,
+        checkedAt: null,
+        checkingUntil: null,
+        backup: null,
+      };
     }
     const checkingUntil = new Date(completedAt.getTime() + AFTER_END_MS);
-    const latest = await this.prisma.streamCheck.findFirst({
-      where: { eventId, role: "MAIN", url, checkedAt: { gt: completedAt } },
-      orderBy: [{ checkedAt: "desc" }, { id: "desc" }],
-      select: { ok: true, playlist: true, checkedAt: true },
-    });
+    const now = this.clock.now();
+    const judge = async (role: StreamRole, checked: string) => {
+      const latest = await this.prisma.streamCheck.findFirst({
+        where: { eventId, role, url: checked, checkedAt: { gt: completedAt } },
+        orderBy: [{ checkedAt: "desc" }, { id: "desc" }],
+        select: { ok: true, playlist: true, checkedAt: true },
+      });
+      return {
+        state: afterEndState(completedAt, checkingUntil, latest, now),
+        url: checked,
+        checkedAt: latest?.checkedAt.toISOString() ?? null,
+      };
+    };
+    const [main, backup] = await Promise.all([
+      judge("MAIN", url),
+      backupStreamUrl === null ? null : judge("BACKUP", backupStreamUrl),
+    ]);
     return {
-      state: afterEndState(
-        completedAt,
-        checkingUntil,
-        latest,
-        this.clock.now(),
-      ),
-      url,
-      checkedAt: latest?.checkedAt.toISOString() ?? null,
+      ...main,
       checkingUntil: checkingUntil.toISOString(),
+      backup,
     };
   }
 

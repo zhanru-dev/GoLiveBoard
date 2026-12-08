@@ -42,6 +42,13 @@ const report = (title: string): EventReport => ({
       resolvedAt: null,
     },
   ],
+  backupPeriods: [
+    {
+      from: "2026-12-01T17:00:50.000Z",
+      to: "2026-12-01T17:02:00.000Z",
+      automatic: true,
+    },
+  ],
   questions: { asked: 4, answered: 1 },
   chat: { messages: 2 },
   polls: [
@@ -58,7 +65,7 @@ const report = (title: string): EventReport => ({
 });
 
 describe("reportCsv", () => {
-  it("writes the figures, the minutes, the incidents and the polls as four tables", () => {
+  it("writes the figures, the minutes, the incidents, the polls and the backup stream's periods as five tables", () => {
     expect(reportCsv(report("Launch")).split("\r\n")).toEqual([
       "metric,value",
       "event,Launch",
@@ -86,6 +93,9 @@ describe("reportCsv", () => {
       "poll,question,option,votes",
       "0193f2a4-0000-7000-8000-0000000000bb,Which demo next?,Dashboards,2",
       "0193f2a4-0000-7000-8000-0000000000bb,Which demo next?,'=Webhooks,1",
+      "",
+      "backup_from,backup_to,moved",
+      "2026-12-01T17:00:50.000Z,2026-12-01T17:02:00.000Z,automatically",
       "",
     ]);
   });

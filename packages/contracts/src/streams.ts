@@ -55,14 +55,35 @@ export const StreamCheckPage = pageOf(StreamCheck);
  * whether its stream is still running at the provider, which may still be
  * billing for it. Checked for 30 minutes after the end.
  */
+export const StreamAfterEndState = z.enum([
+  "NONE",
+  "CHECKING",
+  "STILL_LIVE",
+  "STOPPED",
+]);
+export type StreamAfterEndState = z.infer<typeof StreamAfterEndState>;
+
 export const StreamAfterEnd = z.object({
-  state: z.enum(["NONE", "CHECKING", "STILL_LIVE", "STOPPED"]),
+  state: StreamAfterEndState,
   /** The stream checked, to name its provider and where to stop it. */
   url: z.string().nullable(),
   /** The latest check since the event completed. */
   checkedAt: z.iso.datetime().nullable(),
   /** Until when the stream is checked after the end. */
   checkingUntil: z.iso.datetime().nullable(),
+  /**
+   * FR-ST-5: the backup stream, judged the same way, if the completed event
+   * has one: its encoder runs, and its provider may bill, on its own. Left
+   * out by older APIs.
+   */
+  backup: z
+    .object({
+      state: StreamAfterEndState,
+      url: z.string(),
+      checkedAt: z.iso.datetime().nullable(),
+    })
+    .nullable()
+    .default(null),
 });
 export type StreamAfterEnd = z.infer<typeof StreamAfterEnd>;
 export type StreamCheckPage = z.infer<typeof StreamCheckPage>;

@@ -199,6 +199,7 @@ erDiagram
     bigint questionsSequence
     boolean questionsPreModerated
     timestamptz onHoldSince
+    timestamptz onBackupSince
     timestamptz createdAt
     timestamptz updatedAt
   }

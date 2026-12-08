@@ -38,7 +38,10 @@ export function MoveButton({
         disabled={move.isPending}
         note={
           to === "COMPLETED" ? (
-            <StopStreamNote streamUrl={event.streamUrl} />
+            <StopStreamNote
+              streamUrl={event.streamUrl}
+              backupStreamUrl={event.backupStreamUrl}
+            />
           ) : undefined
         }
         onConfirm={() => {

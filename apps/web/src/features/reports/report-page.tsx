@@ -196,16 +196,23 @@ function Report({
         <h2 id="incidents-heading" className="text-lg font-semibold">
           Incidents
         </h2>
-        {incidents.length === 0 ? (
+        {incidents.length === 0 && report.backupPeriods.length === 0 ? (
           <p className="text-muted-foreground">None.</p>
         ) : (
           <ul className="grid gap-1">
-            {incidents.map((incident) => (
-              <li key={incident.id}>
-                Stream down from {timeInZone(incident.openedAt, zone)}{" "}
-                {incident.resolvedAt === null
-                  ? "until the end"
-                  : `to ${timeInZone(incident.resolvedAt, zone)}`}
+            {streamHistory(report).map((line) => (
+              <li key={line.key}>
+                {line.kind === "INCIDENT"
+                  ? `Stream down from ${timeInZone(line.from, zone)} ${
+                      line.to === null
+                        ? "until the end"
+                        : `to ${timeInZone(line.to, zone)}`
+                    }`
+                  : `Attendees watched the backup stream from ${timeInZone(line.from, zone)} to ${timeInZone(line.to, zone)} (${
+                      line.automatic
+                        ? "moved automatically"
+                        : "moved by the team"
+                    })`}
               </li>
             ))}
           </ul>
@@ -241,4 +248,41 @@ function Report({
       </p>
     </>
   );
+}
+
+type HistoryLine =
+  | {
+      kind: "INCIDENT";
+      key: string;
+      from: string;
+      to: string | null;
+    }
+  | {
+      kind: "BACKUP";
+      key: string;
+      from: string;
+      to: string;
+      automatic: boolean;
+    };
+
+/**
+ * The stream's incidents and, FR-ST-5, when attendees watched the backup
+ * instead, in the order they began: what the outages meant for attendees.
+ */
+function streamHistory(report: EventReport): HistoryLine[] {
+  return [
+    ...report.incidents.map((incident): HistoryLine => ({
+      kind: "INCIDENT",
+      key: incident.id,
+      from: incident.openedAt,
+      to: incident.resolvedAt,
+    })),
+    ...report.backupPeriods.map((period): HistoryLine => ({
+      kind: "BACKUP",
+      key: `backup-${period.from}`,
+      from: period.from,
+      to: period.to,
+      automatic: period.automatic,
+    })),
+  ].sort((a, b) => Date.parse(a.from) - Date.parse(b.from));
 }

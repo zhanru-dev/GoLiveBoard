@@ -241,6 +241,7 @@ function toldOf(snapshot: LiveOps): Told {
   return toldAfter({
     status: snapshot.event.status,
     onHold: snapshot.event.onHold,
+    onBackup: snapshot.event.onBackup,
     checkedAt: snapshot.stream?.checkedAt ?? null,
     backupCheckedAt: snapshot.backupStream?.checkedAt ?? null,
     // The snapshot lists open incidents; resolved ones are in its timeline.

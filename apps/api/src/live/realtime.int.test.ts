@@ -31,7 +31,7 @@ import { cookieHeader, setCookies } from "../testing/cookies.js";
 import { createTestDatabase, type TestDatabase } from "../testing/database.js";
 import { memberOf, prepareForLaunch } from "../testing/events.js";
 import { CapturingMailer } from "../testing/fakes.js";
-import { listen, RealtimeClient } from "../testing/realtime.js";
+import { listen, RealtimeClient, streamKey } from "../testing/realtime.js";
 import {
   type SilentServer,
   startSilentServer,
@@ -626,7 +626,13 @@ describe(
 
         await expectEnded(live, "ACCESS_REVOKED");
         expect(live.statusChanges).toEqual([
-          { slug: event.slug, status: "CANCELLED", onHold: false },
+          {
+            slug: event.slug,
+            status: "CANCELLED",
+            onHold: false,
+            onBackup: false,
+            streamKey: null,
+          },
         ]);
       });
 
@@ -652,6 +658,8 @@ describe(
           slug: event.slug,
           status: "CANCELLED",
           onHold: false,
+          onBackup: false,
+          streamKey: null,
         });
       });
 
@@ -856,7 +864,14 @@ describe(
 
       await expect
         .poll(() => live.statusChanges.at(-1), { timeout: REVOCATION_MS })
-        .toEqual({ slug: event.slug, status: "LIVE", onHold: false });
+        .toEqual({
+          slug: event.slug,
+          status: "LIVE",
+          onHold: false,
+          onBackup: false,
+          // The stream prepareForLaunch set.
+          streamKey: streamKey("https://stream.example.com/index.m3u8"),
+        });
       // Only the current status is ever announced (READY is UPCOMING).
       expect(
         live.statusChanges.every(({ status }) =>
@@ -1253,7 +1268,13 @@ describe(
           await expect
             .poll(() => live.statusChanges, { timeout: REVOCATION_MS })
             .toEqual([
-              { slug: event.slug, status: "CANCELLED", onHold: false },
+              {
+                slug: event.slug,
+                status: "CANCELLED",
+                onHold: false,
+                onBackup: false,
+                streamKey: null,
+              },
             ]);
         } finally {
           join.release();

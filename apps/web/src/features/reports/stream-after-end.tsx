@@ -16,8 +16,9 @@ export const AFTER_END_POLL_MS = 30_000;
 /**
  * #11 (the owner's walkthrough, December 2026): after the event, whether
  * the stream still runs at the provider, which may still be billing, with
- * where to stop it; and, once it has stopped, that it has. Followed while
- * the stream is checked after the end.
+ * where to stop it; and, once it has stopped, that it has. The same for its
+ * backup stream (FR-ST-5), whose encoder runs on its own. Followed while
+ * either is checked after the end.
  */
 export function StreamAfterEndNotice({
   eventId,
@@ -33,8 +34,10 @@ export function StreamAfterEndNotice({
         signal,
       }),
     refetchInterval: (query) => {
-      const state = query.state.data?.state;
-      return state === "CHECKING" || state === "STILL_LIVE"
+      const data = query.state.data;
+      return [data?.state, data?.backup?.state].some(
+        (state) => state === "CHECKING" || state === "STILL_LIVE",
+      )
         ? AFTER_END_POLL_MS
         : false;
     },
@@ -43,12 +46,33 @@ export function StreamAfterEndNotice({
   if (data === undefined) {
     return null;
   }
-  const provider = streamProvider(data.url)?.name ?? "your streaming provider";
+  return (
+    <>
+      <StreamState stream={data} zone={zone} />
+      {data.backup === null ? null : (
+        <StreamState stream={data.backup} zone={zone} backup />
+      )}
+    </>
+  );
+}
+
+/** One stream after the end: still live, with where to stop it, or stopped. */
+function StreamState({
+  stream,
+  zone,
+  backup = false,
+}: Readonly<{
+  stream: Pick<StreamAfterEnd, "state" | "url" | "checkedAt">;
+  zone: string;
+  backup?: boolean;
+}>) {
+  const provider =
+    streamProvider(stream.url)?.name ?? "your streaming provider";
   const at =
-    data.checkedAt === null
+    stream.checkedAt === null
       ? ""
-      : ` (checked at ${timeInZone(data.checkedAt, zone)})`;
-  switch (data.state) {
+      : ` (checked at ${timeInZone(stream.checkedAt, zone)})`;
+  switch (stream.state) {
     case "STILL_LIVE":
       return (
         <div
@@ -56,14 +80,15 @@ export function StreamAfterEndNotice({
           className="grid gap-2 rounded-lg bg-warning-soft px-4 py-3 text-sm text-warning"
         >
           <p className="font-medium">
-            Your stream is still live at {provider}
+            Your {backup ? "backup stream" : "stream"} is still live at{" "}
+            {provider}
             {at}.
           </p>
           <p>
-            Attendees no longer see it, but your encoder is still sending it,
-            and {provider} may still be billing for it.
+            Attendees no longer see it, but {backup ? "its" : "your"} encoder is
+            still sending it, and {provider} may still be billing for it.
           </p>
-          <StopStreamLink streamUrl={data.url} />
+          <StopStreamLink streamUrl={stream.url} backup={backup} />
         </div>
       );
     case "STOPPED":
@@ -73,7 +98,7 @@ export function StreamAfterEndNotice({
           className="flex items-center gap-2 text-sm text-muted-foreground"
         >
           <CircleCheck aria-hidden="true" className="size-4 text-success" />
-          The stream has stopped at {provider}
+          The {backup ? "backup stream" : "stream"} has stopped at {provider}
           {at}.
         </p>
       );

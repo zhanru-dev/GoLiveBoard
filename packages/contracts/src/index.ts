@@ -119,6 +119,7 @@ export {
   SetStreamRequest,
   StreamCheck,
   StreamAfterEnd,
+  StreamAfterEndState,
   StreamCheckPage,
   StreamUrl,
 } from "./streams.js";
@@ -165,12 +166,14 @@ export {
   TriageSuggestions,
 } from "./triage.js";
 export {
+  BackupState,
   HoldState,
   LiveOps,
   LiveOpsAudience,
   LiveOpsMoment,
   LiveOpsRates,
   LiveOpsStreamStatus,
+  PutBackupRequest,
   PutHoldRequest,
 } from "./live-ops.js";
 export {

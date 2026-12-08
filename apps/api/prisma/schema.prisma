@@ -290,6 +290,10 @@ model Event {
   /// A second playback URL, of a backup stream the customer runs (FR-ST-5):
   /// checked like the main one, and watched instead of it while it is down.
   backupStreamUrl        String?     @map("backup_stream_url")
+  /// FR-ST-5: while the event is live, attendees watch the backup stream
+  /// since then (moved automatically when the main stream went down, or by
+  /// the team), until the team moves them back.
+  onBackupSince          DateTime?   @map("on_backup_since") @db.Timestamptz(3)
   /// When staff last asked for a stream check (saving the URL, or "Check
   /// now"): until a check lands after it, Launch Control says it is
   /// checking. Not a change to the event, so it leaves `version` alone.

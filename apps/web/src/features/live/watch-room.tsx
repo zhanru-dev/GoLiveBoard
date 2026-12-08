@@ -45,10 +45,12 @@ const STATE_NOTES: Partial<Record<ConnectionState, string>> = {
 export function WatchRoom({ info }: Readonly<{ info: WatchInfo }>) {
   const { slug } = info;
   const router = useRouter();
-  const { connection, state, status, onHold, joined } = useLiveConnection(
-    slug,
-    { initialStatus: info.status, initialOnHold: info.onHold },
-  );
+  const { connection, state, status, onHold, onBackup, streamKey, joined } =
+    useLiveConnection(slug, {
+      initialStatus: info.status,
+      initialOnHold: info.onHold,
+      initialOnBackup: info.onBackup,
+    });
   const current = status ?? info.status;
   // On hold (FR-RN-9), the picture goes at once, before the page reloads.
   const held = onHold ?? info.onHold;
@@ -96,11 +98,26 @@ export function WatchRoom({ info }: Readonly<{ info: WatchInfo }>) {
   useEffect(() => {
     if (
       (status !== undefined && status !== info.status) ||
-      (onHold !== undefined && onHold !== info.onHold)
+      (onHold !== undefined && onHold !== info.onHold) ||
+      // FR-ST-5: moved to the backup stream or back: the page brings the
+      // other stream's address.
+      (onBackup !== undefined && onBackup !== info.onBackup) ||
+      // A stream changed while live: the page brings its address.
+      (streamKey !== undefined && streamKey !== info.streamKey)
     ) {
       router.refresh();
     }
-  }, [status, onHold, info.status, info.onHold, router]);
+  }, [
+    status,
+    onHold,
+    onBackup,
+    streamKey,
+    info.status,
+    info.onHold,
+    info.onBackup,
+    info.streamKey,
+    router,
+  ]);
 
   // Refused: the event may have changed before this page joined it (and
   // so before it could hear about the change). The server decides what the
