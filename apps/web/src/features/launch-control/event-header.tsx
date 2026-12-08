@@ -38,6 +38,12 @@ export interface OtherMove {
 
 const IRREVERSIBLE = "This cannot be undone.";
 
+/** Completing before the end time, from here or the operations room. */
+export const COMPLETE_EARLY = {
+  label: "Complete event early",
+  confirm: `It has not reached its end time. ${IRREVERSIBLE}`,
+} as const;
+
 /**
  * The moves offered besides the current task's (independent review,
  * December 2026: the header offered every lawful move, so it could offer
@@ -73,15 +79,7 @@ export function otherMoves(
             ]
           : [];
       case "COMPLETED":
-        return task?.kind === "RUN_LIVE"
-          ? [
-              {
-                to,
-                label: "Complete event early",
-                confirm: `It has not reached its end time. ${IRREVERSIBLE}`,
-              },
-            ]
-          : [];
+        return task?.kind === "RUN_LIVE" ? [{ to, ...COMPLETE_EARLY }] : [];
       case "READY":
         return [];
       default:

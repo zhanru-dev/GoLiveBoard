@@ -2600,3 +2600,85 @@ describe("a backup stream (FR-ST-5)", () => {
     });
   });
 });
+
+describe("sharing the attendees' link (the owner's newcomer test, 8 December 2026)", () => {
+  const RUN_LIVE = aReadiness({
+    steps: [],
+    task: {
+      kind: "RUN_LIVE",
+      title: "Run the event from the operations room",
+      reason: "",
+      outcome: "",
+      canAct: true,
+      section: null,
+      waiting: null,
+    },
+  });
+
+  it("gives the link in full once the event is live, one click from the clipboard", async () => {
+    serveEvent(
+      anEvent({ status: "LIVE", allowedTransitions: ["COMPLETED"] }),
+      RUN_LIVE,
+    );
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+    renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+
+    const share = await screen.findByRole("region", {
+      name: "Share with attendees",
+    });
+    const link = `${window.location.origin}/e/${anEvent().slug}`;
+    expect(
+      within(share).getByRole("textbox", { name: "The attendees' link" }),
+    ).toHaveValue(link);
+    expect(share).toHaveTextContent(
+      "Attendees open it, register with their name and email, confirm the email we send them, then watch.",
+    );
+    await userEvent.click(
+      within(share).getByRole("button", { name: "Copy link" }),
+    );
+    expect(writeText).toHaveBeenCalledWith(link);
+  });
+
+  it("says who can register, and where to invite them", async () => {
+    serveEvent(anEvent({ status: "READY" }), aReadiness({ steps: [] }));
+    server.use(
+      http.get(`*/api/v1/events/${EVENT_ID}/access-policy`, () =>
+        HttpResponse.json({
+          mode: "INVITE_ONLY",
+          allowedDomains: [],
+          privacyNoticeVersion: "2026-11",
+          version: 1,
+          updatedAt: "2026-12-01T12:00:00.000Z",
+        }),
+      ),
+    );
+    renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+
+    const share = await screen.findByRole("region", {
+      name: "Share with attendees",
+    });
+    expect(
+      await within(share).findByText(/Only invited addresses can register/),
+    ).toBeVisible();
+    await userEvent.click(
+      within(share).getByRole("button", { name: "Audience" }),
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Audience" }),
+    ).toBeVisible();
+  });
+
+  it("is not offered before the event is ready", async () => {
+    serveEvent();
+    renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+
+    await screen.findByRole("region", { name: "What to do now" });
+    expect(
+      screen.queryByRole("region", { name: "Share with attendees" }),
+    ).toBeNull();
+  });
+});
