@@ -313,6 +313,42 @@ describe("the post-event report (FR-RC-3)", { timeout: 30_000 }, () => {
     );
   });
 
+  it("says when attendees watched the backup stream, the last time until the event completed (FR-ST-5)", async () => {
+    const client = api();
+    const owner = await client.newOwner();
+    const { eventId, startsAt } = await liveEvent(client, owner, "LIVE", 10);
+    const workspaceId = (await client.me(owner)).activeWorkspace.workspaceId;
+    const at = (minutes: number) =>
+      new Date(startsAt.getTime() + minutes * MINUTE_MS);
+    await database.query(
+      `INSERT INTO audit_entries (workspace_id, actor_kind, action, target_type, target_id, event_id, before, after, created_at)
+       VALUES ($1, 'SYSTEM', 'event.backup_started', 'event', $2, $2, '{"onBackup":false}', '{"onBackup":true,"automatic":true}', $3),
+              ($1, 'SYSTEM', 'event.backup_ended', 'event', $2, $2, '{"onBackup":true}', '{"onBackup":false,"automatic":false}', $4),
+              ($1, 'SYSTEM', 'event.backup_started', 'event', $2, $2, '{"onBackup":false}', '{"onBackup":true,"automatic":false}', $5)`,
+      [workspaceId, eventId, at(2), at(4), at(6)],
+    );
+    await transition(client, owner, eventId, "COMPLETED");
+    const [row] = await database.query<{ completed_at: Date }>(
+      "SELECT completed_at FROM events WHERE id = $1",
+      [eventId],
+    );
+
+    const { backupPeriods } = await report(client, owner, eventId);
+
+    expect(backupPeriods).toEqual([
+      {
+        from: at(2).toISOString(),
+        to: at(4).toISOString(),
+        automatic: true,
+      },
+      {
+        from: at(6).toISOString(),
+        to: row?.completed_at.toISOString(),
+        automatic: false,
+      },
+    ]);
+  });
+
   it("has no report for an event that never completed, archived or not", async () => {
     const client = api();
     const owner = await client.newOwner();
