@@ -85,6 +85,30 @@ describe("SesMailer", () => {
     expect(raw).toContain("Subject: Confirm your registration");
   });
 
+  it("tags each message so SES's reports find who it was for (FR-AD-7)", async () => {
+    const client = fakeSes(() => Promise.resolve({ MessageId: "ses-2" }));
+    const mailer = new SesMailer(
+      { region: "eu-west-2", from: "a@b.example", configurationSet: "set" },
+      client as never,
+    );
+
+    await mailer.send({
+      to: "ada@example.com",
+      subject: "Reminder",
+      text: "Soon.",
+      tags: { attendee: "0195f0a0-0000-7000-8000-0000000000a1" },
+    });
+    await mailer.send({ to: "grace@example.com", subject: "S", text: "T" });
+
+    expect(client.send.mock.calls[0]?.[0].input.EmailTags).toEqual([
+      { Name: "attendee", Value: "0195f0a0-0000-7000-8000-0000000000a1" },
+    ]);
+    // None at all rather than an empty list.
+    expect(client.send.mock.calls[1]?.[0].input).not.toHaveProperty(
+      "EmailTags",
+    );
+  });
+
   it("keeps the recipient out of what a refused message throws", async () => {
     const refusal = Object.assign(
       new Error(

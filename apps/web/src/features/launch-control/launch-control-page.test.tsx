@@ -1268,6 +1268,60 @@ describe("LaunchControlPage", () => {
       verifiedAt: "2026-11-10T09:05:00.000Z",
     };
 
+    it("says under each address whether the latest email arrived (FR-AD-7)", async () => {
+      serveEvent();
+      server.use(
+        http.get(`*/api/v1/events/${EVENT_ID}/attendees`, () =>
+          HttpResponse.json({
+            items: [
+              {
+                ...ATTENDEE,
+                emailDelivery: {
+                  status: "DELIVERED",
+                  at: "2026-11-10T09:00:03.000Z",
+                  reason: null,
+                },
+              },
+              {
+                ...ATTENDEE,
+                id: "0195f0a0-0000-7000-8000-0000000000b2",
+                name: "Ada Lovelace",
+                email: "ada@school.example",
+                status: "PENDING",
+                verifiedAt: null,
+                emailDelivery: {
+                  status: "BOUNCED",
+                  at: "2026-11-10T09:00:04.000Z",
+                  reason: "SUPPRESSED",
+                },
+              },
+              {
+                ...ATTENDEE,
+                id: "0195f0a0-0000-7000-8000-0000000000b3",
+                name: "Alan Turing",
+                email: "alan@example.com",
+              },
+            ],
+            nextCursor: null,
+          }),
+        ),
+      );
+      renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+      await openSettings();
+
+      const audience = await screen.findByRole("region", { name: "Audience" });
+      const row = async (name: string) =>
+        (await within(audience).findByText(name)).closest("tr") as HTMLElement;
+      expect(await row("Grace Hopper")).toHaveTextContent(
+        "Email delivered to their mail server",
+      );
+      expect(await row("Ada Lovelace")).toHaveTextContent(
+        "Email bounced: an earlier email to this address bounced or was marked as spam, so none is sent now. Ask them to register with another address.",
+      );
+      // Before any email, or from an older server: nothing to say.
+      expect(await row("Alan Turing")).not.toHaveTextContent(/Email/);
+    });
+
     it("lists who registered and revokes after the Manager confirms", async () => {
       serveEvent();
       const revoked: string[] = [];

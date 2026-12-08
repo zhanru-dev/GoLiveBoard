@@ -15,6 +15,7 @@ import {
 import { APP_CONFIG, type AppConfig } from "../config/app-config.js";
 import { TRIAGE_MODEL, type TriageModel } from "../triage/triage-model.js";
 import { Mailer } from "../mail/mailer.js";
+import { SnsPeer } from "../mail/sns-peer.js";
 import {
   ObjectStorage,
   type StorageTimeouts,
@@ -49,6 +50,8 @@ export interface TestAppOptions {
   readonly replace?: readonly (readonly [Type, Type])[];
   /** The AI triage model, in place of the one AI_PROVIDER names. */
   readonly triageModel?: TriageModel | null;
+  /** SNS and STS, for the SES event stream (FR-AD-7). */
+  readonly snsPeer?: SnsPeer;
 }
 
 class DiscardingMailer extends Mailer {
@@ -94,6 +97,9 @@ export async function createTestApp(
   }
   if (options.triageModel !== undefined) {
     builder.overrideProvider(TRIAGE_MODEL).useValue(options.triageModel);
+  }
+  if (options.snsPeer !== undefined) {
+    builder.overrideProvider(SnsPeer).useValue(options.snsPeer);
   }
   const { storageTimeouts } = options;
   if (storageTimeouts !== undefined) {

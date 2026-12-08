@@ -221,6 +221,17 @@ export const ROUTES: readonly RouteSpec[] = [
     body: BrowserTelemetryRequest,
     status: 204,
   },
+  {
+    method: "post",
+    path: "/email-events",
+    operationId: "receiveEmailEvent",
+    tag: "Audience",
+    summary: "Amazon SES's report on an email, as SNS posts it (FR-AD-7)",
+    description:
+      "For SNS only: an SNS message, posted as `text/plain`, with no session and no Origin. Accepted only when SNS signed it (signature version 2, a certificate from `sns.<region>.amazonaws.com`) for the topic `<configuration set>-events` in the server's own account; a subscription is confirmed through SNS's own link only. `403 FORBIDDEN` otherwise, `404` where mail does not go through SES.",
+    access: PUBLIC,
+    status: 204,
+  },
 
   // Authentication and the session
   {

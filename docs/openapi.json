@@ -15,6 +15,9 @@
       "name": "Health"
     },
     {
+      "name": "Audience"
+    },
+    {
       "name": "Auth"
     },
     {
@@ -31,9 +34,6 @@
     },
     {
       "name": "Stream"
-    },
-    {
-      "name": "Audience"
     },
     {
       "name": "Public"
@@ -149,6 +149,25 @@
             }
           }
         },
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/email-events": {
+      "post": {
+        "operationId": "receiveEmailEvent",
+        "tags": [
+          "Audience"
+        ],
+        "summary": "Amazon SES's report on an email, as SNS posts it (FR-AD-7)",
+        "description": "For SNS only: an SNS message, posted as `text/plain`, with no session and no Origin. Accepted only when SNS signed it (signature version 2, a certificate from `sns.<region>.amazonaws.com`) for the topic `<configuration set>-events` in the server's own account; a subscription is confirmed through SNS's own link only. `403 FORBIDDEN` otherwise, `404` where mail does not go through SES.\n\nNo session needed.",
+        "security": [],
         "responses": {
           "204": {
             "description": "Done"
@@ -5414,6 +5433,59 @@
                       "type": "null"
                     }
                   ]
+                },
+                "emailDelivery": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "SENT",
+                            "DELIVERED",
+                            "DELAYED",
+                            "BOUNCED",
+                            "COMPLAINED",
+                            "NOT_SENT"
+                          ]
+                        },
+                        "at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "reason": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "NO_SUCH_ADDRESS",
+                                "SUPPRESSED",
+                                "MAILBOX_FULL",
+                                "REJECTED_AS_UNWANTED",
+                                "TOO_LARGE",
+                                "UNSUBSCRIBED",
+                                "REFUSED"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "at",
+                        "reason"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [
@@ -5423,7 +5495,8 @@
                 "status",
                 "remindersOptIn",
                 "registeredAt",
-                "verifiedAt"
+                "verifiedAt",
+                "emailDelivery"
               ],
               "additionalProperties": false
             }
@@ -9525,6 +9598,59 @@
                 "type": "null"
               }
             ]
+          },
+          "emailDelivery": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "SENT",
+                      "DELIVERED",
+                      "DELAYED",
+                      "BOUNCED",
+                      "COMPLAINED",
+                      "NOT_SENT"
+                    ]
+                  },
+                  "at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "reason": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "NO_SUCH_ADDRESS",
+                          "SUPPRESSED",
+                          "MAILBOX_FULL",
+                          "REJECTED_AS_UNWANTED",
+                          "TOO_LARGE",
+                          "UNSUBSCRIBED",
+                          "REFUSED"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "status",
+                  "at",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -9534,7 +9660,8 @@
           "status",
           "remindersOptIn",
           "registeredAt",
-          "verifiedAt"
+          "verifiedAt",
+          "emailDelivery"
         ],
         "additionalProperties": false
       },

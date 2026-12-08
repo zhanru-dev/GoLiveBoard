@@ -103,6 +103,47 @@ export const AttendeeStatus = z.enum([
 export type AttendeeStatus = z.infer<typeof AttendeeStatus>;
 
 /**
+ * What became of the latest email to an attendee (FR-AD-7): handed to the
+ * mail service, accepted by their mail server, delayed, bounced, marked as
+ * spam, or refused before it left. Amazon SES reports the outcome; with SMTP
+ * (locally) an email is only ever sent or not sent.
+ */
+export const EmailDeliveryStatus = z.enum([
+  "SENT",
+  "DELIVERED",
+  "DELAYED",
+  "BOUNCED",
+  "COMPLAINED",
+  "NOT_SENT",
+]);
+export type EmailDeliveryStatus = z.infer<typeof EmailDeliveryStatus>;
+
+/** Why an email bounced, as an organiser can act on it. */
+export const EmailBounceReason = z.enum([
+  /** The address does not exist. */
+  "NO_SUCH_ADDRESS",
+  /** An earlier email to it bounced or was marked as spam: none is sent. */
+  "SUPPRESSED",
+  "MAILBOX_FULL",
+  /** The receiving server took it for unwanted mail. */
+  "REJECTED_AS_UNWANTED",
+  "TOO_LARGE",
+  "UNSUBSCRIBED",
+  /** The receiving server refused it, saying no more. */
+  "REFUSED",
+]);
+export type EmailBounceReason = z.infer<typeof EmailBounceReason>;
+
+export const EmailDelivery = z.object({
+  status: EmailDeliveryStatus,
+  /** When the mail service said so (or the email was sent). */
+  at: z.iso.datetime(),
+  /** Why it bounced; null otherwise. */
+  reason: EmailBounceReason.nullable(),
+});
+export type EmailDelivery = z.infer<typeof EmailDelivery>;
+
+/**
  * An attendee as staff see them (docs/04, section 3.4). Analysts see the
  * address masked; an erased attendee has no address at all.
  */
@@ -114,6 +155,8 @@ export const StaffAttendee = z.object({
   remindersOptIn: z.boolean(),
   registeredAt: z.iso.datetime(),
   verifiedAt: z.iso.datetime().nullable(),
+  /** The latest email's fate; null before any was sent, or once erased. */
+  emailDelivery: EmailDelivery.nullable().default(null),
 });
 export type StaffAttendee = z.infer<typeof StaffAttendee>;
 

@@ -21,3 +21,8 @@ output "mail_from_domain" {
 output "region" {
   value = data.aws_region.current.region
 }
+
+output "events_topic_arn" {
+  description = "Where SES publishes what became of each email (FR-AD-7)."
+  value       = aws_sns_topic.events.arn
+}

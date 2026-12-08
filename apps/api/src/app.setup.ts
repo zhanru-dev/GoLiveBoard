@@ -2,6 +2,7 @@ import type { NestApplicationOptions } from "@nestjs/common";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import type { NextFunction, Request, Response } from "express";
 import cookieParser from "cookie-parser";
+import { text } from "express";
 import helmet from "helmet";
 import { Logger } from "nestjs-pino";
 import type { HttpLogger } from "pino-http";
@@ -53,6 +54,12 @@ export function configureApp(app: NestExpressApplication): void {
   // API responses are personal or change constantly; no cache may keep them.
   app.use(noStore);
   app.use(cookieParser());
+  // SNS posts Amazon SES's reports as JSON labelled text/plain (FR-AD-7):
+  // read as text, there only, and checked by its signature.
+  app.use(
+    `/${API_PREFIX}/email-events`,
+    text({ type: () => true, limit: "300kb" }),
+  );
   app.useBodyParser("json", { limit: JSON_BODY_LIMIT });
   // Socket.IO on /realtime, beside the routes (docs/04, section 4).
   app.get(RealtimeGateway).attach(app.getHttpServer());
