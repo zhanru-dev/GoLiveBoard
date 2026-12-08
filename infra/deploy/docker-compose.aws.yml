@@ -175,7 +175,7 @@ services:
   # (the outbox, deliveries, reminders); the append-only file keeps queued
   # jobs across a restart all the same.
   valkey:
-    image: valkey/valkey:9.1.3-alpine
+    image: valkey/valkey:9.2.0-alpine
     # Full is an error, never an eviction: BullMQ's queues and the rate
     # limits must not lose keys quietly.
     command:
