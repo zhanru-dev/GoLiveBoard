@@ -81,6 +81,7 @@ const info = (changes: Partial<WatchInfo> = {}): WatchInfo => ({
   onHold: false,
   onBackup: false,
   streamUrl: null,
+  streamKey: null,
   liveSince: null,
   slate: {
     url: "https://assets.example.com/slate.png",
@@ -264,6 +265,42 @@ describe("WatchRoom (FR-RN-1)", () => {
     });
     // The picture stays until the backup's address comes.
     expect(screen.getByLabelText(/live stream/)).toBeInTheDocument();
+  });
+
+  it("reloads for the stream when it is changed while live, and only then", async () => {
+    serveRoom();
+    renderScreen(
+      <WatchRoom
+        info={info({
+          status: "LIVE",
+          streamUrl: "https://stream.example.com/x.m3u8",
+          streamKey: "aaaaaaaaaaaaaaaa",
+        })}
+      />,
+    );
+    await screen.findByLabelText(/live stream/);
+    const tell = (streamKey?: string | null) => {
+      act(() => {
+        FakeRealtimeConnection.last?.options.onStatus?.({
+          slug: SLUG,
+          status: "LIVE",
+          onHold: false,
+          onBackup: false,
+          ...(streamKey !== undefined && { streamKey }),
+        });
+      });
+    };
+
+    // The same stream, or an older API that says nothing of it.
+    tell("aaaaaaaaaaaaaaaa");
+    tell();
+    expect(router.refresh).not.toHaveBeenCalled();
+
+    tell("bbbbbbbbbbbbbbbb");
+
+    await vi.waitFor(() => {
+      expect(router.refresh).toHaveBeenCalledOnce();
+    });
   });
 
   it("plays a recording as if live from when the event went live (simulive, #12)", async () => {

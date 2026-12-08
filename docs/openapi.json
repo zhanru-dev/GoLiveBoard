@@ -10250,6 +10250,12 @@
               "null"
             ]
           },
+          "streamKey": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "liveSince": {
             "anyOf": [
               {
@@ -10294,6 +10300,7 @@
           "onHold",
           "onBackup",
           "streamUrl",
+          "streamKey",
           "liveSince",
           "slate"
         ],

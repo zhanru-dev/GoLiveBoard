@@ -31,7 +31,7 @@ import { cookieHeader, setCookies } from "../testing/cookies.js";
 import { createTestDatabase, type TestDatabase } from "../testing/database.js";
 import { memberOf, prepareForLaunch } from "../testing/events.js";
 import { CapturingMailer } from "../testing/fakes.js";
-import { listen, RealtimeClient } from "../testing/realtime.js";
+import { listen, RealtimeClient, streamKey } from "../testing/realtime.js";
 import {
   type SilentServer,
   startSilentServer,
@@ -631,6 +631,7 @@ describe(
             status: "CANCELLED",
             onHold: false,
             onBackup: false,
+            streamKey: null,
           },
         ]);
       });
@@ -658,6 +659,7 @@ describe(
           status: "CANCELLED",
           onHold: false,
           onBackup: false,
+          streamKey: null,
         });
       });
 
@@ -867,6 +869,8 @@ describe(
           status: "LIVE",
           onHold: false,
           onBackup: false,
+          // The stream prepareForLaunch set.
+          streamKey: streamKey("https://stream.example.com/index.m3u8"),
         });
       // Only the current status is ever announced (READY is UPCOMING).
       expect(
@@ -1269,6 +1273,7 @@ describe(
                 status: "CANCELLED",
                 onHold: false,
                 onBackup: false,
+                streamKey: null,
               },
             ]);
         } finally {

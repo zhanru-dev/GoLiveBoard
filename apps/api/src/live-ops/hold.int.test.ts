@@ -20,7 +20,7 @@ import { cookieHeader } from "../testing/cookies.js";
 import { createTestDatabase, type TestDatabase } from "../testing/database.js";
 import { memberOf, prepareForLaunch } from "../testing/events.js";
 import { CapturingMailer } from "../testing/fakes.js";
-import { listen, RealtimeClient } from "../testing/realtime.js";
+import { listen, RealtimeClient, streamKey } from "../testing/realtime.js";
 import { createTestApp } from "../testing/test-app.js";
 
 let addressCounter = 0;
@@ -136,6 +136,7 @@ describe(
           status: "LIVE",
           onHold: true,
           onBackup: false,
+          streamKey: null,
         });
       expect(await watch()).toMatchObject({
         status: "LIVE",
@@ -156,6 +157,7 @@ describe(
           status: "LIVE",
           onHold: false,
           onBackup: false,
+          streamKey: streamKey(STREAM),
         });
       expect(await watch()).toMatchObject({ onHold: false, streamUrl: STREAM });
       expect(live.connected).toBe(true);

@@ -45,7 +45,7 @@ const STATE_NOTES: Partial<Record<ConnectionState, string>> = {
 export function WatchRoom({ info }: Readonly<{ info: WatchInfo }>) {
   const { slug } = info;
   const router = useRouter();
-  const { connection, state, status, onHold, onBackup, joined } =
+  const { connection, state, status, onHold, onBackup, streamKey, joined } =
     useLiveConnection(slug, {
       initialStatus: info.status,
       initialOnHold: info.onHold,
@@ -101,7 +101,9 @@ export function WatchRoom({ info }: Readonly<{ info: WatchInfo }>) {
       (onHold !== undefined && onHold !== info.onHold) ||
       // FR-ST-5: moved to the backup stream or back: the page brings the
       // other stream's address.
-      (onBackup !== undefined && onBackup !== info.onBackup)
+      (onBackup !== undefined && onBackup !== info.onBackup) ||
+      // A stream changed while live: the page brings its address.
+      (streamKey !== undefined && streamKey !== info.streamKey)
     ) {
       router.refresh();
     }
@@ -109,9 +111,11 @@ export function WatchRoom({ info }: Readonly<{ info: WatchInfo }>) {
     status,
     onHold,
     onBackup,
+    streamKey,
     info.status,
     info.onHold,
     info.onBackup,
+    info.streamKey,
     router,
   ]);
 
