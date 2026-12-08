@@ -23,12 +23,12 @@ test("the audit trail shows its heading while its code loads", async ({
     await route.continue();
   });
 
-  await page.locator(`a[href="/audit?eventId=${event.id}"]`).click();
+  await page.locator(`a[href="/events/${event.id}/audit"]`).click();
 
   await expect(
     page
       .locator("main")
-      .getByRole("heading", { level: 1, name: "Audit trail" }),
+      .getByRole("heading", { level: 1, name: /^Audit trail/ }),
   ).toBeVisible();
   release(undefined);
   await expect(page.getByRole("form", { name: "Filters" })).toBeVisible();

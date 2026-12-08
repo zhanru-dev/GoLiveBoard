@@ -6,7 +6,6 @@ import {
   Member,
 } from "@goliveboard/contracts";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { z } from "zod";
 
@@ -43,10 +42,22 @@ interface Filters {
 
 const NONE: Filters = { actorId: "", action: "", from: "", to: "" };
 
-/** FR-RC-1: who did what and when, for every role. */
+/** FR-RC-1: who did what and when, in the workspace, for every role. */
 export function AuditPage() {
+  return (
+    <div className="grid gap-6">
+      <h1 className="text-2xl font-semibold tracking-tight">Audit trail</h1>
+      <AuditTrail eventId="" />
+    </div>
+  );
+}
+
+/**
+ * The entries, with their filters: the workspace's, or one event's (its
+ * page, under the event's tabs: features/audit/event-audit-page.tsx).
+ */
+export function AuditTrail({ eventId }: Readonly<{ eventId: string }>) {
   const { workspaceId } = useMe().activeWorkspace;
-  const eventId = useSearchParams().get("eventId") ?? "";
   const [draft, setDraft] = useState<Filters>(NONE);
   const [filters, setFilters] = useState<Filters>(NONE);
   const members = useQuery({
@@ -75,10 +86,6 @@ export function AuditPage() {
 
   return (
     <div className="grid gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Audit trail</h1>
-      {eventId === "" ? null : (
-        <p className="text-muted-foreground">For one event only.</p>
-      )}
       <form
         onSubmit={(event) => {
           event.preventDefault();
