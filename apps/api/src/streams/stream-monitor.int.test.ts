@@ -532,14 +532,15 @@ describe("stream checks and incidents (FR-ST-2)", () => {
           [eventId],
         );
 
-      it("moves them as the incident opens, and never back by itself", async () => {
+      it("moves them at the main stream's first failed check, before its incident, and never back by itself", async () => {
         const event = await liveWithBackup();
+        // Both streams play: no one moves, however many checks pass.
         await checkNow(event.id);
-        stream.behaviour = "NOT_FOUND";
-        expect((await checkNow(event.id)).incident).toBe("NONE");
+        await checkNow(event.id);
         expect(await onBackupSince(event.id)).toBeNull();
+        stream.behaviour = "NOT_FOUND";
 
-        expect((await checkNow(event.id)).incident).toBe("OPEN");
+        expect((await checkNow(event.id)).incident).toBe("NONE");
 
         expect(await onBackupSince(event.id)).toEqual(clock.now());
         expect(await moves(event.id)).toEqual([
@@ -558,6 +559,11 @@ describe("stream checks and incidents (FR-ST-2)", () => {
           automatic: true,
         });
 
+        // The incident, which pages people, still waits for a second
+        // failed check; attendees are moved once.
+        expect((await checkNow(event.id)).incident).toBe("OPEN");
+        expect(await moves(event.id)).toHaveLength(1);
+
         // The main stream comes back: moving back is the team's call.
         stream.behaviour = "OK";
         await checkNow(event.id);
@@ -566,12 +572,23 @@ describe("stream checks and incidents (FR-ST-2)", () => {
         expect(await moves(event.id)).toHaveLength(1);
       });
 
+      it("moves no one on a failed check of the backup", async () => {
+        const event = await liveWithBackup();
+        stream.backupBehaviour = "NOT_FOUND";
+
+        await checkNow(event.id);
+        await checkNow(event.id);
+
+        expect(await onBackupSince(event.id)).toBeNull();
+      });
+
       it("leaves them on the main stream when the backup is down too", async () => {
         const event = await liveWithBackup();
         stream.behaviour = "NOT_FOUND";
         stream.backupBehaviour = "NOT_FOUND";
 
-        await checkNow(event.id);
+        expect((await checkNow(event.id)).incident).toBe("NONE");
+        expect(await onBackupSince(event.id)).toBeNull();
         expect((await checkNow(event.id)).incident).toBe("OPEN");
 
         expect(await onBackupSince(event.id)).toBeNull();
@@ -583,7 +600,8 @@ describe("stream checks and incidents (FR-ST-2)", () => {
         await checkNow(event.id);
         stream.behaviour = "NOT_FOUND";
 
-        await checkNow(event.id);
+        expect((await checkNow(event.id)).incident).toBe("NONE");
+        expect(await onBackupSince(event.id)).toBeNull();
         expect((await checkNow(event.id)).incident).toBe("OPEN");
 
         expect(await onBackupSince(event.id)).toBeNull();

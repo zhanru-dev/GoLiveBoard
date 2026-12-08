@@ -44,8 +44,8 @@ export function watchedStreamUrl(event: Streams): string | null {
 }
 
 /**
- * FR-ST-5, decided with the owner (docs/design/backup-stream.md): when the
- * main stream's incident opens, attendees move to the backup at once if
+ * FR-ST-5, decided with the owner (docs/design/backup-stream.md): when a
+ * check of the main stream fails, attendees move to the backup at once if
  * the event is live, they are not on it already, and the backup's latest
  * check passed within {@link BACKUP_CHECK_FRESH_MS}. Never back: that is
  * the team's call.
