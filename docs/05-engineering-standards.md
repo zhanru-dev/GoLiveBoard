@@ -148,7 +148,7 @@ To stay within the JavaScript budget, the public event page loads no Zod, no for
 
 - Versions are locked by `package-lock.json`; CI installs with `npm ci`.
 - Install scripts of dependencies run only when `allowScripts` in the root `package.json` approves them (npm 12 blocks the rest). Only Prisma's are approved, pinned to the reviewed version, because they fetch the migration engine; the others are denied, because each has a prebuilt or pure-JavaScript fallback. An update to an approved package needs a new approval (`npm install-scripts approve <package>`) after reviewing its scripts.
-- Dependabot opens weekly grouped updates; major upgrades get their own pull request and, if they change behaviour, an ADR.
+- Dependabot opens weekly grouped updates; major upgrades get their own pull request and, if they change behaviour, an ADR. PostgreSQL's major version is the exception: it follows production's (RDS), so the local and test images move with it in a planned upgrade, not with Dependabot.
 - `npm audit --omit=dev` must report no high or critical vulnerabilities in production dependencies.
 - Only permissive licences (MIT, Apache-2.0, BSD, ISC) in production dependencies.
 
