@@ -224,15 +224,14 @@ const AppConfigSchema = z
     (env) => !(env.NODE_ENV === "production" && env.LOG_FORMAT === "pretty"),
     {
       path: ["LOG_FORMAT"],
-      message:
-        "Must be json in production, where logs are collected by machines",
+      error: "Must be json in production, where logs are collected by machines",
     },
   )
   .refine(
     (env) => env.MAIL_TRANSPORT !== "smtp" || env.SMTP_URL !== undefined,
     {
       path: ["SMTP_URL"],
-      message: "Required when MAIL_TRANSPORT is smtp",
+      error: "Required when MAIL_TRANSPORT is smtp",
     },
   )
   .refine(
@@ -240,7 +239,7 @@ const AppConfigSchema = z
       env.AI_PROVIDER !== "anthropic" || env.ANTHROPIC_API_KEY !== undefined,
     {
       path: ["ANTHROPIC_API_KEY"],
-      message: "Required when AI_PROVIDER is anthropic",
+      error: "Required when AI_PROVIDER is anthropic",
     },
   )
   .refine(
@@ -249,7 +248,7 @@ const AppConfigSchema = z
       (env.S3_SECRET_ACCESS_KEY === undefined),
     {
       path: ["S3_SECRET_ACCESS_KEY"],
-      message: "Set both S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY, or neither",
+      error: "Set both S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY, or neither",
     },
   )
   .transform((env) => ({
