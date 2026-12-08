@@ -5,6 +5,7 @@ import type {
   EventDetail,
   PreparationStep,
   Readiness,
+  ReadinessSection,
 } from "@goliveboard/contracts";
 import { cn } from "cn";
 import { useRouter } from "next/navigation";
@@ -33,7 +34,7 @@ import { EventHeader } from "./event-header";
 import { TestStreamProvider } from "./test-stream";
 import { HoldingSlateSection } from "./holding-slate-section";
 import { LiveSection } from "./live-section";
-import { ReadinessPanel, useReadiness } from "./readiness-panel";
+import { ReadinessPanel, SECTION_IDS, useReadiness } from "./readiness-panel";
 import { RunbookSection } from "./runbook-section";
 import { ShareWithAttendees } from "./share-with-attendees";
 import { StepList, StepView, stepTitleId } from "./step-list";
@@ -47,7 +48,7 @@ import { ErrorBoundary } from "@/components/error-boundary";
 /**
  * Launch Control (FR-LC-1 to FR-LC-4): what to do now, with only what that
  * needs, and every step beside it; the score and its evidence; and every
- * setting, one click away.
+ * other setting, one click away.
  */
 export function LaunchControlPage({
   eventId,
@@ -95,6 +96,32 @@ interface Part {
   readonly node: ReactNode;
 }
 
+/**
+ * The settings a step's form covers whole: while the steps are shown, these
+ * open as their step, not under All settings (the owner's walkthrough,
+ * December 2026: All settings held too much to read). The checklist covers
+ * more than the critical checks, so it stays there.
+ */
+const IN_STEPS: ReadonlySet<ReadinessSection> = new Set([
+  "ACCESS_POLICY",
+  "STREAM",
+  "HOLDING_SLATE",
+]);
+
+/** The id of the readiness panel's heading, which its links focus. */
+const READINESS_HEADING_ID = "readiness-heading";
+
+/** The step whose form is the setting with this id, if one is shown. */
+function stepFor(
+  steps: readonly PreparationStep[],
+  id: string,
+): CurrentTaskKind | undefined {
+  return steps.find(
+    ({ section }) =>
+      section !== null && IN_STEPS.has(section) && SECTION_IDS[section] === id,
+  )?.kind;
+}
+
 function Loaded({
   control,
   event,
@@ -111,7 +138,30 @@ function Loaded({
   const settings = useAllSettings();
   const steps = readiness.isError ? [] : (shown?.steps ?? []);
   const step = useOpenStep(steps, shown?.task.kind);
+  const currentKind = shown?.task.kind;
+  // A setting asked for that is a step's form (from All settings' list, or
+  // a link such as `#stream`) opens as that step, and All settings closes.
+  const redirected =
+    settings.open && settings.target !== undefined
+      ? stepFor(steps, settings.target)
+      : undefined;
+  useEffect(() => {
+    if (redirected !== undefined) {
+      settings.setOpen(false);
+      step.open(redirected === currentKind ? undefined : redirected);
+    }
+  }, [redirected, currentKind, settings, step]);
   const draft = event.status === "DRAFT";
+  const showSetting = (id: string) => {
+    // A draft's score is under the card, not under All settings.
+    const heading = draft ? document.getElementById(id) : null;
+    if (id === READINESS_HEADING_ID && heading !== null) {
+      heading.scrollIntoView({ block: "start" });
+      heading.focus({ preventScroll: true });
+      return;
+    }
+    settings.show(id);
+  };
   const assessment = (
     <ErrorBoundary what="the readiness panel">
       <ReadinessPanel control={control} eventId={event.id} overview={draft} />
@@ -210,7 +260,7 @@ function Loaded({
         onChangeTime={
           control.canEdit && timeChangeable(event.status)
             ? () => {
-                settings.show(EVENT_TIMES_ID);
+                showSetting(EVENT_TIMES_ID);
               }
             : undefined
         }
@@ -226,19 +276,23 @@ function Loaded({
           </button>
         </div>
       ) : null}
-      {event.status === "READY" || event.status === "LIVE" ? (
-        <ShareWithAttendees
-          control={control}
-          event={event}
-          onShowAudience={() => {
-            settings.show("audience");
-          }}
-        />
-      ) : null}
       {shown === undefined ? null : (
         <Work
-          draft={draft}
-          assessment={readiness.isError ? null : assessment}
+          below={
+            <Below
+              event={event}
+              assessment={readiness.isError ? null : assessment}
+              share={
+                <ShareWithAttendees
+                  control={control}
+                  event={event}
+                  onShowAudience={() => {
+                    settings.show("audience");
+                  }}
+                />
+              }
+            />
+          }
           steps={
             steps.length === 0 ? null : (
               <ErrorBoundary what="the steps">
@@ -266,7 +320,7 @@ function Loaded({
                   unavailable={readiness.isError}
                   held={held}
                   onShowLatest={showLatest}
-                  onShowSetting={settings.show}
+                  onShowSetting={showSetting}
                 >
                   <TaskAction
                     kind={shown.task.kind}
@@ -274,7 +328,7 @@ function Loaded({
                     event={event}
                     demoStreamUrl={demoStreamUrl}
                     onDirtyChange={setDirty}
-                    onShowSetting={settings.show}
+                    onShowSetting={showSetting}
                   />
                 </TaskCard>
               </ErrorBoundary>
@@ -290,6 +344,9 @@ function Loaded({
                   number={index + 1}
                   total={steps.length}
                   task={shown.task}
+                  taskIsStep={steps.some(
+                    (each) => each.kind === shown.task.kind,
+                  )}
                   control={control}
                   event={event}
                   demoStreamUrl={demoStreamUrl}
@@ -297,7 +354,7 @@ function Loaded({
                   onBack={() => {
                     step.open(undefined);
                   }}
-                  onShowSetting={settings.show}
+                  onShowSetting={showSetting}
                 />
               </ErrorBoundary>
             );
@@ -308,7 +365,7 @@ function Loaded({
         <div className="grid gap-8">
           {/* While live, chat and Q&A are in the operations room. */}
           <AllSettings
-            open={settings.open}
+            open={settings.open && redirected === undefined}
             onOpenChange={settings.setOpen}
             target={settings.target}
           >
@@ -337,15 +394,26 @@ function Loaded({
                       ? `/events/${event.id}/live`
                       : `#${id}`
                   }
+                  onClick={
+                    // Each click, even with the address already on it.
+                    stepFor(steps, id) === undefined
+                      ? undefined
+                      : (click) => {
+                          click.preventDefault();
+                          settings.show(id);
+                        }
+                  }
                 >
                   {label}
                 </a>
               ))}
             </nav>
             {draft ? null : assessment}
-            {parts.map(({ key, node }) => (
-              <div key={key}>{node}</div>
-            ))}
+            {parts
+              .filter(({ key }) => stepFor(steps, key) === undefined)
+              .map(({ key, node }) => (
+                <div key={key}>{node}</div>
+              ))}
           </AllSettings>
         </div>
       </div>
@@ -354,39 +422,62 @@ function Loaded({
 }
 
 /**
- * Where the work sits: while the event is being prepared, the steps beside
- * the editor (below it in a draft, after the score, so that on a phone
- * Start configuring stays in the first view). The editor keeps its place in
- * the tree when a draft starts being prepared, so the card is not mounted
- * again and can move focus to the first task.
+ * Where the work sits: the steps, then the editor, in one layout from the
+ * draft until the event ends, so nothing moves from one step to the next
+ * (the owner's walkthrough, December 2026: the draft put the score and the
+ * card side by side and the steps under them, each later stage moved them
+ * again, and the attendees' link pushed them down once the event was
+ * ready). What a stage adds goes under the card: a draft's score, so that
+ * on a phone Start configuring stays in the first view, and the attendees'
+ * link once the event is ready. The editor keeps its place in the tree when
+ * a draft starts being prepared, so the card is not mounted again and can
+ * move focus to the first task.
  */
 function Work({
-  draft,
-  assessment,
+  below,
   steps,
   children,
 }: Readonly<{
-  draft: boolean;
-  assessment: ReactNode;
+  /** Under the card: a draft's score, or the attendees' link. */
+  below: ReactNode;
   steps: ReactNode;
   children: ReactNode;
 }>) {
-  let layout = "gap-3 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-5";
-  if (draft) {
-    layout = "gap-2 sm:gap-4 lg:grid-cols-2";
-  } else if (steps === null) {
-    layout = "gap-4";
-  }
   return (
-    <div className={cn("grid min-w-0 items-start", layout)}>
-      {draft ? assessment : null}
-      {draft ? null : steps}
-      <div className="grid min-w-0 gap-4">{children}</div>
-      {draft && steps !== null ? (
-        <div className="min-w-0 lg:col-start-2">{steps}</div>
-      ) : null}
+    <div
+      className={cn(
+        "grid min-w-0 items-start",
+        steps === null
+          ? "gap-4"
+          : "gap-3 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-5",
+      )}
+    >
+      {steps}
+      <div className="grid min-w-0 gap-4">
+        {children}
+        {below}
+      </div>
     </div>
   );
+}
+
+/**
+ * What goes under the card at this stage: a draft's score, or once the
+ * event is ready and while it is live, the attendees' link.
+ */
+function Below({
+  event,
+  assessment,
+  share,
+}: Readonly<{
+  event: EventDetail;
+  assessment: ReactNode;
+  share: ReactNode;
+}>) {
+  if (event.status === "DRAFT") {
+    return assessment;
+  }
+  return event.status === "READY" || event.status === "LIVE" ? share : null;
 }
 
 /**

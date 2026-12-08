@@ -240,7 +240,11 @@ export const Readiness = z.object({
   nextActions: z.array(NextAction),
   /** The next thing to do with the event, for whoever asks. */
   task: CurrentTask,
-  /** The preparation steps and where the event is in them; empty after. */
+  /**
+   * The preparation steps and where the event is in them, until the event
+   * ends: once it is ready and while it is live, each still opens its form.
+   * Empty once it has ended, been archived or cancelled.
+   */
   steps: z.array(PreparationStep),
 });
 export type Readiness = z.infer<typeof Readiness>;

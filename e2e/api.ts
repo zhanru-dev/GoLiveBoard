@@ -23,8 +23,8 @@ export async function call(
   return response;
 }
 
-/** An Owner with an event open for registration, made through the API. */
-export async function openEvent(request: APIRequestContext) {
+/** An Owner with a draft event, made through the API. */
+export async function draftEvent(request: APIRequestContext) {
   const email = `owner-${unique()}@example.com`;
   await call(request, "post", "/auth/sign-up", {
     name: "Ada Lovelace",
@@ -39,11 +39,16 @@ export async function openEvent(request: APIRequestContext) {
     endsAt: "2027-03-01T19:00:00Z",
     timeZone: "Europe/London",
   });
-  const event = (await created.json()) as {
+  return (await created.json()) as {
     id: string;
     slug: string;
     title: string;
   };
+}
+
+/** An Owner with an event open for registration, made through the API. */
+export async function openEvent(request: APIRequestContext) {
+  const event = await draftEvent(request);
   await call(request, "put", `/events/${event.id}/access-policy`, {
     mode: "PUBLIC",
     allowedDomains: [],

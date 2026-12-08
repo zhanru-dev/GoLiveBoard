@@ -73,6 +73,18 @@ const PREPARATION: readonly Preparation[] = [
 ];
 
 const MARK_READY_TITLE = "Mark the event ready";
+
+/**
+ * Where the steps are shown: until the event ends. Once it has, nothing in
+ * them changes what attendees see.
+ */
+const STEPS_SHOWN: ReadonlySet<EventStatus> = new Set([
+  "DRAFT",
+  "CONFIGURING",
+  "READY",
+  "LIVE",
+]);
+
 const START_TITLE = "Start preparing the event";
 
 export interface CurrentTaskInput {
@@ -93,11 +105,14 @@ export interface CurrentWork {
 }
 
 /**
- * The one thing to do next with an event, and while it is being prepared,
- * the steps and where it is in them (independent review, December 2026:
- * Launch Control showed every section at once and left the order to the
- * user). Built from the readiness assessment and the lifecycle, so a move it
- * offers is never refused. The web app offers no other step forward
+ * The one thing to do next with an event, and until it ends, the
+ * preparation steps and where it is in them (independent review, December
+ * 2026: Launch Control showed every section at once and left the order to
+ * the user). The steps stay once it is ready and while it is live, each
+ * one click from its form (the owner's walkthrough, December 2026: after
+ * the last step, a change meant searching All settings). Built from the
+ * readiness assessment and the lifecycle, so a move it offers is never
+ * refused. The web app offers no other step forward
  * (launch-control/event-header.tsx).
  */
 export function currentTask(input: CurrentTaskInput): CurrentWork {
@@ -111,11 +126,7 @@ export function currentTask(input: CurrentTaskInput): CurrentWork {
     blocked.has(criterion),
   );
   const task = withWaiting(taskFor(input, firstBlocked, blocked), input);
-  const preparing =
-    input.status === "DRAFT" ||
-    input.status === "CONFIGURING" ||
-    input.status === "READY";
-  if (!preparing) {
+  if (!STEPS_SHOWN.has(input.status)) {
     return { task, steps: [] };
   }
   const state = (done: boolean, kind: CurrentTaskKind): StepState => {
@@ -139,7 +150,10 @@ export function currentTask(input: CurrentTaskInput): CurrentWork {
     {
       kind: "MARK_READY",
       title: MARK_READY_TITLE,
-      state: state(input.status === "READY", "MARK_READY"),
+      state: state(
+        input.status === "READY" || input.status === "LIVE",
+        "MARK_READY",
+      ),
       section: null,
       needs: markReadyNeeds(input.status, blocked),
     },

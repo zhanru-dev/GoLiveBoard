@@ -12,6 +12,7 @@ import { useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 
+import { RecentChecks } from "./stream-section";
 import { TaskAction } from "./task-actions";
 import type { LaunchControl } from "./use-launch-control";
 
@@ -19,6 +20,21 @@ const STATE_WORDS: Readonly<Record<PreparationStep["state"], string>> = {
   DONE: "done",
   CURRENT: "now",
   TO_DO: "to do",
+};
+
+/**
+ * What saving a step does once the event is live: it reaches attendees at
+ * once, so say how before they save.
+ */
+const WHILE_LIVE: Partial<Record<CurrentTaskKind, string>> = {
+  SET_ACCESS_POLICY:
+    "The event is live: a stricter rule disconnects the attendees it no longer admits, at once.",
+  CONFIRM_STREAM:
+    "The event is live: attendees move to a new link within seconds.",
+  UPLOAD_HOLDING_SLATE:
+    "The event is live: attendees see this image whenever the stream is put on hold.",
+  FINISH_CRITICAL_TASKS:
+    "The event is live, so the checklist is locked: it records what was confirmed before.",
 };
 
 /** The id of a step's title in the editor, to move focus there. */
@@ -251,14 +267,16 @@ function Marker({
 }
 
 /**
- * A step opened from the list while another is current: its form, the way
- * back, and once it is done, the way on.
+ * A step opened from the list while another is current, or once the steps
+ * are done: its form, what saving it does now, the way back, and once it
+ * is done, the way on.
  */
 export function StepView({
   step,
   number,
   total,
   task,
+  taskIsStep,
   control,
   event,
   demoStreamUrl,
@@ -270,6 +288,8 @@ export function StepView({
   number: number;
   total: number;
   task: CurrentTask;
+  /** Whether the current task is one of the steps, not a move or a wait. */
+  taskIsStep: boolean;
   control: LaunchControl;
   event: EventDetail;
   demoStreamUrl?: string;
@@ -281,6 +301,9 @@ export function StepView({
   // Done here, not before: say so, and offer the current step.
   const [doneBefore] = useState(step.state === "DONE");
   const finished = !doneBefore && step.state === "DONE";
+  const back = taskIsStep
+    ? `Back to the current step: ${task.title}`
+    : `Back to what to do now: ${task.title}`;
   return (
     <section
       hidden={hidden}
@@ -293,7 +316,7 @@ export function StepView({
         onClick={onBack}
       >
         <ArrowLeft aria-hidden="true" />
-        Back to the current step: {task.title}
+        {back}
       </Button>
       <div className="grid gap-2">
         <p className="text-sm font-semibold tracking-wide text-primary uppercase">
@@ -307,9 +330,7 @@ export function StepView({
           {step.title}
         </h3>
         <p className="max-w-prose text-sm text-muted-foreground">
-          {doneBefore
-            ? "Done. What you save here applies at once; the current step stays where it is."
-            : "You can do this now, before the current step, which stays where it is."}
+          {stepNote(step.kind, event.status === "LIVE", doneBefore, taskIsStep)}
         </p>
       </div>
       {finished ? (
@@ -323,7 +344,9 @@ export function StepView({
             className="h-auto justify-self-start py-2 text-left whitespace-normal"
             onClick={onBack}
           >
-            Continue with the current step
+            {taskIsStep
+              ? "Continue with the current step"
+              : "Back to what to do now"}
           </Button>
         </div>
       ) : null}
@@ -335,8 +358,33 @@ export function StepView({
         onDirtyChange={ignore}
         onShowSetting={onShowSetting}
       />
+      {/* Here rather than under All settings, with the stream's form. */}
+      {step.kind === "CONFIRM_STREAM" && !hidden ? (
+        <RecentChecks control={control} event={event} />
+      ) : null}
     </section>
   );
+}
+
+/** What saving an opened step does, and to the current step. */
+function stepNote(
+  kind: CurrentTaskKind,
+  live: boolean,
+  doneBefore: boolean,
+  taskIsStep: boolean,
+): string {
+  const whileLive = live ? WHILE_LIVE[kind] : undefined;
+  if (whileLive !== undefined) {
+    return whileLive;
+  }
+  if (doneBefore) {
+    return taskIsStep
+      ? "Done. What you save here applies at once; the current step stays where it is."
+      : "Done. What you save here applies at once.";
+  }
+  return taskIsStep
+    ? "You can do this now, before the current step, which stays where it is."
+    : "You can do this now.";
 }
 
 function ignore() {

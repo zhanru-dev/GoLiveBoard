@@ -17,7 +17,7 @@ import { HoldingSlateEditor } from "./holding-slate-section";
 import { TaskDetails, useRunbookTasks, useToggleTask } from "./runbook-section";
 import { StreamUrlEditor } from "./stream-section";
 import type { LaunchControl } from "./use-launch-control";
-import { CheckTick } from "./check-tick";
+import { CheckTick, checklistLocked } from "./check-tick";
 
 /**
  * What the current task needs and nothing else (independent review,
@@ -204,7 +204,8 @@ function NoCriticalChecks({
     onError,
     onSettled: () => control.refresh(),
   });
-  if (!control.canEdit) {
+  // Once live, the checklist is locked: nothing can be added or waived.
+  if (!control.canEdit || checklistLocked(event.status)) {
     return (
       <p className="text-sm text-muted-foreground">
         No critical checks have been added.

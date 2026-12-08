@@ -192,7 +192,8 @@ export function TaskCard({
         )}
         {starting && <Action task={task} event={event} move={move} to={to} />}
         <div className="flex flex-wrap items-start gap-x-4 text-sm sm:gap-x-6">
-          {event.status !== "DRAFT" && held === undefined && !unavailable ? (
+          {/* In a draft too: the score is in the same place at every stage. */}
+          {held === undefined && !unavailable ? (
             <a
               href="#readiness-heading"
               className="inline-flex min-h-11 items-center gap-1 font-medium text-primary underline decoration-primary/40 underline-offset-4"

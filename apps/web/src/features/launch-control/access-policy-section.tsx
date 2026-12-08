@@ -240,7 +240,9 @@ function PolicyForm({
           }}
         />
       ) : null}
-      {onDirtyChange === undefined ? (
+      {/* A first policy needs only the choice; once set, the notice's
+          version can be changed too, in a step opened from the list. */}
+      {onDirtyChange === undefined || current !== null ? (
         <details className="text-sm">
           <summary className="cursor-pointer text-muted-foreground">
             Privacy notice version: {notice === "" ? "none" : notice}

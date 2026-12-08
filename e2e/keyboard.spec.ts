@@ -64,10 +64,14 @@ async function focused(page: Page) {
  * stop on the way must show where focus is (2.4.7), focus must keep
  * moving (no trap, 2.1.2), and the target must be reachable (2.1.1).
  */
-async function tabTo(page: Page, target: Locator, most = 150) {
+async function tabTo(
+  page: Page,
+  target: Locator,
+  { most = 150, back = false } = {},
+) {
   const hidden: string[] = [];
   for (let stop = 0; stop < most; stop += 1) {
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(back ? "Shift+Tab" : "Tab");
     const now = await focused(page);
     if (!now.shown) {
       hidden.push(now.name);
@@ -160,8 +164,14 @@ test("the golden flow works by keyboard alone, with focus always visible (NFR-6)
     now.getByRole("heading", { name: "Confirm the video stream" }),
   ).toBeVisible();
 
-  // The other sections are under All settings.
-  await tabTo(page, page.getByRole("button", { name: "All settings" }));
+  // Any step opens from the list beside the card, before it.
+  await tabTo(
+    page,
+    page
+      .getByRole("navigation", { name: "Preparation steps" })
+      .getByRole("button", { name: /^Add the image attendees see/ }),
+    { back: true },
+  );
   await page.keyboard.press("Enter");
 
   // The file picker opens from the keyboard too.
@@ -180,6 +190,10 @@ test("the golden flow works by keyboard alone, with focus always visible (NFR-6)
   await expect(
     page.getByRole("img", { name: "Current holding slate" }),
   ).toBeVisible({ timeout: 15_000 });
+
+  // The other sections are under All settings.
+  await tabTo(page, page.getByRole("button", { name: "All settings" }));
+  await page.keyboard.press("Enter");
 
   // Questions wait for a moderator.
   const approval = page.getByRole("checkbox", { name: /wait for approval/ });
