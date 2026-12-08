@@ -24,6 +24,7 @@ import {
 } from "./test-stream";
 import { Section } from "./section";
 import { LIVE_REFRESH_MS, type LaunchControl } from "./use-launch-control";
+import { SampleStreams } from "./sample-streams";
 
 /** Shown in Launch Control; the full history is in the API. */
 const RECENT_CHECKS = 5;
@@ -205,6 +206,18 @@ function StreamUrlForm({
       ) : null}
       {demoStreamUrl === undefined ? (
         <StreamLinkHelp title={event.title} />
+      ) : null}
+      {demoStreamUrl === undefined ? (
+        <SampleStreams
+          onUseMain={(sample) => {
+            setError("");
+            setUrl(sample);
+          }}
+          onUseBackup={(sample) => {
+            setError("");
+            setBackup(sample);
+          }}
+        />
       ) : null}
       {demoStreamUrl === undefined &&
       testStreamUrl !== undefined &&

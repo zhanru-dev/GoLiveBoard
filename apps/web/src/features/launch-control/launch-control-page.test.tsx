@@ -25,6 +25,7 @@ import { router } from "@/testing/setup";
 
 import { LaunchControlPage } from "./launch-control-page";
 import type * as ReadinessPanelModule from "./readiness-panel";
+import { SAMPLE_STREAMS } from "@/lib/sample-streams";
 
 vi.mock("@/lib/document", () => ({
   loadDocument: vi.fn(),
@@ -322,6 +323,55 @@ describe("LaunchControlPage", () => {
         screen.queryByRole("button", { name: "Try a test stream" }),
       ).toBeNull();
       expect(screen.queryByText(IN_USE, { exact: false })).toBeNull();
+    });
+
+    it("offers public sample streams for trying things out, one click into either field (the owner's newcomer test)", async () => {
+      serveEvent(anEvent({ streamUrl: null }));
+      const puts: unknown[] = [];
+      server.use(
+        http.put(`*/api/v1/events/${EVENT_ID}/stream`, async ({ request }) => {
+          puts.push(await request.json());
+          return HttpResponse.json(
+            anEvent({
+              streamUrl: SAMPLE_STREAMS[0].url,
+              backupStreamUrl: SAMPLE_STREAMS[1].url,
+              version: 4,
+            }),
+          );
+        }),
+      );
+      renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+      await openSettings();
+      const user = userEvent.setup();
+
+      await user.click(
+        await screen.findByText("Just testing? Use a sample stream"),
+      );
+      await user.click(
+        screen.getByRole("button", {
+          name: "Use a recording as the video link",
+        }),
+      );
+      await user.click(
+        screen.getByRole("button", { name: "Use a live stream as the backup" }),
+      );
+
+      expect(screen.getByLabelText("Video playback link")).toHaveValue(
+        SAMPLE_STREAMS[0].url,
+      );
+      expect(
+        screen.getByLabelText("Backup playback link (optional)"),
+      ).toHaveValue(SAMPLE_STREAMS[1].url);
+      // Nothing is saved until asked.
+      expect(puts).toEqual([]);
+      await user.click(
+        screen.getByRole("button", { name: "Save and check link" }),
+      );
+      await vi.waitFor(() => {
+        expect(puts).toEqual([
+          { url: SAMPLE_STREAMS[0].url, backupUrl: SAMPLE_STREAMS[1].url },
+        ]);
+      });
     });
 
     it("asks before going live with it", async () => {

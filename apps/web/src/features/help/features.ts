@@ -1,4 +1,5 @@
 import { GLOSSARY } from "@/lib/glossary";
+import { SAMPLE_STREAMS } from "@/lib/sample-streams";
 
 export interface Feature {
   readonly name: string;
@@ -48,6 +49,19 @@ export const FEATURE_GROUPS: readonly FeatureGroup[] = [
         what: "Your HLS link is checked every 30 seconds; while it fails, the event cannot go live.",
         where: "Launch Control › All settings › Stream",
         keywords: "stream hls mux url video outage",
+      },
+      {
+        name: "Backup stream",
+        what: "A second stream of the same broadcast, checked beside the main one. If the main one fails a check while live, attendees move to the backup by themselves, without a reload; you move them back with one click. The report says when they watched it.",
+        where:
+          "Launch Control › All settings › Stream; the operations room while live",
+        keywords: "backup second stream failover redundant outage encoder",
+      },
+      {
+        name: "Sample streams for testing",
+        what: `Free public test streams to try things out without a broadcast: ${SAMPLE_STREAMS.map((sample) => `${sample.kind.toLowerCase()} from ${sample.by}, ${sample.url}`).join("; ")}. Run by others, not by GoLiveBoard.`,
+        where: "Launch Control › All settings › Stream › Just testing?",
+        keywords: "test sample demo stream link playback url trial try",
       },
       {
         name: "Holding slate",

@@ -18,10 +18,21 @@ describe("searchFeatures", () => {
       searchFeatures("stream outage").flatMap((g) =>
         g.features.map((f) => f.name),
       ),
-    ).toEqual(["Stream checks", "Incidents"]);
+    ).toEqual(["Stream checks", "Backup stream", "Incidents"]);
     expect(searchFeatures("nothing-like-this")).toEqual([]);
     // Every word, not any: two features each match one of these words.
     expect(searchFeatures("webhook erase")).toEqual([]);
+  });
+
+  it("gives the sample streams for testing, with their links (the owner's newcomer test)", () => {
+    const found = searchFeatures("test stream").flatMap((g) => g.features);
+    expect(found.map((f) => f.name)).toEqual(["Sample streams for testing"]);
+    expect(found[0]?.what).toContain(
+      "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
+    );
+    expect(found[0]?.what).toContain(
+      "https://demo.unified-streaming.com/k8s/live/stable/scte35.isml/.m3u8",
+    );
   });
 });
 
