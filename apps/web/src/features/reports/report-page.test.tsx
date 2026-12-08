@@ -58,6 +58,7 @@ const REPORT: EventReport = {
       resolvedAt: "2026-12-01T17:01:50.000Z",
     },
   ],
+  backupPeriods: [],
   questions: { asked: 4, answered: 1 },
   chat: { messages: 3 },
   polls: [
@@ -125,6 +126,79 @@ describe("ReportPage", () => {
     expect(
       screen.getByText("Stream down from 17:01 to 17:01"),
     ).toBeInTheDocument();
+  });
+
+  it("says when attendees watched the backup stream, beside the incidents, in order (FR-ST-5)", async () => {
+    server.use(
+      http.get(`*/api/v1/events/${EVENT_ID}/report`, () =>
+        HttpResponse.json({
+          ...REPORT,
+          backupPeriods: [
+            {
+              from: "2026-12-01T17:02:00.000Z",
+              to: "2026-12-01T17:02:40.000Z",
+              automatic: false,
+            },
+            {
+              from: "2026-12-01T17:00:40.000Z",
+              to: "2026-12-01T17:01:55.000Z",
+              automatic: true,
+            },
+          ],
+        }),
+      ),
+    );
+    renderScreen(<ReportPage eventId={EVENT_ID} />, OWNER);
+
+    const heading = await screen.findByRole("heading", { name: "Incidents" });
+    const lines = within(heading.parentElement ?? document.body).getAllByRole(
+      "listitem",
+    );
+    expect(lines.map((line) => line.textContent)).toEqual([
+      "Attendees watched the backup stream from 17:00 to 17:01 (moved automatically)",
+      "Stream down from 17:01 to 17:01",
+      "Attendees watched the backup stream from 17:02 to 17:02 (moved by the team)",
+    ]);
+  });
+
+  it("lists a time on the backup stream without any incident", async () => {
+    server.use(
+      http.get(`*/api/v1/events/${EVENT_ID}/report`, () =>
+        HttpResponse.json({
+          ...REPORT,
+          incidents: [],
+          backupPeriods: [
+            {
+              from: "2026-12-01T17:02:00.000Z",
+              to: "2026-12-01T17:02:40.000Z",
+              automatic: false,
+            },
+          ],
+        }),
+      ),
+    );
+    renderScreen(<ReportPage eventId={EVENT_ID} />, OWNER);
+
+    expect(
+      await screen.findByText(
+        "Attendees watched the backup stream from 17:02 to 17:02 (moved by the team)",
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText("None.")).toBeNull();
+  });
+
+  it("says None. with no incident and no time on the backup stream", async () => {
+    server.use(
+      http.get(`*/api/v1/events/${EVENT_ID}/report`, () =>
+        HttpResponse.json({ ...REPORT, incidents: [] }),
+      ),
+    );
+    renderScreen(<ReportPage eventId={EVENT_ID} />, OWNER);
+
+    const heading = await screen.findByRole("heading", { name: "Incidents" });
+    expect(
+      within(heading.parentElement ?? document.body).getByText("None."),
+    ).toBeVisible();
   });
 
   it("compares registered and attended with the attendance expected (#2)", async () => {

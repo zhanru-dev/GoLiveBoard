@@ -28,6 +28,8 @@ import { writeOutbox } from "../outbox/outbox.js";
 import { RATE_LIMITS, RateLimiter } from "../rate-limit/rate-limiter.js";
 import { CLOCK, type Clock } from "../shared/clock.js";
 import { DomainError } from "../shared/domain/domain-error.js";
+import { isOnBackup } from "../live/domain/backup.js";
+import { RealtimeSignals } from "../live/realtime-signals.js";
 import { afterEndState } from "./domain/after-end.js";
 import { AFTER_END_MS } from "./domain/stream-schedule.js";
 
@@ -43,6 +45,7 @@ export class StreamsService {
     private readonly events: EventsService,
     private readonly rateLimiter: RateLimiter,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly signals: RealtimeSignals,
   ) {}
 
   /**
@@ -74,7 +77,13 @@ export class StreamsService {
       await lockWritableEvent(tx, actor.workspaceId, eventId);
       const before = await tx.event.findUniqueOrThrow({
         where: { id: eventId },
-        select: { streamUrl: true, backupStreamUrl: true },
+        select: {
+          slug: true,
+          status: true,
+          streamUrl: true,
+          backupStreamUrl: true,
+          onBackupSince: true,
+        },
       });
       const backup =
         backupUrl === undefined ? before.backupStreamUrl : backupUrl;
@@ -117,6 +126,20 @@ export class StreamsService {
           backupStreamUrl: auditableUrl(backup),
         },
       });
+      // FR-ST-5: a backup taken away while attendees watch it moves them
+      // back to the main stream: a move like the team's, in the timeline
+      // and the report, and told to their pages.
+      if (backup === null && isOnBackup(before)) {
+        await recordAudit(tx, actor, {
+          action: "event.backup_ended",
+          targetType: "event",
+          targetId: eventId,
+          eventId,
+          before: { onBackup: true },
+          after: { onBackup: false, automatic: false },
+        });
+        await this.signals.statusChanged(tx, eventId, before.slug, "LIVE");
+      }
       await this.requestCheckIn(tx, actor, eventId, now);
       return this.events.getWith(tx, actor, eventId);
     });

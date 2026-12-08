@@ -21,10 +21,13 @@ import { DomainError } from "../shared/domain/domain-error.js";
 
 const MINUTE_MS = 60_000;
 const StatusOf = z.object({ status: EventStatus });
-/** The audit entries the timeline shows: status changes and holds. */
 /** What an audit entry of a move between streams says of who made it. */
 const Automatic = z.object({ automatic: z.boolean() });
 
+/**
+ * The audit entries the timeline shows: status changes, holds, and moves
+ * between streams.
+ */
 const TIMELINE_ACTIONS = [
   "event.transitioned",
   "event.backup_started",

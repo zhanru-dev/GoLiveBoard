@@ -46,6 +46,20 @@ export const EventReport = z.object({
     ),
   }),
   incidents: z.array(Incident),
+  /**
+   * FR-ST-5: when attendees watched the backup stream, and whether
+   * GoLiveBoard moved them there by itself or the team did. Left out by
+   * older APIs.
+   */
+  backupPeriods: z
+    .array(
+      z.object({
+        from: z.iso.datetime(),
+        to: z.iso.datetime(),
+        automatic: z.boolean(),
+      }),
+    )
+    .default([]),
   questions: z.object({ asked: Count, answered: Count }),
   /** Every message sent, removed ones too. */
   chat: z.object({ messages: Count }),

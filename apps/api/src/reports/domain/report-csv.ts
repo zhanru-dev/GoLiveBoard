@@ -1,9 +1,10 @@
 import type { EventReport } from "@goliveboard/contracts";
 
 /**
- * The report as CSV (FR-RC-3), in four tables separated by an empty line:
+ * The report as CSV (FR-RC-3), in five tables separated by an empty line:
  * the figures as `metric,value`, the audience per minute, the incidents,
- * and the closed polls' answers (a row per option). Fields are quoted as RFC 4180 asks, and a text that a
+ * the closed polls' answers (a row per option), and when attendees watched
+ * the backup stream (FR-ST-5; last, so the tables before keep their place). Fields are quoted as RFC 4180 asks, and a text that a
  * spreadsheet would run as a formula (it starts with =, +, -, @, a tab or a
  * carriage return) is prefixed with an apostrophe, so it is shown, not run.
  */
@@ -54,7 +55,15 @@ export function reportCsv(report: EventReport): string {
       ]),
     ),
   ];
-  return [figures, minutes, incidents, polls]
+  const backup: (string | number)[][] = [
+    ["backup_from", "backup_to", "moved"],
+    ...report.backupPeriods.map((period) => [
+      period.from,
+      period.to,
+      period.automatic ? "automatically" : "by the team",
+    ]),
+  ];
+  return [figures, minutes, incidents, polls, backup]
     .map((table) => table.map((row) => row.map(csvCell).join(",")).join("\r\n"))
     .join("\r\n\r\n")
     .concat("\r\n");

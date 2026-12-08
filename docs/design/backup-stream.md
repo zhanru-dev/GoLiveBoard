@@ -33,6 +33,7 @@ Nothing for GoLiveBoard: video never passes through it, and checking a second UR
    - Attendees' pages hear it in real time (`event.status` carries `onBackup`) and reload the watch information for the other stream's address; the player changes stream under its reconnection cover.
    - Leaving the live state, or taking the backup away, ends the move.
 3. **After the end and the record** (#93, and the [live run](../acceptance/2026-12-08-backup-stream.md)):
+   - The report lists when attendees watched the backup, beside the incidents, and whether they were moved there automatically or by the team; so does its CSV (a fifth table). Taking the backup away while attendees watch it is a move back like the team's: in the timeline and the report, and told to their pages.
    - Both streams are checked for 30 minutes after the end, as before; `GET /events/:id/stream/after-end` judges each on its own checks (`backup`), and the report says, for each, whether it still runs at its provider, with where to stop it, or that it has stopped. Completing the event says beforehand that both encoders keep sending until they are stopped, each with its link.
    - A live run with two encoders: the main one cut, attendees moved to the backup, and back by hand.
 

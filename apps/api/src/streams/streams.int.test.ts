@@ -125,9 +125,16 @@ describe("stream settings (FR-ST-1)", () => {
       },
       { streamUrl: url, backupStreamUrl: null },
     ]);
+    // Nobody was on the backup: taking it away moves no one.
+    expect(
+      await database.query(
+        "SELECT action FROM audit_entries WHERE target_id = $1 AND action LIKE 'event.backup_%'",
+        [event.id],
+      ),
+    ).toEqual([]);
   });
 
-  it("takes attendees off a backup that is taken away, and keeps them on one that stays (FR-ST-5)", async () => {
+  it("takes attendees off a backup that is taken away, as a move told to their pages, and keeps them on one that stays (FR-ST-5)", async () => {
     const owner = await api.newOwner();
     const event = await createEvent(api, owner);
     const url = "https://public.test/live/index.m3u8";
@@ -135,10 +142,24 @@ describe("stream settings (FR-ST-1)", () => {
     const put = (body: object) =>
       api.send(owner, "put", `/events/${event.id}/stream`, body);
     await put({ url, backupUrl });
+    // Live, with attendees on the backup (set directly, as checked).
     await database.query(
-      "UPDATE events SET on_backup_since = now() WHERE id = $1",
+      "UPDATE events SET status = 'LIVE', on_backup_since = now() WHERE id = $1",
       [event.id],
     );
+    const moves = () =>
+      database.query<{ action: string; after: unknown }>(
+        "SELECT action, after FROM audit_entries WHERE event_id = $1 AND action LIKE 'event.backup_%'",
+        [event.id],
+      );
+    const told = async () =>
+      (
+        await database.query<{ count: number }>(
+          `SELECT count(*)::int AS count FROM access_changes
+           WHERE change->>'type' = 'status' AND change->>'eventId' = $1`,
+          [event.id],
+        )
+      )[0]?.count;
     const onBackupSince = async () =>
       (
         await database.query<{ on_backup_since: Date | null }>(
@@ -149,9 +170,20 @@ describe("stream settings (FR-ST-1)", () => {
 
     await put({ url: "https://public.test/main2/index.m3u8" });
     expect(await onBackupSince()).not.toBeNull();
+    expect(await moves()).toEqual([]);
+    const toldBefore = await told();
 
-    await put({ url, backupUrl: null });
+    const removed = await put({ url, backupUrl: null });
+
+    expect(removed.status, removed.text).toBe(200);
     expect(await onBackupSince()).toBeNull();
+    expect(await moves()).toEqual([
+      {
+        action: "event.backup_ended",
+        after: { onBackup: false, automatic: false },
+      },
+    ]);
+    expect(await told()).toBe((toldBefore ?? 0) + 1);
   });
 
   it("refuses a backup that is the main stream, or that the main stream becomes, or a private one", async () => {
