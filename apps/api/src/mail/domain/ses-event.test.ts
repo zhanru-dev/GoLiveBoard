@@ -41,13 +41,15 @@ describe("deliveryReport", () => {
     ],
     ["Complaint", { complaint: { timestamp: LATER } }, "COMPLAINED", null],
   ] as const)(
-    "reads %s as %s, at the time SES gives it",
+    "reads %s as %s, for the email sent when SES says",
     (type, extra, status, reason) => {
       expect(deliveryReport(sesEvent(type, extra))).toEqual({
         attendeeId: ATTENDEE,
         status,
         reason,
-        at: new Date(LATER),
+        // The email's own time, not the report's: every report on one
+        // email names the same email.
+        at: new Date(SENT_AT),
       });
     },
   );

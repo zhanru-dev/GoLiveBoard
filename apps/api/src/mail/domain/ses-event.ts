@@ -34,7 +34,12 @@ export interface DeliveryReport {
   readonly attendeeId: string;
   readonly status: EmailDeliveryStatus;
   readonly reason: EmailBounceReason | null;
-  /** When SES says it happened. */
+  /**
+   * When the email was sent, which names it among the attendee's emails.
+   * Not when its outcome happened: a complaint carries the time the
+   * receiving server sent it, which can be earlier than SES's delivery
+   * (the live check, December 2026: a complaint was dropped as older).
+   */
   readonly at: Date;
 }
 
@@ -53,34 +58,31 @@ export function deliveryReport(text: string): DeliveryReport | null {
   }
   const report = (
     status: EmailDeliveryStatus,
-    at: string,
     reason: EmailBounceReason | null = null,
-  ): DeliveryReport => ({ attendeeId, status, reason, at: new Date(at) });
+  ): DeliveryReport => ({
+    attendeeId,
+    status,
+    reason,
+    at: new Date(event.mail.timestamp),
+  });
   switch (event.eventType) {
     case "Delivery":
-      return event.delivery === undefined
-        ? null
-        : report("DELIVERED", event.delivery.timestamp);
+      return event.delivery === undefined ? null : report("DELIVERED");
     case "DeliveryDelay":
-      return event.deliveryDelay === undefined
-        ? null
-        : report("DELAYED", event.deliveryDelay.timestamp);
+      return event.deliveryDelay === undefined ? null : report("DELAYED");
     case "Bounce":
       return event.bounce === undefined
         ? null
         : report(
             "BOUNCED",
-            event.bounce.timestamp,
             bounceReason(event.bounce.bounceType, event.bounce.bounceSubType),
           );
     case "Complaint":
-      return event.complaint === undefined
-        ? null
-        : report("COMPLAINED", event.complaint.timestamp);
+      return event.complaint === undefined ? null : report("COMPLAINED");
     // SES refused to send it (a virus) or could not build it.
     case "Reject":
     case "Rendering Failure":
-      return report("NOT_SENT", event.mail.timestamp);
+      return report("NOT_SENT");
     default:
       return null;
   }
