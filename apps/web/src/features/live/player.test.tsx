@@ -377,6 +377,36 @@ describe("the live stream's player (the owner's real-live test, December 2026)",
   });
 });
 
+describe("once the event is over (the first-use report, December 2026)", () => {
+  const SLATE = {
+    url: "https://assets.example.com/slate.png",
+    expiresAt: "2026-12-01T17:05:00.000Z",
+  };
+
+  it.each([
+    ["ENDED", "The event has ended", "Thank you for watching"],
+    ["CANCELLED", "The event has been cancelled", "Nothing will be streamed"],
+  ] as const)(
+    "says %s where the picture was, never the slate",
+    (status, title, more) => {
+      render(
+        <Player
+          status={status}
+          streamUrl={STREAM}
+          slate={SLATE}
+          title="Launch"
+        />,
+      );
+
+      expect(document.querySelector("video")).toBeNull();
+      // The slate may say "starting soon".
+      expect(screen.queryByRole("img")).toBeNull();
+      expect(screen.getByRole("status")).toHaveTextContent(title);
+      expect(screen.getByRole("status")).toHaveTextContent(more);
+    },
+  );
+});
+
 describe("the holding slate in place of the stream (FR-RN-9)", () => {
   const SLATE = {
     url: "https://assets.example.com/slate.png",

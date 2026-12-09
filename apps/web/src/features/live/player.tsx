@@ -29,6 +29,12 @@ export function Player({
   slate: WatchInfo["slate"];
   title: string;
 }>) {
+  // Over: say so in place of the picture, never the slate, which may say
+  // "starting soon" (the first-use report, December 2026: the player went
+  // blank, and attendees took it for their own connection).
+  if (status === "ENDED" || status === "CANCELLED") {
+    return <Over status={status} />;
+  }
   if (status === "LIVE" && !onHold && streamUrl !== null) {
     return (
       <StreamVideo
@@ -74,6 +80,26 @@ export function Player({
 }
 
 const HOLD_CAPTION = "We'll be right back. The stream continues here.";
+
+/** Where the picture was, once the event is over. */
+function Over({ status }: Readonly<{ status: "ENDED" | "CANCELLED" }>) {
+  return (
+    <figure className="grid aspect-video place-items-center rounded-lg border bg-muted p-6 text-center">
+      <figcaption role="status" className="grid gap-2">
+        <span className="text-xl font-semibold sm:text-2xl">
+          {status === "ENDED"
+            ? "The event has ended"
+            : "The event has been cancelled"}
+        </span>
+        <span className="text-sm text-muted-foreground">
+          {status === "ENDED"
+            ? "Thank you for watching. The chat and questions stay here to read."
+            : "Nothing will be streamed here."}
+        </span>
+      </figcaption>
+    </figure>
+  );
+}
 
 const CAPTIONS: Readonly<Record<PublicEventStatus, string>> = {
   UPCOMING: "The event has not started yet. The stream starts here.",
