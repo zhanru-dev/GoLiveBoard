@@ -33,6 +33,9 @@ import { useMe } from "../shell/me-context";
 import { demoGuideSteps, type DemoStep } from "./demo-guide-steps";
 import { forget, PUBLIC, remember, useRemembered } from "./visits";
 
+/** The guide's steps while the demo's event is still taking part. */
+const ALL_STEPS = 5;
+
 /** Where the guide sits beside the page (Tailwind's `xl`), not above it. */
 const SIDE_BY_SIDE = "(min-width: 80rem)";
 
@@ -79,7 +82,7 @@ export function DemoGuide({
   const opened = useRemembered(workspaceId, "demo-guide-opened", false);
   const open = sideBySide ? !closed : opened;
   const steps = demoGuideSteps({
-    events: events.data?.items ?? [],
+    events: events.data?.items,
     openedLaunchControl: useRemembered(workspaceId, "launch-control", false),
     tickedTask: useRemembered(workspaceId, "task-done", false),
     registered: useRemembered(PUBLIC, "registered", false),
@@ -121,8 +124,9 @@ export function DemoGuide({
           </span>
         </summary>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-          Five things that show what GoLiveBoard does. Each ticks itself when
-          you have done it.
+          {steps.length === ALL_STEPS
+            ? "Five things that show what GoLiveBoard does. Each ticks itself when you have done it."
+            : "The demo's event has ended, so the steps that need it are gone. Start the demo again to try them."}
         </p>
         <ol className="mt-3">
           {steps.map((step, index) => (
