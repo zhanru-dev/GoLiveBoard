@@ -6,6 +6,7 @@ import {
   EventPage,
 } from "@goliveboard/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { cn } from "cn";
 import { Check, LoaderCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useSyncExternalStore } from "react";
@@ -24,6 +25,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { PageLink } from "@/components/page-link";
 import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 
@@ -85,6 +87,7 @@ export function DemoGuide({
     openedReport: useRemembered(workspaceId, "report", false),
   });
   const done = steps.filter((step) => step.done).length;
+  const next = steps.find((step) => !step.done);
 
   return (
     <aside
@@ -128,6 +131,18 @@ export function DemoGuide({
         </ol>
         <StartAgain workspaceId={workspaceId} />
       </details>
+      {/* Folded above the page (a phone), the next step stays one tap
+          away (the first-use report, December 2026: the demo's event to
+          prepare was below the fold, under the filters). */}
+      {open || next === undefined ? null : (
+        <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+          <span>
+            <span className="text-muted-foreground">Next: </span>
+            {next.title}
+          </span>
+          <NextStepLink step={next} />
+        </p>
+      )}
     </aside>
   );
 }
@@ -270,6 +285,24 @@ function StartAgainDialog({
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+  );
+}
+
+/** The next step's action, as a button-like link. */
+function NextStepLink({ step }: Readonly<{ step: DemoStep }>) {
+  const className = cn(
+    buttonVariants({ size: "sm" }),
+    "h-auto min-h-9 py-1.5 whitespace-normal",
+  );
+  return step.external === true ? (
+    <a href={step.href} target="_blank" rel="noreferrer" className={className}>
+      {step.action}
+      <span className="sr-only"> (opens in a new tab)</span>
+    </a>
+  ) : (
+    <PageLink href={step.href} className={className}>
+      {step.action}
+    </PageLink>
   );
 }
 

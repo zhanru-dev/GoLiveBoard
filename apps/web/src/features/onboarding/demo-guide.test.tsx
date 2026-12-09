@@ -100,6 +100,41 @@ describe("DemoGuide", () => {
       expect(guide()).not.toHaveAttribute("open");
     });
 
+    it("keeps the next step one tap away while folded on a phone (the first-use report, December 2026)", async () => {
+      screenIsWide(false);
+      renderScreen(<DemoGuide />, DEMO);
+
+      // Once the events have loaded, the event to prepare is named.
+      await screen.findAllByRole("link", { name: /^Continue preparing / });
+      const line = screen.getByText("Next:").closest("p");
+      const next = within(line as HTMLElement).getByRole("link", {
+        name: /^Continue preparing /,
+      });
+      expect(next).toHaveAttribute(
+        "href",
+        "/events/0195f0a0-0000-7000-8000-0000000000e1",
+      );
+      expect(next.closest("details")).toBeNull();
+      expect(next.parentElement).toHaveTextContent(
+        "Next: Open an event's Launch Control",
+      );
+      // Once it is done, the next one.
+      act(() => {
+        remember(DEMO.activeWorkspace.workspaceId, "launch-control");
+      });
+      expect(
+        screen.getByText("Next:").parentElement?.parentElement,
+      ).toHaveTextContent("Next: Clear a blocker");
+    });
+
+    it("says no next step where the steps are listed: opened, or beside the page", async () => {
+      screenIsWide(true);
+      renderScreen(<DemoGuide />, DEMO);
+
+      await screen.findByText("0 of 5");
+      expect(screen.queryByText("Next:")).toBeNull();
+    });
+
     it("starts open beside the page, on a wide screen", async () => {
       screenIsWide(true);
       renderScreen(<DemoGuide />, DEMO);

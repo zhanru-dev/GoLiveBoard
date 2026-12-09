@@ -11,7 +11,12 @@ export interface DemoStep {
 }
 
 export interface DemoProgress {
-  readonly events: readonly { id: string; slug: string; status: EventStatus }[];
+  readonly events: readonly {
+    id: string;
+    slug: string;
+    title: string;
+    status: EventStatus;
+  }[];
   readonly openedLaunchControl: boolean;
   readonly tickedTask: boolean;
   readonly registered: boolean;
@@ -36,7 +41,12 @@ export function demoGuideSteps(progress: DemoProgress): DemoStep[] {
       id: "launch-control",
       title: "Open an event's Launch Control",
       what: "See its readiness score and what blocks it.",
-      action: "Open it",
+      // Named, so a phone's folded guide says where it leads (the first-use
+      // report, December 2026: the event was 875 px down the page).
+      action:
+        preparing === undefined
+          ? "Open it"
+          : `Continue preparing ${preparing.title}`,
       href: launch,
       done: progress.openedLaunchControl,
     },
