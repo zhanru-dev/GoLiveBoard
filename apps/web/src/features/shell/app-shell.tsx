@@ -32,6 +32,10 @@ export function AppShell({
   const pathname = usePathname();
   const inLaunchControl =
     /^\/events\/[^/]+$/.test(pathname) && pathname !== "/events/new";
+  // On an event's pages a phone shows the work first: the workspace's
+  // navigation waits behind Menu (the first-use report, December 2026:
+  // the operations room's heading was 645 px down on a 390 px phone).
+  const compact = isEventPage(pathname);
   const queryClient = useQueryClient();
   const [menuOpen, setMenuOpen] = useState(false);
   const [switching, setSwitching] = useState(false);
@@ -111,7 +115,7 @@ export function AppShell({
             <div
               className={cn(
                 "flex flex-col gap-1",
-                inLaunchControl && !menuOpen && "hidden lg:flex",
+                compact && !menuOpen && "hidden lg:flex",
               )}
             >
               <DropdownMenu>
@@ -150,7 +154,7 @@ export function AppShell({
                 Your role: {ROLE_LABELS[me.activeWorkspace.role]}
               </p>
             </div>
-            {inLaunchControl ? (
+            {compact ? (
               <Button
                 variant="outline"
                 className="ml-auto min-h-11 lg:hidden"
@@ -168,7 +172,7 @@ export function AppShell({
               aria-label="Main"
               className={cn(
                 "flex flex-wrap gap-1 text-sm lg:flex-col lg:flex-nowrap lg:gap-0.5",
-                inLaunchControl && !menuOpen && "hidden lg:flex",
+                compact && !menuOpen && "hidden lg:flex",
               )}
             >
               {links.map((link) => {
@@ -193,7 +197,7 @@ export function AppShell({
             <div
               className={cn(
                 "ml-auto lg:mt-auto lg:ml-0",
-                inLaunchControl && !menuOpen && "hidden lg:block",
+                compact && !menuOpen && "hidden lg:block",
               )}
             >
               <DropdownMenu>
@@ -259,7 +263,7 @@ export function AppShell({
               key={me.activeWorkspace.workspaceId}
               className={cn(
                 "mx-auto w-full max-w-6xl px-4 py-8 sm:px-8 xl:col-start-1 xl:row-start-1",
-                inLaunchControl && "py-3 sm:py-6",
+                compact && "py-3 sm:py-6",
               )}
             >
               {switching || refreshing ? (
@@ -283,6 +287,17 @@ const ROLE_LABELS: Readonly<Record<Me["activeWorkspace"]["role"], string>> = {
   MANAGER: "Manager",
   ANALYST: "Analyst",
 };
+
+/**
+ * Whether the path is one of an event's pages: Launch Control, the
+ * operations room, the report or the event's audit trail.
+ */
+export function isEventPage(pathname: string): boolean {
+  return (
+    /^\/events\/[^/]+(\/(live|report|audit))?$/.test(pathname) &&
+    pathname !== "/events/new"
+  );
+}
 
 /** Whether a link is for the page shown, or a page below it. */
 export function isCurrent(pathname: string, href: string): boolean {

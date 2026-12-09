@@ -46,6 +46,16 @@ describe("EventTabs", () => {
       "/events/e1/report",
     );
   });
+
+  it("keeps to the titles on a phone, but still says why the report waits", () => {
+    render(<EventTabs event={EVENT} current="launch-control" />);
+
+    expect(screen.getByText("Run it live")).toHaveClass("max-sm:hidden");
+    expect(screen.getByText("What attendees see")).toHaveClass("max-sm:hidden");
+    expect(screen.getByText("Once the event has ended")).not.toHaveClass(
+      "max-sm:hidden",
+    );
+  });
 });
 
 describe("EventLifecycle", () => {
