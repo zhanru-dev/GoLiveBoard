@@ -13,7 +13,12 @@ import {
   createTestDatabase,
   type TestDatabase,
 } from "../testing/database.js";
-import { createEvent, memberOf, prepareForLaunch } from "../testing/events.js";
+import {
+  createEvent,
+  LAUNCH,
+  memberOf,
+  prepareForLaunch,
+} from "../testing/events.js";
 import { CapturingMailer, TestClock } from "../testing/fakes.js";
 import { createTestApp } from "../testing/test-app.js";
 
@@ -201,6 +206,50 @@ describe("event transitions (FR-EV-2, FR-LC-3)", () => {
     expect(problemOf(response.body).blockers).toEqual([
       expect.objectContaining({ criterion: "STREAM_REACHABLE" }),
     ]);
+  });
+
+  it("keeps a ready event days ahead waiting for its start when its check goes stale, still refusing to go live until it is checked (the first-use report, December 2026)", async () => {
+    const owner = await api.newOwner();
+    const event = await createEvent(api, owner, {
+      ...LAUNCH,
+      startsAt: "2026-12-06T18:00:00Z",
+      endsAt: "2026-12-06T19:30:00Z",
+    });
+    await moveTo(owner, event.id, "CONFIGURING");
+    await prepareForLaunch(api, database, owner, event.id, clock.now());
+    await moveTo(owner, event.id, "READY");
+    clock.advance(6 * 60_000);
+    const readiness = async () =>
+      Readiness.parse(
+        (await api.get(owner, `/events/${event.id}/readiness`)).body,
+      );
+
+    const stale = await readiness();
+    expect(stale.task.kind).toBe("WAIT_FOR_START");
+    expect(stale.blockers.map(({ criterion }) => criterion)).toEqual([
+      "STREAM_REACHABLE",
+    ]);
+    expect((await transition(owner, event.id, "LIVE")).status).toBe(409);
+
+    // A check asked for (to go live early) is said to be under way.
+    await database.query(
+      "UPDATE events SET stream_check_requested_at = $2 WHERE id = $1",
+      [event.id, clock.now()],
+    );
+    expect((await readiness()).task).toMatchObject({
+      kind: "WAIT_FOR_START",
+      waiting: { what: "Checking the stream" },
+    });
+
+    // A check that failed is no staleness, however old: the stream comes
+    // first again.
+    await database.query(
+      `INSERT INTO stream_checks (event_id, url, slot, checked_at, ok, http_status, latency_ms)
+       VALUES ($1, 'https://stream.example.com/index.m3u8', $2, $2, false, 404, 80)`,
+      [event.id, clock.now()],
+    );
+    clock.advance(6 * 60_000);
+    expect((await readiness()).task.kind).toBe("CONFIRM_STREAM");
   });
 
   it("gives one success and only conflicts to many simultaneous go-live requests", async () => {

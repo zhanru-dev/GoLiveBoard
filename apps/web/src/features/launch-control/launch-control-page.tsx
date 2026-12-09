@@ -42,6 +42,7 @@ import { StreamSection } from "./stream-section";
 import { TaskAction } from "./task-actions";
 import { CURRENT_TASK_TITLE_ID, TaskCard } from "./task-card";
 import { type LaunchControl, useLaunchControl } from "./use-launch-control";
+import { useGoLiveNow } from "./use-go-live-now";
 import { useMove } from "./use-move";
 import { ErrorBoundary } from "@/components/error-boundary";
 
@@ -132,7 +133,9 @@ function Loaded({
   demoStreamUrl?: string;
 }>) {
   const readiness = useReadiness(control, event.id);
-  const move = useMove(control, event.id);
+  // Going live checks the stream first when its last check is too old.
+  const plainMove = useMove(control, event.id);
+  const move = useGoLiveNow(control, event.id, readiness.data, plainMove);
   const [dirty, setDirty] = useState(false);
   const { shown, held, showLatest } = useHeldTask(readiness.data, dirty);
   const settings = useAllSettings();

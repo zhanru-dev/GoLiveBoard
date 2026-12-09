@@ -26,7 +26,10 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
 
+import { useMe } from "../shell/me-context";
+import { ConfirmTransition } from "./confirm-transition";
 import { MoveButton } from "./move-button";
+import { TEST_STREAM_IN_USE, useShowsTestStream } from "./test-stream";
 import { SECTION_IDS } from "./readiness-panel";
 import type { Move } from "./use-move";
 
@@ -108,13 +111,27 @@ export function TaskCard({
   const firstVideoCheck =
     task.kind === "CONFIRM_STREAM" && event.streamUrl === null && task.canAct;
   const waitingForStart = task.kind === "WAIT_FOR_START";
+  // The demo's visitors came to try it now, not in three days (the
+  // first-use report, December 2026).
+  const { isDemo } = useMe().activeWorkspace;
+  const testStream = useShowsTestStream(event);
+  const tryNow =
+    waitingForStart &&
+    isDemo &&
+    canEdit &&
+    task.canAct &&
+    event.allowedTransitions.includes("LIVE");
   let guidance = task.reason;
   const starting = task.kind === "START_CONFIGURING";
   if (starting) {
     guidance = "Start configuring to see your first preparation task.";
-  } else if (waitingForStart) {
+  } else if (waitingForStart && tryNow) {
     guidance =
-      "Preparation is complete. A Manager or Owner can start the broadcast when the time comes.";
+      "Preparation is complete. This is the demo, so there is no need to wait for the start time: go live now to try the operations room and the watch page.";
+  } else if (waitingForStart) {
+    // Not that it starts by itself (the first-use report, December 2026).
+    guidance =
+      "Preparation is complete. It does not go live by itself: come back at the time below, and press Go live when your stream starts.";
   } else if (firstVideoCheck) {
     guidance = "Check that your audience will be able to watch the broadcast.";
   }
@@ -243,6 +260,24 @@ export function TaskCard({
         </p>
       </div>
       {!starting && <Action task={task} event={event} move={move} to={to} />}
+      {tryNow ? (
+        <div>
+          <ConfirmTransition
+            variant="default"
+            label="Go live now"
+            description="Attendees see the stream at once. Other visitors share this demo and may see it live too, until it starts again tonight."
+            note={
+              testStream ? (
+                <p className="text-sm font-medium">{TEST_STREAM_IN_USE}</p>
+              ) : undefined
+            }
+            disabled={move.isPending}
+            onConfirm={() => {
+              move.to("LIVE");
+            }}
+          />
+        </div>
+      ) : null}
       {task.kind === "MARK_READY" && improvements.length > 0 ? (
         <Improvements
           improvements={improvements}
