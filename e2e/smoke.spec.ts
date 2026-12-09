@@ -304,25 +304,66 @@ test("a demo visitor registers for a demo event and confirms from the demo inbox
 });
 
 /**
- * The first-use report, December 2026: on a 320 x 640 screen a draft's
- * score ran past the first view. Its link on the card waits on a phone, the
- * score being right under the card, and the demo's notice keeps to two
- * lines.
+ * The first-use recheck, December 2026: on a 320 x 640 screen a new
+ * draft's score card ran 30 px past the first view, and 94 px with a long
+ * title. On a phone the card is now its summary until asked for the six
+ * criteria, so the whole title, the summary and Start configuring share the
+ * first view, with the demo's header and notice above them.
  */
-test("at 320 x 640, a demo draft's score is in the first view", async ({
+test("at 320 x 640, a new draft's title, score summary and Start configuring share the first view", async ({
   page,
 }) => {
+  test.setTimeout(90_000);
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/sign-in");
   await page.getByRole("button", { name: "Try the demo" }).click();
-  await page
-    .getByRole("link", { name: "Quarterly all-hands", exact: true })
-    .click();
+  await expect(page.getByRole("heading", { name: "Events" })).toBeVisible({
+    timeout: SIGNED_IN_MS,
+  });
 
+  const start = page.getByRole("button", { name: "Start configuring" });
+  for (const title of [
+    "Winter launch rehearsal",
+    "Winter launch rehearsal for regional speakers and partners",
+  ]) {
+    await page.goto("/events/new");
+    await page.getByLabel("Title", { exact: true }).fill(title);
+    await page.getByLabel("Description").fill("A rehearsal of the launch.");
+    await page.getByRole("button", { name: "Create event" }).click();
+    const heading = page.getByRole("heading", {
+      level: 1,
+      name: title,
+      exact: true,
+    });
+    const score = page.getByRole("complementary", { name: "Readiness" });
+    await expect(score.getByText(/blocking check/)).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+
+    for (const whole of [heading, score, start]) {
+      await expect(whole).toBeInViewport({ ratio: 1 });
+    }
+    const button = await start.boundingBox();
+    expect((button?.y ?? 640) + (button?.height ?? 0)).toBeLessThanOrEqual(640);
+    expect(
+      await page.evaluate(() => {
+        const root = document.scrollingElement ?? document.documentElement;
+        return root.scrollWidth - root.clientWidth;
+      }),
+    ).toBeLessThanOrEqual(0);
+
+    // The six criteria open in place, and fold away again.
+    const details = score.getByRole("button", { name: /scoring details/i });
+    await details.click();
+    await expect(score.getByRole("listitem")).toHaveCount(6);
+    await details.click();
+    await expect(score.getByRole("listitem")).toHaveCount(0);
+  }
+
+  await start.click();
   await expect(
-    page.getByRole("button", { name: "Start configuring" }),
-  ).toBeInViewport({ ratio: 1 });
-  await expect(
-    page.getByRole("complementary", { name: "Readiness" }),
-  ).toBeInViewport({ ratio: 1 });
+    page
+      .getByRole("region", { name: "What to do now" })
+      .getByRole("heading", { name: "Decide who can attend" }),
+  ).toBeVisible();
 });

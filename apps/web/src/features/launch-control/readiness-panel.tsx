@@ -113,7 +113,8 @@ function Assessment({
   const [expanded, setExpanded] = useState(false);
   const criteriaId = useId();
   // Wide, tall screens can show all six explanations alongside the first task.
-  // On smaller screens the scores stay visible and the notes open in place.
+  // On smaller screens the scores stay visible and the notes open in place;
+  // on a phone the scores open with them.
   const evidenceClass =
     overview && !expanded
       ? "hidden lg:[@media(min-height:46rem)]:block"
@@ -173,7 +174,17 @@ function Assessment({
           </button>
         )}
       </div>
-      <ul id={criteriaId} className="grid divide-y" aria-label="Criteria">
+      {/* A draft's score on a phone is its summary until asked for more,
+          so the summary and Start configuring share the first view at 320
+          x 640, whatever the title (the first-use recheck, December 2026). */}
+      <ul
+        id={criteriaId}
+        className={cn(
+          "grid divide-y",
+          overview && !expanded && "max-sm:hidden",
+        )}
+        aria-label="Criteria"
+      >
         {readiness.criteria.map((criterion) => {
           const status = statusOf(criterion);
           return (
