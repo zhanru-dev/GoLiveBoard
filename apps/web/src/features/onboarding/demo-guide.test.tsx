@@ -51,6 +51,9 @@ describe("DemoGuide", () => {
 
   it("leads to the seeded events, and ticks a step once it is done", async () => {
     renderScreen(<DemoGuide />, DEMO);
+    // Loading is not an event that has ended: all five steps are there.
+    expect(screen.getByText("0 of 5")).toBeInTheDocument();
+    expect(screen.queryByText(/The demo's event has ended/)).toBeNull();
 
     // Before the events load, the steps lead to the list; then to the seed.
     await waitFor(() => {
@@ -68,6 +71,43 @@ describe("DemoGuide", () => {
     });
     expect(screen.getByText("1 of 5")).toBeInTheDocument();
     expect(screen.getByText("Done:")).toBeInTheDocument();
+  });
+
+  it("says the steps that need the demo's event are gone once it has ended, and leads past them (the first-use recheck, December 2026)", async () => {
+    server.use(
+      http.get("*/api/v1/events", () =>
+        HttpResponse.json({
+          items: [
+            event(
+              "0195f0a0-0000-7000-8000-0000000000e1",
+              "autumn",
+              "COMPLETED",
+            ),
+            event(
+              "0195f0a0-0000-7000-8000-0000000000e2",
+              "conference",
+              "COMPLETED",
+            ),
+          ],
+          nextCursor: null,
+        }),
+      ),
+    );
+    renderScreen(<DemoGuide />, DEMO);
+    act(() => {
+      remember(DEMO.activeWorkspace.workspaceId, "launch-control");
+    });
+
+    expect(await screen.findByText("1 of 2")).toBeInTheDocument();
+    expect(screen.getByText(/The demo's event has ended/)).toBeInTheDocument();
+    expect(screen.queryByText("Register as an attendee")).toBeNull();
+    expect(
+      screen.queryByRole("link", { name: /Open the public page/ }),
+    ).toBeNull();
+    // Folded, the next step is the report, not a link to the events list.
+    expect(
+      screen.getByText("Next:").parentElement?.parentElement,
+    ).toHaveTextContent("Next: Read last week's report");
   });
 
   describe("where it starts", () => {

@@ -60,11 +60,46 @@ describe("demoGuideSteps", () => {
     expect(steps.every((step) => step.done)).toBe(true);
   });
 
-  it("falls back to the events list when the seed is not there", () => {
-    expect(
-      demoGuideSteps({ ...SEED, events: [] }).every(
-        (s) => s.href === "/events",
-      ),
-    ).toBe(true);
+  it("offers every step, leading to the events list, until the events have loaded", () => {
+    const steps = demoGuideSteps({ ...SEED, events: undefined });
+
+    expect(steps).toHaveLength(5);
+    expect(steps.every((s) => s.href === "/events")).toBe(true);
+  });
+
+  it("follows the event once it is ready and while it is live (the first-use recheck, December 2026)", () => {
+    for (const status of ["READY", "LIVE"] as const) {
+      const steps = demoGuideSteps({
+        ...SEED,
+        events: SEED.events?.map((event) =>
+          event.id === "prep" ? { ...event, status } : event,
+        ),
+      });
+
+      expect(Object.fromEntries(steps.map((s) => [s.id, s.href]))).toEqual({
+        "launch-control": "/events/prep",
+        task: "/events/prep#runbook",
+        register: "/e/autumn",
+        triage: "/events/prep#live-interaction",
+        report: "/events/past/report",
+      });
+      expect(steps[0]?.action).toBe("Open Autumn product launch");
+      expect(steps.find((s) => s.id === "register")?.external).toBe(true);
+    }
+  });
+
+  it("offers no step that needs the event once it has ended, done or not", () => {
+    for (const registered of [false, true]) {
+      const steps = demoGuideSteps({
+        ...SEED,
+        registered,
+        events: SEED.events?.map((event) =>
+          event.id === "prep" ? { ...event, status: "COMPLETED" } : event,
+        ),
+      });
+
+      expect(steps.map((s) => s.id)).toEqual(["launch-control", "report"]);
+      expect(steps[0]?.action).toBe("Open it");
+    }
   });
 });
