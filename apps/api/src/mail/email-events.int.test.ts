@@ -84,7 +84,10 @@ class SwitchableMailer extends CapturingMailer {
 let addressCounter = 0;
 const newAddress = () => `198.18.1.${String((addressCounter += 1) % 250)}`;
 
-/** An SES event about an email to an attendee, as SNS's message text. */
+/**
+ * An SES event about the email to an attendee sent at `at`, as SNS's
+ * message text. `extra` replaces the report's own details.
+ */
 function sesEvent(
   attendeeId: string,
   eventType: string,
@@ -93,6 +96,7 @@ function sesEvent(
 ): string {
   const details: Record<string, object> = {
     Delivery: { delivery: { timestamp: at } },
+    DeliveryDelay: { deliveryDelay: { timestamp: at } },
     Complaint: { complaint: { timestamp: at } },
     Bounce: {
       bounce: {
@@ -213,6 +217,46 @@ describe("what became of each email to an attendee (FR-AD-7)", () => {
     ).toBe(204);
     expect(await delivery(api, owner, event.id)).toMatchObject({
       status: "BOUNCED",
+    });
+  });
+
+  it("counts, for one email, its last stage, whatever times SES gives (the live check, December 2026)", async () => {
+    const { api, owner, event, id } = await registered();
+    await vi.waitFor(async () => {
+      expect(await delivery(api, owner, event.id)).toMatchObject({
+        status: "SENT",
+      });
+    });
+    const sentAt = Date.parse((await delivery(api, owner, event.id))?.at ?? "");
+    const time = (ms: number) => new Date(sentAt + ms).toISOString();
+    const email = time(1000);
+
+    await post(
+      notification(
+        sesEvent(id, "Delivery", email, {
+          delivery: { timestamp: time(3000) },
+        }),
+      ),
+    );
+    // The complaint carries the receiving server's time, which can be
+    // earlier than SES's delivery: it still comes after.
+    await post(
+      notification(
+        sesEvent(id, "Complaint", email, {
+          complaint: { timestamp: time(500) },
+        }),
+      ),
+    );
+    expect(await delivery(api, owner, event.id)).toEqual({
+      status: "COMPLAINED",
+      at: email,
+      reason: null,
+    });
+
+    // A delay reported late, about the same email, undoes nothing.
+    await post(notification(sesEvent(id, "DeliveryDelay", email)));
+    expect(await delivery(api, owner, event.id)).toMatchObject({
+      status: "COMPLAINED",
     });
   });
 

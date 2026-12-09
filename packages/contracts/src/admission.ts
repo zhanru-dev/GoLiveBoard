@@ -136,7 +136,7 @@ export type EmailBounceReason = z.infer<typeof EmailBounceReason>;
 
 export const EmailDelivery = z.object({
   status: EmailDeliveryStatus,
-  /** When the mail service said so (or the email was sent). */
+  /** When that email was sent. */
   at: z.iso.datetime(),
   /** Why it bounced; null otherwise. */
   reason: EmailBounceReason.nullable(),
