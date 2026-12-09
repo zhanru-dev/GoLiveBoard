@@ -76,9 +76,7 @@ export function ReadinessPanel({
       aria-labelledby="readiness-heading"
       className={cn(
         "grid min-w-0 rounded-xl border bg-card",
-        // A draft's score, under the card: on a 320 px phone a criterion
-        // ("Owner and description") keeps to one line.
-        overview ? "gap-1 p-3 sm:p-5" : "gap-4 p-5 sm:p-6",
+        overview ? "gap-1 px-4 py-3 sm:p-5" : "gap-4 p-5 sm:p-6",
       )}
     >
       <div className="flex flex-wrap items-center">

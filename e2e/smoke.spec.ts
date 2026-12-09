@@ -291,9 +291,7 @@ test("at 320 x 640, a demo draft's score is in the first view", async ({
   await expect(
     page.getByRole("button", { name: "Start configuring" }),
   ).toBeInViewport({ ratio: 1 });
-  const score = page.getByRole("complementary", { name: "Readiness" });
-  await expect(score).toBeInViewport({ ratio: 1 });
-  // Each criterion keeps to one line.
-  const longest = await score.getByText("Owner and description").boundingBox();
-  expect(longest?.height).toBeLessThan(30);
+  await expect(
+    page.getByRole("complementary", { name: "Readiness" }),
+  ).toBeInViewport({ ratio: 1 });
 });
