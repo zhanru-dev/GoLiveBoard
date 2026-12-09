@@ -3,7 +3,7 @@
 import { Blocker, EventDetail, type EventStatus } from "@goliveboard/contracts";
 import { useMutation } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 
@@ -74,10 +74,16 @@ export function useMove(control: LaunchControl, eventId: string) {
     },
     onSettled: () => control.refresh(),
   });
-  return {
-    to: (status: EventStatus) => {
-      mutation.mutate(status);
+  // The same function from render to render, so effects can depend on it.
+  const { mutate } = mutation;
+  const to = useCallback(
+    (status: EventStatus) => {
+      mutate(status);
     },
+    [mutate],
+  );
+  return {
+    to,
     isPending: mutation.isPending,
     refusal,
   };

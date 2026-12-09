@@ -97,6 +97,11 @@ export interface CurrentTaskInput {
   readonly readiness: ReadinessAssessment;
   /** When a stream check was asked for that has not landed yet, if one was. */
   readonly streamCheckPendingSince: Date | null;
+  /**
+   * Whether the latest stream check succeeded but is older than going live
+   * allows: stale, not failed.
+   */
+  readonly streamCheckStale: boolean;
 }
 
 export interface CurrentWork {
@@ -116,11 +121,22 @@ export interface CurrentWork {
  * (launch-control/event-header.tsx).
  */
 export function currentTask(input: CurrentTaskInput): CurrentWork {
+  // A ready event days ahead: its stream was checked when it was marked
+  // ready, and checks begin again by themselves an hour before the start.
+  // A check that has only gone stale meanwhile sends it nowhere (the
+  // first-use report, December 2026: five minutes after Ready, the card
+  // said going live was refused). Going live early checks first.
+  const checksNotBegun =
+    input.status === "READY" &&
+    input.streamCheckStale &&
+    input.now.getTime() < input.startsAt.getTime() - GO_LIVE_FROM_MS;
   const blocked = new Map(
-    input.readiness.blockers.map((blocker) => [
-      blocker.criterion,
-      blocker.evidence,
-    ]),
+    input.readiness.blockers
+      .filter(
+        ({ criterion }) =>
+          !(checksNotBegun && criterion === "STREAM_REACHABLE"),
+      )
+      .map((blocker) => [blocker.criterion, blocker.evidence]),
   );
   const firstBlocked = PREPARATION.find(({ criterion }) =>
     blocked.has(criterion),
@@ -182,10 +198,16 @@ function markReadyNeeds(
 
 type StepState = PreparationStep["state"];
 
-/** Says the stream is being checked, while a check asked for is under way. */
+/**
+ * Says the stream is being checked, while a check asked for is under way:
+ * to confirm the stream, or before going live early.
+ */
 function withWaiting(task: CurrentTask, input: CurrentTaskInput): CurrentTask {
   const since = input.streamCheckPendingSince;
-  if (task.kind !== "CONFIRM_STREAM" || since === null) {
+  if (
+    (task.kind !== "CONFIRM_STREAM" && task.kind !== "WAIT_FOR_START") ||
+    since === null
+  ) {
     return task;
   }
   return {
@@ -275,7 +297,7 @@ function taskFor(
         return see(
           "WAIT_FOR_START",
           "Ready: nothing to do until an hour before the start",
-          "Stream checks begin an hour before the event; going live is the next step after that.",
+          "Stream checks begin an hour before the event; going live is the next step after that. It does not go live by itself: you press Go live.",
           "Come back then to go live when the stream starts.",
         );
       }

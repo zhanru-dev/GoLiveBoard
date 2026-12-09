@@ -7,7 +7,7 @@ import type { PrismaClient } from "../generated/prisma/client.js";
 import { CLOCK, type Clock } from "../shared/clock.js";
 import { DomainError } from "../shared/domain/domain-error.js";
 import { currentTask } from "./domain/current-task.js";
-import { assessReadiness } from "./domain/readiness.js";
+import { assessReadiness, STREAM_CHECK_FRESH_MS } from "./domain/readiness.js";
 import { loadReadinessInput } from "./readiness-input.js";
 
 /** FR-LC-2 to FR-LC-4: the readiness score as staff see it. */
@@ -55,6 +55,10 @@ export class ReadinessService {
         canEdit: actor.role !== "ANALYST" && event.status !== "ARCHIVED",
         readiness: assessment,
         streamCheckPendingSince,
+        streamCheckStale:
+          input.latestStreamCheck?.ok === true &&
+          now.getTime() - input.latestStreamCheck.checkedAt.getTime() >
+            STREAM_CHECK_FRESH_MS,
       }),
     };
   }

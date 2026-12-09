@@ -2613,6 +2613,192 @@ describe("LaunchControlPage", () => {
       });
     });
 
+    describe("a ready event days ahead (the first-use report, December 2026)", () => {
+      const WAIT = {
+        kind: "WAIT_FOR_START",
+        title: "Ready: nothing to do until an hour before the start",
+        reason: "Stream checks begin an hour before the event.",
+        outcome: "Come back then to go live when the stream starts.",
+        canAct: true,
+        section: null,
+        waiting: null,
+      } as const;
+      const STALE = {
+        criterion: "STREAM_REACHABLE",
+        evidence:
+          "The last successful stream check was 2 days ago; it must be less than 5 minutes old.",
+      } as const;
+      const DEMO = {
+        ...OWNER,
+        activeWorkspace: { ...OWNER.activeWorkspace, isDemo: true },
+      };
+      const ready = () =>
+        anEvent({
+          status: "READY",
+          allowedTransitions: ["LIVE", "CONFIGURING", "CANCELLED"],
+        });
+
+      it("says it does not go live by itself, and offers no going live now outside the demo", async () => {
+        serveEvent(
+          ready(),
+          aReadiness({ blockers: [], steps: [], task: WAIT }),
+        );
+        renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+
+        const now = await card();
+        expect(now).toHaveTextContent("It does not go live by itself");
+        expect(
+          within(now).queryByRole("button", { name: "Go live now" }),
+        ).toBeNull();
+      });
+
+      it("lets a demo visitor go live now, checking a stale stream first", async () => {
+        let readiness = aReadiness({
+          blockers: [STALE],
+          steps: [],
+          task: WAIT,
+        });
+        serveEvent(ready(), readiness);
+        const calls: string[] = [];
+        server.use(
+          http.get(`*/api/v1/events/${EVENT_ID}/readiness`, () =>
+            HttpResponse.json(readiness),
+          ),
+          http.post(`*/api/v1/events/${EVENT_ID}/stream/checks`, () => {
+            calls.push("check");
+            readiness = aReadiness({
+              blockers: [STALE],
+              steps: [],
+              task: {
+                ...WAIT,
+                waiting: {
+                  what: "Checking the stream",
+                  since: "2026-11-13T09:00:00.000Z",
+                  stuck: false,
+                },
+              },
+            });
+            return new HttpResponse(null, { status: 202 });
+          }),
+          http.post(
+            `*/api/v1/events/${EVENT_ID}/transitions`,
+            async ({ request }) => {
+              calls.push(
+                `move ${((await request.json()) as { to: string }).to}`,
+              );
+              return HttpResponse.json(anEvent({ status: "LIVE" }));
+            },
+          ),
+        );
+        renderScreen(<LaunchControlPage eventId={EVENT_ID} />, DEMO);
+        const user = userEvent.setup();
+
+        const now = await card();
+        expect(now).toHaveTextContent("This is the demo");
+        await user.click(
+          within(now).getByRole("button", { name: "Go live now" }),
+        );
+        const dialog = await screen.findByRole("alertdialog");
+        expect(dialog).toHaveTextContent(/Other visitors share this demo/);
+        await user.click(
+          within(dialog).getByRole("button", { name: "Go live now" }),
+        );
+
+        // The stream first: going live waits for its check.
+        await vi.waitFor(() => {
+          expect(calls).toEqual(["check"]);
+        });
+        expect(
+          await within(now).findByText(/Checking the stream/),
+        ).toBeVisible();
+        // While the check runs, nothing goes live.
+        expect(calls).toEqual(["check"]);
+        readiness = aReadiness({ blockers: [], steps: [], task: WAIT });
+        await vi.waitFor(
+          () => {
+            expect(calls).toEqual(["check", "move LIVE"]);
+          },
+          { timeout: 5000 },
+        );
+      });
+
+      it("goes nowhere when the check it asks for fails, even once the stream is fixed later", async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        try {
+          let readiness = aReadiness({
+            blockers: [STALE],
+            steps: [],
+            task: WAIT,
+          });
+          serveEvent(ready(), readiness);
+          const calls: string[] = [];
+          server.use(
+            http.get(`*/api/v1/events/${EVENT_ID}/readiness`, () =>
+              HttpResponse.json(readiness),
+            ),
+            http.post(`*/api/v1/events/${EVENT_ID}/stream/checks`, () => {
+              calls.push("check");
+              // The check fails: the stream comes first again.
+              readiness = aReadiness({
+                blockers: [
+                  {
+                    criterion: "STREAM_REACHABLE",
+                    evidence:
+                      "The last stream check failed just now (HTTP 404).",
+                  },
+                ],
+                steps: [],
+                task: {
+                  kind: "CONFIRM_STREAM",
+                  title: "Confirm the video stream",
+                  reason: "Going live is refused until this is fixed.",
+                  outcome: "",
+                  canAct: true,
+                  section: "STREAM",
+                  waiting: null,
+                },
+              });
+              return new HttpResponse(null, { status: 202 });
+            }),
+            http.post(`*/api/v1/events/${EVENT_ID}/transitions`, () => {
+              calls.push("move");
+              return HttpResponse.json(anEvent({ status: "LIVE" }));
+            }),
+          );
+          renderScreen(<LaunchControlPage eventId={EVENT_ID} />, DEMO);
+          const user = userEvent.setup({
+            advanceTimers: (ms) => vi.advanceTimersByTime(ms),
+          });
+
+          await user.click(
+            within(await card()).getByRole("button", { name: "Go live now" }),
+          );
+          await user.click(
+            within(await screen.findByRole("alertdialog")).getByRole("button", {
+              name: "Go live now",
+            }),
+          );
+          expect(
+            await within(await card()).findByText("Confirm the video stream", {
+              selector: "h3",
+            }),
+          ).toBeVisible();
+
+          // Fixed and checked later: being ready again goes nowhere by itself.
+          readiness = aReadiness({ blockers: [], steps: [], task: WAIT });
+          await vi.advanceTimersByTimeAsync(11_000);
+          expect(
+            await within(await card()).findByText(WAIT.title, {
+              selector: "h3",
+            }),
+          ).toBeVisible();
+          expect(calls).toEqual(["check"]);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+    });
+
     it("says what would still raise the score once only improvements are left", async () => {
       serveEvent(
         anEvent(),

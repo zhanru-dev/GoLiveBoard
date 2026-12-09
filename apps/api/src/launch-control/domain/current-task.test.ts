@@ -41,6 +41,7 @@ function input(changes: Partial<CurrentTaskInput>): CurrentTaskInput {
     canEdit: true,
     readiness: readiness([]),
     streamCheckPendingSince: null,
+    streamCheckStale: false,
     ...changes,
   };
 }
@@ -181,6 +182,57 @@ describe("currentTask", () => {
     expect(task.kind).toBe("CONFIRM_STREAM");
     expect(task.reason).toMatch(/^Going live is refused until this is fixed\./);
     expect(steps.at(-1)?.state).toBe("DONE");
+  });
+
+  it("keeps a ready event days ahead waiting for its start when its check has only gone stale (the first-use report, December 2026)", () => {
+    const early = new Date(START.getTime() - HOUR_MS - 1);
+    const stale = input({
+      status: "READY",
+      now: early,
+      readiness: readiness(["STREAM_REACHABLE"]),
+      streamCheckStale: true,
+    });
+
+    const { task, steps } = currentTask(stale);
+
+    expect(task.kind).toBe("WAIT_FOR_START");
+    expect(task.reason).toMatch(/It does not go live by itself/);
+    expect(steps.find(({ kind }) => kind === "CONFIRM_STREAM")?.state).toBe(
+      "DONE",
+    );
+    // Once checks begin, or when the check failed, the stream comes first.
+    expect(
+      currentTask({ ...stale, now: new Date(START.getTime() - HOUR_MS) }).task
+        .kind,
+    ).toBe("CONFIRM_STREAM");
+    expect(currentTask({ ...stale, streamCheckStale: false }).task.kind).toBe(
+      "CONFIRM_STREAM",
+    );
+    // Only the stream's staleness is overlooked.
+    expect(
+      currentTask({
+        ...stale,
+        readiness: readiness(["STREAM_REACHABLE", "HOLDING_SLATE"]),
+      }).task.kind,
+    ).toBe("UPLOAD_HOLDING_SLATE");
+  });
+
+  it("says the stream is being checked while waiting for the start, once asked", () => {
+    const now = new Date(START.getTime() - 24 * HOUR_MS);
+    const { task } = currentTask(
+      input({
+        status: "READY",
+        now,
+        readiness: readiness(["STREAM_REACHABLE"]),
+        streamCheckStale: true,
+        streamCheckPendingSince: new Date(now.getTime() - 5_000),
+      }),
+    );
+
+    expect(task).toMatchObject({
+      kind: "WAIT_FOR_START",
+      waiting: { what: "Checking the stream", stuck: false },
+    });
   });
 
   it("asks for nothing while a ready event is more than an hour away", () => {
