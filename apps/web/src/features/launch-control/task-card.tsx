@@ -36,6 +36,13 @@ import type { Move } from "./use-move";
 /** The id of the current task's title, to move focus back to it. */
 export const CURRENT_TASK_TITLE_ID = "current-task-title";
 
+/**
+ * A ready demo event's title: one instruction, the button under it, rather
+ * than "nothing to do until an hour before" above a button to go live now
+ * (the first-use recheck, December 2026).
+ */
+export const TRY_NOW_TITLE = "Ready to try going live";
+
 /** The tasks done by moving the event on, and where they move it. */
 const MOVES: Partial<Readonly<Record<CurrentTaskKind, EventStatus>>> = {
   START_CONFIGURING: "CONFIGURING",
@@ -158,7 +165,7 @@ export function TaskCard({
       tabIndex={-1}
       className="rounded-md text-2xl leading-tight font-semibold tracking-tight sm:text-3xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
     >
-      {task.title}
+      {tryNow ? TRY_NOW_TITLE : task.title}
     </h3>
   );
   return (
@@ -246,7 +253,8 @@ export function TaskCard({
           ) : (
             <Waiting waiting={task.waiting} />
           ))}
-        {waitingForStart ? (
+        {/* The demo's visitor goes live now: no time to come back. */}
+        {waitingForStart && !tryNow ? (
           <p className="font-semibold">
             Return{" "}
             {formatInZone(
