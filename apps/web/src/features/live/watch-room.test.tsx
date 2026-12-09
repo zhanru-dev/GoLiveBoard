@@ -544,6 +544,66 @@ describe("WatchRoom (FR-RN-1)", () => {
     ).toBeVisible();
   });
 
+  it("says at once that the event has ended, where the picture and the status were (the first-use report, December 2026)", async () => {
+    serveRoom();
+    renderScreen(
+      <WatchRoom
+        info={info({
+          status: "LIVE",
+          streamUrl: "https://stream.example.com/live.m3u8",
+        })}
+      />,
+    );
+    await screen.findByText("Will it ship?");
+    act(() => {
+      FakeRealtimeConnection.last?.options.onJoined?.("CHAT");
+      FakeRealtimeConnection.last?.options.onJoined?.("QUESTIONS");
+    });
+    expect(screen.getByText(/^Event status:/).parentElement).toHaveTextContent(
+      "Event status: Live",
+    );
+
+    act(() => {
+      FakeRealtimeConnection.last?.options.onStatus?.({
+        slug: SLUG,
+        status: "ENDED",
+        onHold: false,
+      });
+    });
+
+    // Beside the title, the final status.
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Product launch" }),
+    ).toBeVisible();
+    expect(screen.getByText(/^Event status:/).parentElement).toHaveTextContent(
+      "Event status: Ended",
+    );
+    // In place of the picture, before the page reloads.
+    expect(document.querySelector("video")).toBeNull();
+    expect(screen.getByText("The event has ended")).toBeVisible();
+    // Nothing that reads as if the event were still live.
+    expect(screen.queryByText(/^Live: /)).toBeNull();
+    // What was asked stays, to read (under its tab).
+    expect(screen.getByText("Will it ship?")).toBeInTheDocument();
+    expect(
+      screen.getAllByText(
+        "The event has ended: chat and questions are read-only.",
+      ).length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByRole("textbox", { name: /message/i })).toBeNull();
+  });
+
+  it("says the event has ended to an attendee who arrives or reloads after", async () => {
+    serveRoom();
+    renderScreen(<WatchRoom info={info({ status: "ENDED" })} />);
+
+    expect(await screen.findByText("The event has ended")).toBeVisible();
+    expect(screen.queryByRole("img")).toBeNull();
+    expect(screen.getByText(/^Event status:/).parentElement).toHaveTextContent(
+      "Event status: Ended",
+    );
+  });
+
   it("says when chat and questions update live, once both are joined", async () => {
     serveRoom();
     renderScreen(<WatchRoom info={info()} />);

@@ -4,10 +4,12 @@ import type {
   ChatPage,
   Poll,
   PollList,
+  PublicEventStatus,
   Question,
   QuestionList,
   WatchInfo,
 } from "@goliveboard/contracts";
+import { cn } from "cn";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -36,13 +38,24 @@ async function load<T>(path: string): Promise<T> {
   return response.body;
 }
 
+/** Beside the title: where the event is, as it changes. */
+const STATUS_WORDS: Readonly<Record<PublicEventStatus, string>> = {
+  UPCOMING: "Not started",
+  LIVE: "Live",
+  ENDED: "Ended",
+  CANCELLED: "Cancelled",
+};
+
 const STATE_NOTES: Partial<Record<ConnectionState, string>> = {
   reconnecting: "Reconnecting… Messages sent meanwhile go out once it is back.",
   "signed-out": "You have been signed out of this event.",
   refused: "You no longer have access to this event.",
 };
 
-/** The attendee's watch page (FR-RN-1): stream or slate, chat and Q&A. */
+/**
+ * The attendee's watch page (FR-RN-1): the title and where the event is,
+ * the stream or slate, chat and Q&A.
+ */
 export function WatchRoom({ info }: Readonly<{ info: WatchInfo }>) {
   const { slug } = info;
   const router = useRouter();
@@ -177,10 +190,40 @@ export function WatchRoom({ info }: Readonly<{ info: WatchInfo }>) {
   }
 
   const open = current === "UPCOMING" || current === "LIVE";
-  const closedReason = open ? undefined : "The event has ended.";
+  let closedReason: string | undefined;
+  if (current === "ENDED") {
+    closedReason = "The event has ended: chat and questions are read-only.";
+  } else if (current === "CANCELLED") {
+    closedReason = "The event has been cancelled.";
+  }
   const note = STATE_NOTES[state];
   return (
     <div className="grid gap-6" data-wide="">
+      <header className="grid gap-1">
+        <p className="text-sm font-medium text-muted-foreground">GoLiveBoard</p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight">
+            {info.title}
+          </h1>
+          <p
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium",
+              current === "LIVE"
+                ? "border-transparent bg-danger-soft text-danger"
+                : "text-muted-foreground",
+            )}
+          >
+            {current === "LIVE" ? (
+              <span
+                aria-hidden="true"
+                className="size-1.5 rounded-full bg-danger"
+              />
+            ) : null}
+            <span className="sr-only">Event status: </span>
+            {STATUS_WORDS[current]}
+          </p>
+        </div>
+      </header>
       {note === undefined ? null : (
         <PublicNotice role={state === "reconnecting" ? "status" : "alert"}>
           <p>{note}</p>
@@ -191,11 +234,17 @@ export function WatchRoom({ info }: Readonly<{ info: WatchInfo }>) {
           )}
         </PublicNotice>
       )}
-      <p role="status" className="text-xs text-muted-foreground">
-        {joined.has("CHAT") && joined.has("QUESTIONS") && state === "connected"
-          ? "Live: chat and questions update as they happen."
-          : "Connecting…"}
-      </p>
+      {/* "Live" here is about chat: once the event is over, it would read
+          as the event's (the first-use report, December 2026). */}
+      {open ? (
+        <p role="status" className="text-xs text-muted-foreground">
+          {joined.has("CHAT") &&
+          joined.has("QUESTIONS") &&
+          state === "connected"
+            ? "Live: chat and questions update as they happen."
+            : "Connecting…"}
+        </p>
+      ) : null}
       {/* On a wide screen chat and questions sit beside the picture, so
           attendees take part without scrolling away from it; on a phone
           they follow it (the owner's walkthrough, December 2026). */}
