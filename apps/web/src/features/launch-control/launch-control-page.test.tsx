@@ -183,9 +183,10 @@ describe("LaunchControlPage", () => {
     expect(
       screen.queryByRole("complementary", { name: "Readiness" }),
     ).toBeNull();
-    await userEvent.click(
-      await screen.findByRole("link", { name: "Readiness 35/100" }),
-    );
+    const link = await screen.findByRole("link", { name: "Readiness 35/100" });
+    // Past a draft, the card's score is the way to it on a phone too.
+    expect(link.parentElement).not.toHaveClass("max-sm:hidden");
+    await userEvent.click(link);
     const panel = await screen.findByRole("complementary", {
       name: "Readiness",
     });
@@ -1788,7 +1789,10 @@ describe("LaunchControlPage", () => {
 
     it("puts a draft's steps where every later stage keeps them, and its score under the card", async () => {
       serveEvent(
-        anEvent({ status: "DRAFT" }),
+        anEvent({
+          status: "DRAFT",
+          allowedTransitions: ["CONFIGURING", "CANCELLED"],
+        }),
         aReadiness({
           task: {
             kind: "START_CONFIGURING",
@@ -1821,10 +1825,13 @@ describe("LaunchControlPage", () => {
         now.compareDocumentPosition(score) & Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
       // The card's score, there at every stage, leads to it, not to All
-      // settings.
-      await userEvent.click(
-        within(now).getByRole("link", { name: "Readiness 35/100" }),
-      );
+      // settings. On a phone it waits, the score being right under the
+      // card; so does the card's empty form, which would still take room.
+      const link = within(now).getByRole("link", { name: "Readiness 35/100" });
+      expect(link.parentElement).toHaveClass("max-sm:hidden");
+      expect(within(now).getByRole("group")).toBeEmptyDOMElement();
+      expect(within(now).getByRole("group")).toHaveClass("empty:hidden");
+      await userEvent.click(link);
       expect(
         within(score).getByRole("heading", { name: "Readiness" }),
       ).toHaveFocus();
