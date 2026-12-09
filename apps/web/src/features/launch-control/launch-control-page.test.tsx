@@ -1313,7 +1313,7 @@ describe("LaunchControlPage", () => {
       const row = async (name: string) =>
         (await within(audience).findByText(name)).closest("tr") as HTMLElement;
       expect(await row("Grace Hopper")).toHaveTextContent(
-        "Email delivered to their mail server",
+        "Email delivered to their mail server. Cannot find it? Ask them to look in their junk folder.",
       );
       expect(await row("Ada Lovelace")).toHaveTextContent(
         "Email bounced: an earlier email to this address bounced or was marked as spam, so none is sent now. Ask them to register with another address.",
