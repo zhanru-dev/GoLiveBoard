@@ -142,7 +142,12 @@ export function TaskCard({
   const compactStart = starting && to !== undefined;
   const uploadingSlate = task.kind === "UPLOAD_HOLDING_SLATE" && task.canAct;
   const editor = (
-    <fieldset disabled={unavailable || held !== undefined} className="min-w-0">
+    // Without a form it takes no room: an empty row would still get the
+    // card's gap.
+    <fieldset
+      disabled={unavailable || held !== undefined}
+      className="min-w-0 empty:hidden"
+    >
       {children}
     </fieldset>
   );
@@ -208,8 +213,16 @@ export function TaskCard({
           </>
         )}
         {starting && <Action task={task} event={event} move={move} to={to} />}
-        <div className="flex flex-wrap items-start gap-x-4 text-sm sm:gap-x-6">
-          {/* In a draft too: the score is in the same place at every stage. */}
+        <div
+          className={cn(
+            "flex flex-wrap items-start gap-x-4 text-sm sm:gap-x-6",
+            compactStart && "max-sm:hidden",
+          )}
+        >
+          {/* In a draft too: the score is in the same place at every stage.
+              Not on a phone, where the draft's score is right under the
+              card (the first-use report, December 2026: at 320 x 640 the
+              score ran past the first view). */}
           {held === undefined && !unavailable ? (
             <a
               href="#readiness-heading"

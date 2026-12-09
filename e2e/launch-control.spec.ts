@@ -280,7 +280,11 @@ test("a Manager prepares an event in Launch Control until only the stream blocks
   ]) {
     await page.setViewportSize(viewport);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
-    await expect(score).toBeInViewport({ ratio: 1 });
+    // On a phone the score under the card is whole in the first view, and
+    // the card's link to it waits (the first-use report, December 2026: at
+    // 320 x 640 the score ran past the first view).
+    await expect(score).toBeHidden();
+    await expect(readiness).toBeInViewport({ ratio: 1 });
     await expect(
       page.getByRole("button", { name: "Start configuring" }),
     ).toBeInViewport({ ratio: 1 });

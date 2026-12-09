@@ -302,3 +302,27 @@ test("a demo visitor registers for a demo event and confirms from the demo inbox
   );
   await attendee.close();
 });
+
+/**
+ * The first-use report, December 2026: on a 320 x 640 screen a draft's
+ * score ran past the first view. Its link on the card waits on a phone, the
+ * score being right under the card, and the demo's notice keeps to two
+ * lines.
+ */
+test("at 320 x 640, a demo draft's score is in the first view", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/sign-in");
+  await page.getByRole("button", { name: "Try the demo" }).click();
+  await page
+    .getByRole("link", { name: "Quarterly all-hands", exact: true })
+    .click();
+
+  await expect(
+    page.getByRole("button", { name: "Start configuring" }),
+  ).toBeInViewport({ ratio: 1 });
+  await expect(
+    page.getByRole("complementary", { name: "Readiness" }),
+  ).toBeInViewport({ ratio: 1 });
+});

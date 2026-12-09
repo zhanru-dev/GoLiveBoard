@@ -20,9 +20,9 @@ describe("AppShell", () => {
 
     renderScreen(<AppShell me={demo}>Content</AppShell>);
 
-    expect(screen.getByRole("note")).toHaveTextContent("shared demo workspace");
+    // Short enough for two lines on a 320 px phone.
     expect(screen.getByRole("note")).toHaveTextContent(
-      "Resets daily at 03:00 UK time",
+      "A shared demo workspace: others see your changes. Resets daily at 03:00 UK time.",
     );
   });
 

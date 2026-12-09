@@ -234,13 +234,14 @@ export function AppShell({
           </header>
         </div>
         <div className="flex min-w-0 flex-1 flex-col">
+          {/* Short enough for two lines on a 320 px phone, not three. */}
           {me.activeWorkspace.isDemo ? (
             <p
               role="note"
-              className="border-b border-warning/20 bg-warning-soft px-6 py-2 text-center text-sm text-warning"
+              className="border-b border-warning/20 bg-warning-soft px-4 py-2 text-center text-sm text-warning sm:px-6"
             >
-              This is a shared demo workspace. Others see your changes. Resets
-              daily at 03:00 UK time.
+              A shared demo workspace: others see your changes. Resets daily at
+              03:00 UK time.
             </p>
           ) : null}
           {/* The demo's guide beside the page on wide screens, above it
