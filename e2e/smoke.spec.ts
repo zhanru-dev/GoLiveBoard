@@ -226,7 +226,36 @@ test("a visitor signs in to the demo with one click", async ({ page }) => {
     page.getByRole("button", { name: "Switch workspace" }),
   ).toHaveText("Northwind Events (demo)");
   await expect(
-    page.getByRole("link", { name: "Autumn product launch" }),
+    page.getByRole("link", { name: "Autumn product launch", exact: true }),
+  ).toBeVisible();
+});
+
+/**
+ * The first-use report, December 2026: on a phone, the demo's event to
+ * prepare was 875 px down, under New event and four filter fields.
+ */
+test("on a phone, the demo puts the event to prepare in the first view", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/sign-in");
+  await page.getByRole("button", { name: "Try the demo" }).click();
+  await expect(page.getByRole("heading", { name: "Events" })).toBeVisible({
+    timeout: SIGNED_IN_MS,
+  });
+
+  const next = page.getByRole("link", {
+    name: "Continue preparing Autumn product launch",
+  });
+  await expect(next).toBeInViewport({ ratio: 1 });
+  // The filters wait behind one button.
+  await expect(page.getByLabel("Search titles")).toBeHidden();
+  await page.getByRole("button", { name: "Search and filter" }).click();
+  await expect(page.getByLabel("Search titles")).toBeVisible();
+
+  await next.click();
+  await expect(
+    page.getByRole("heading", { name: "Autumn product launch" }),
   ).toBeVisible();
 });
 
@@ -238,7 +267,9 @@ test("a demo visitor registers for a demo event and confirms from the demo inbox
   // registration, and follows its public page link.
   await page.goto("/sign-in");
   await page.getByRole("button", { name: "Try the demo" }).click();
-  await page.getByRole("link", { name: "Autumn product launch" }).click();
+  await page
+    .getByRole("link", { name: "Autumn product launch", exact: true })
+    .click();
   await openAllSettings(page);
   const audience = page.getByRole("region", { name: "Audience" });
   const publicPath =

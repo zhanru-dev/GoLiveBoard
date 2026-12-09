@@ -69,7 +69,9 @@ test("a visitor can try the demo, when it is on", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Events" })).toBeVisible({
     timeout: 15_000,
   });
-  await expect(page.getByText("Autumn product launch")).toBeVisible();
+  await expect(
+    page.getByText("Autumn product launch", { exact: true }),
+  ).toBeVisible();
 });
 
 /**

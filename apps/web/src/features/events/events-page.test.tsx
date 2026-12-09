@@ -69,6 +69,24 @@ describe("EventsPage", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("keeps search and filters behind one button on a phone (the first-use report, December 2026)", async () => {
+    serveEvents({ "": { items: [], nextCursor: null } });
+    renderScreen(<EventsPage />, OWNER);
+    const user = userEvent.setup();
+
+    const toggle = screen.getByRole("button", { name: "Search and filter" });
+    const form = screen.getByRole("search");
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle).toHaveAttribute("aria-controls", form.id);
+    // Hidden below the small breakpoint only: wider screens show the fields.
+    expect(form).toHaveClass("max-sm:hidden");
+
+    await user.click(toggle);
+
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(form).not.toHaveClass("max-sm:hidden");
+  });
+
   it("searches and filters by status", async () => {
     const requests = serveEvents({ "": { items: [], nextCursor: null } });
     renderScreen(<EventsPage />, OWNER);
