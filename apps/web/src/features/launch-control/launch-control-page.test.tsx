@@ -2655,8 +2655,32 @@ describe("LaunchControlPage", () => {
         const now = await card();
         expect(now).toHaveTextContent("It does not go live by itself");
         expect(
+          within(now).getByRole("heading", { name: WAIT.title }),
+        ).toBeInTheDocument();
+        expect(now).toHaveTextContent(/Return \w{3}, \d+ \w{3} \d{4}/);
+        expect(
           within(now).queryByRole("button", { name: "Go live now" }),
         ).toBeNull();
+      });
+
+      it("gives a demo visitor one instruction: going live now, with no time to come back", async () => {
+        serveEvent(
+          ready(),
+          aReadiness({ blockers: [], steps: [], task: WAIT }),
+        );
+        renderScreen(<LaunchControlPage eventId={EVENT_ID} />, DEMO);
+
+        const now = await card();
+        expect(
+          within(now).getByRole("heading", { name: "Ready to try going live" }),
+        ).toBeInTheDocument();
+        expect(within(now).queryByText(WAIT.title)).toBeNull();
+        expect(now).not.toHaveTextContent("Return");
+        expect(
+          within(now)
+            .getAllByRole("button")
+            .map((button) => button.textContent),
+        ).toEqual(["Go live now"]);
       });
 
       it("lets a demo visitor go live now, checking a stale stream first", async () => {
@@ -2795,7 +2819,7 @@ describe("LaunchControlPage", () => {
           readiness = aReadiness({ blockers: [], steps: [], task: WAIT });
           await vi.advanceTimersByTimeAsync(11_000);
           expect(
-            await within(await card()).findByText(WAIT.title, {
+            await within(await card()).findByText("Ready to try going live", {
               selector: "h3",
             }),
           ).toBeVisible();
