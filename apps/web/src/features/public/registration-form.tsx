@@ -95,6 +95,14 @@ export function RegistrationForm({
           Check your inbox. If this address can register, we have sent it a link
           to confirm and join. The link works once, within 15 minutes.
         </p>
+        {/* School and work mail often files a new sender as junk (the
+            owner's newcomer test, December 2026: delivered, but in junk). */}
+        {demoMode ? null : (
+          <p>
+            Not there within a few minutes? Look in your junk or spam folder,
+            and mark it as not junk so our next emails reach your inbox.
+          </p>
+        )}
         {demoMode ? (
           <p>
             This is the demo: nothing is really sent.{" "}

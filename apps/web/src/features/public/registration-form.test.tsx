@@ -59,6 +59,10 @@ describe("RegistrationForm (FR-AD-3, FR-AD-6)", () => {
     expect(await screen.findByRole("status")).toHaveTextContent(
       "If this address can register, we have sent it a link",
     );
+    // It may well be in junk: say where to look.
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Not there within a few minutes? Look in your junk or spam folder",
+    );
     expect(
       screen.queryByRole("link", { name: "Open the demo inbox" }),
     ).toBeNull();
@@ -93,6 +97,8 @@ describe("RegistrationForm (FR-AD-3, FR-AD-6)", () => {
     expect(
       await screen.findByRole("link", { name: "Open the demo inbox" }),
     ).toHaveAttribute("href", "/demo-inbox");
+    // Nothing is sent, so there is no junk folder to look in.
+    expect(screen.getByRole("status")).not.toHaveTextContent(/junk/);
   });
 
   it("shows the API's field errors next to their fields", async () => {

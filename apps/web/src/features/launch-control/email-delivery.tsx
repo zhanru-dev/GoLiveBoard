@@ -32,7 +32,7 @@ export function deliveryWords({ status, reason }: EmailDelivery): string {
     case "SENT":
       return "Email sent";
     case "DELIVERED":
-      return "Email delivered to their mail server";
+      return "Email delivered to their mail server. Cannot find it? Ask them to look in their junk folder.";
     case "DELAYED":
       return "Email delayed: their mail server has not taken it yet, and it is being tried again";
     case "BOUNCED":

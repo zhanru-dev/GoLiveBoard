@@ -8,7 +8,10 @@ const AT = "2026-12-08T21:00:00.000Z";
 describe("deliveryWords", () => {
   it.each([
     ["SENT", "Email sent"],
-    ["DELIVERED", "Email delivered to their mail server"],
+    [
+      "DELIVERED",
+      "Email delivered to their mail server. Cannot find it? Ask them to look in their junk folder.",
+    ],
     [
       "DELAYED",
       "Email delayed: their mail server has not taken it yet, and it is being tried again",
