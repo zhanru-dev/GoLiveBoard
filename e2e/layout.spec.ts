@@ -186,6 +186,39 @@ test.describe("fields side by side line up", () => {
   });
 });
 
+/**
+ * The first-use report, December 2026: on a 390 px phone the operations
+ * room's heading was 645 px down, under the workspace's navigation and the
+ * event's tabs with their descriptions. Launch Control already kept the
+ * navigation behind Menu; now every page of an event does.
+ */
+test("on a phone, an event's pages keep the navigation out of the way", async ({
+  page,
+}) => {
+  const event = await openEvent(page.request);
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const path of [
+    `/events/${event.id}/live`,
+    `/events/${event.id}/report`,
+  ]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    const main = page.getByRole("navigation", { name: "Main" });
+    await expect(main).toBeHidden();
+    await page.getByRole("button", { name: "Menu" }).click();
+    await expect(main.getByRole("link", { name: "Events" })).toBeVisible();
+  }
+
+  // The tabs keep their titles; what each is for waits for a wider screen.
+  await page.goto(`/events/${event.id}/live`);
+  const tabs = page.getByRole("navigation", { name: "Event pages" });
+  await expect(
+    tabs.getByRole("link", { name: "Operations room" }),
+  ).toBeVisible();
+  await expect(tabs.getByText("Run it live")).toBeHidden();
+  await expect(tabs.getByText("Once the event has ended")).toBeVisible();
+});
+
 test.describe("reflow and target size at 320 CSS pixels (NFR-6)", () => {
   test.use({ viewport: { width: 320, height: 640 } });
 

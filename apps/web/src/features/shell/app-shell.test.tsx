@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { OWNER, renderScreen } from "@/testing/render";
 
-import { AppShell, isCurrent } from "./app-shell";
+import { AppShell, isCurrent, isEventPage } from "./app-shell";
 
 describe("AppShell", () => {
   it("warns that the demo workspace is shared and reset every night", () => {
@@ -108,6 +108,16 @@ describe("AppShell", () => {
     expect(isCurrent("/events/0195f0a0/ops", "/events")).toBe(true);
     expect(isCurrent("/eventsx", "/events")).toBe(false);
     expect(isCurrent("/settings/integrations", "/settings/team")).toBe(false);
+  });
+
+  it("knows an event's pages, where a phone keeps the navigation behind Menu", () => {
+    for (const page of ["", "/live", "/report", "/audit"]) {
+      expect(isEventPage(`/events/0195f0a0${page}`)).toBe(true);
+    }
+    expect(isEventPage("/events")).toBe(false);
+    expect(isEventPage("/events/new")).toBe(false);
+    expect(isEventPage("/events/0195f0a0/elsewhere")).toBe(false);
+    expect(isEventPage("/reports")).toBe(false);
   });
 
   it("shows only the workspace's name on its switch button, which its accessible name contains (WCAG 2.5.3)", () => {

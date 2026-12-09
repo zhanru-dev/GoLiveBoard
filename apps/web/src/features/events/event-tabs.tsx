@@ -9,7 +9,9 @@ export type EventPage = "launch-control" | "ops-room" | "report" | "audit";
  * An event's pages, each with what it is for (docs/design/learnability.md):
  * the same tabs on Launch Control, the ops room, the report and the event's
  * audit trail. The report exists once the event has ended; until then the
- * tab says so. Only the public page leaves the event, in a new tab.
+ * tab says so. Only the public page leaves the event, in a new tab. On a
+ * phone the tabs show their titles alone, except the report's while it
+ * cannot be opened yet.
  */
 export function EventTabs({
   event,
@@ -78,7 +80,7 @@ function Tab({
 }>) {
   const hintId = `tab-hint-${label.toLowerCase().replaceAll(" ", "-")}`;
   const className = cn(
-    "-mb-px flex flex-col gap-0.5 border-b-2 px-3.5 py-2.5",
+    "-mb-px flex flex-col gap-0.5 border-b-2 px-3.5 py-2.5 max-sm:px-2.5",
     current
       ? "border-primary text-foreground"
       : "border-transparent text-muted-foreground hover:text-foreground",
@@ -97,10 +99,12 @@ function Tab({
           </>
         ) : null}
       </span>
+      {/* Not on a phone, where the tabs would take a fifth of the screen;
+          it stays the link's description there too. */}
       <span
         id={hintId}
         aria-hidden="true"
-        className="text-xs text-subtle-foreground"
+        className="text-xs text-subtle-foreground max-sm:hidden"
       >
         {hint}
       </span>
