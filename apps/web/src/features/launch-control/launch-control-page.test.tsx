@@ -164,9 +164,21 @@ describe("LaunchControlPage", () => {
       name: "Readiness",
     });
     expect(within(panel).getByText("35")).toBeInTheDocument();
-    expect(
-      within(panel).getByRole("list", { name: "Criteria" }),
-    ).toBeInTheDocument();
+    const criteria = within(panel).getByRole("list", { name: "Criteria" });
+    // On a phone, the summary until asked for the details (the first-use
+    // recheck, December 2026).
+    expect(criteria).toHaveClass("max-sm:hidden");
+    // jsdom's name computation drops the space a browser keeps.
+    const details = within(panel).getByRole("button", {
+      name: /^Show ?Scoring details$/,
+    });
+    expect(details).toHaveAttribute("aria-controls", criteria.id);
+    await userEvent.click(details);
+    expect(criteria).not.toHaveClass("max-sm:hidden");
+    await userEvent.click(
+      within(panel).getByRole("button", { name: /^Hide ?Scoring details$/ }),
+    );
+    expect(criteria).toHaveClass("max-sm:hidden");
     expect(
       screen.getByRole("button", { name: "All settings" }),
     ).toHaveAttribute("aria-expanded", "false");
