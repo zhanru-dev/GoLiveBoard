@@ -1,0 +1,16 @@
+// The uptime check (infra/terraform/modules/uptime): run every minute.
+// It fails unless the public readiness endpoint answers 200 within 10 s,
+// and the alarm counts the failures.
+const URL_TO_CHECK = "${url}";
+
+export const handler = async () => {
+  const response = await fetch(URL_TO_CHECK, {
+    headers: { "user-agent": "goliveboard-uptime-check" },
+    redirect: "manual",
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (response.status !== 200) {
+    throw new Error(`$${URL_TO_CHECK} answered $${response.status}`);
+  }
+  return { status: response.status };
+};

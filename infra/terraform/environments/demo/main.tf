@@ -101,6 +101,13 @@ module "github_oidc" {
   database_identifier  = module.database.identifier
 }
 
+module "uptime" {
+  source      = "../../modules/uptime"
+  name        = local.name
+  site_domain = var.site_domain
+  alert_email = var.alert_email
+}
+
 module "budgets" {
   source           = "../../modules/budgets"
   name             = local.name

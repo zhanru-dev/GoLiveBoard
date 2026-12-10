@@ -51,7 +51,7 @@ variable "github_oidc_subject_prefix" {
 }
 
 variable "alert_email" {
-  description = "Receives budget alerts, DMARC reports and certificate notices."
+  description = "Receives budget alerts, uptime alerts, DMARC reports and certificate notices."
   type        = string
 }
 
