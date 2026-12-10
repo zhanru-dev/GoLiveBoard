@@ -7,14 +7,21 @@
 #
 #   ACTION=migrate SHA=<sha>   prisma migrate deploy, in a one-off container
 #   ACTION=deploy  SHA=<sha>   start the release, and wait until it is healthy
-#   ACTION=current             print the SHA that is running
+#   ACTION=current             print the SHA that is running, and the last
+#                              known good one
+#   ACTION=verified SHA=<sha>  record the running release as the last known
+#                              good one: the pipeline says so once its smoke
+#                              tests pass against it
 #
-# Prints "previous=<sha>" before a deploy, so the pipeline knows what to roll
-# back to, and "deployed=<sha>" once the release is healthy. Each release's
-# two files stay in /opt/goliveboard/releases (a few kilobytes each).
+# Prints "previous=<sha>" and "last_good=<sha>" before a deploy, so the
+# pipeline knows what to roll back to, and "deployed=<sha>" once the release
+# is healthy. "current" points at the release that runs, healthy but not
+# necessarily verified; "last-good" at the last one that passed the smoke
+# tests too. Each release's two files stay in /opt/goliveboard/releases (a
+# few kilobytes each).
 set -euo pipefail
 
-ACTION="$${ACTION:?ACTION is migrate, deploy or current}"
+ACTION="$${ACTION:?ACTION is migrate, deploy, current or verified}"
 # GOLIVEBOARD_ROOT is for the script's tests only; SSM never sets it.
 ROOT="$${GOLIVEBOARD_ROOT:-/opt/goliveboard}"
 REGION="${region}"
@@ -25,14 +32,31 @@ current_sha() {
   if [[ -L "$ROOT/current" ]]; then basename "$(readlink "$ROOT/current")"; fi
 }
 
+last_good_sha() {
+  if [[ -L "$ROOT/last-good" ]]; then basename "$(readlink "$ROOT/last-good")"; fi
+}
+
 if [[ "$ACTION" == current ]]; then
   echo "current=$(current_sha)"
+  echo "last_good=$(last_good_sha)"
   exit 0
 fi
 
 SHA="$${SHA:?SHA is the commit to migrate or deploy}"
 [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "SHA must be a full commit SHA" >&2; exit 2; }
 RELEASE="$ROOT/releases/$SHA"
+
+# Only the release that runs can be the last known good one: the pipeline
+# has just run the smoke tests against it.
+if [[ "$ACTION" == verified ]]; then
+  if [[ "$(current_sha)" != "$SHA" ]]; then
+    echo "$SHA is not the running release ($(current_sha)): not recorded" >&2
+    exit 1
+  fi
+  ln -sfn "$RELEASE" "$ROOT/last-good"
+  echo "last_good=$SHA"
+  exit 0
+fi
 
 # One deploy or migration at a time, and the watchdog leaves
 # the containers alone meanwhile: a release coming up is not a hang
@@ -89,6 +113,7 @@ case "$ACTION" in
     ;;
   deploy)
     echo "previous=$(current_sha)"
+    echo "last_good=$(last_good_sha)"
     # No room made here: the migration, just before, did, and pulled the
     # API image this needs; a rollback finds the previous release's images
     # still there, since nothing has removed them yet.
