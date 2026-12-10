@@ -31,7 +31,8 @@
     "test:e2e:stack": "E2E_TARGET=stack playwright test",
     "test:watch": "vitest --project \"!*-int\"",
     "test:coverage": "vitest run --project \"!*-int\" --coverage",
-    "check": "npm run format:check && npm run lint && npm run typecheck && npm run depcruise",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run depcruise && npm run check:migrations",
+    "check:migrations": "node scripts/check-migrations.mjs",
     "load:nfr4": "node load/run.mjs",
     "load:polls": "node load/run.mjs polls",
     "lighthouse": "lhci autorun --config=lighthouserc.cjs && node scripts/lighthouse-inp.mjs"
