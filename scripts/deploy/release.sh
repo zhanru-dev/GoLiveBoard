@@ -11,10 +11,13 @@
 #   1. migrate:  prisma migrate deploy on the host (expand-and-contract, so
 #                the running release keeps working);
 #   2. deploy:   start the release; the host answers with the SHA it ran
-#                before ("previous=");
+#                before ("previous=") and the last one that passed the smoke
+#                tests ("last_good=");
 #   3. ready:    wait for /api/v1/health/ready on the public URL;
-#   4. smoke:    the smoke tests against the public URL;
-#   5. on any failure after step 2 began: deploy "previous" again, wait
+#   4. smoke:    the smoke tests against the public URL; once they pass, the
+#                host records the release as the last known good one;
+#   5. on any failure after step 2 began: deploy the last known good release
+#      again ("previous" before the host knew one), wait
 #      until it is ready and passes the smoke tests (without the drill's
 #      forced failure), once more after a pause if it does not, then fail,
 #      so the run is red and the site is up. If both attempts fail, the log
@@ -94,27 +97,49 @@ ready() {
 }
 
 previous=""
+last_good=""
+
+# Records a release as the last known good one: it is running and has just
+# passed the smoke tests. A failure here leaves the older record, not the
+# site, wrong: the next rollback goes further back.
+verified() {
+  if host verified "$1" >/dev/null; then
+    log "$1 is the last known good release"
+  else
+    log "could not record $1 as the last known good release"
+  fi
+}
 
 rollback() {
-  if [[ -z $previous || $previous == "$SHA" ]]; then
+  # The last release that passed the smoke tests; the one that ran before,
+  # until the host has recorded one. "previous" may have been healthy but
+  # never verified, when a release and its rollback both failed.
+  local target=""
+  if [[ -n $last_good && $last_good != "$SHA" ]]; then
+    target=$last_good
+  elif [[ -n $previous && $previous != "$SHA" ]]; then
+    target=$previous
+  fi
+  if [[ -z $target ]]; then
     log "nothing to roll back to (first release, or the same commit)"
     return 1
   fi
   local attempt
   for attempt in 1 2; do
-    log "rolling back to $previous (attempt $attempt of 2)"
+    log "rolling back to $target (attempt $attempt of 2)"
     # This checkout's smoke tests, against the previous release: they check
     # what every release must do, never this release's new features.
-    if host deploy "$previous" >/dev/null && ready && SMOKE_FORCE_FAILURE="" bash -c "$SMOKE_COMMAND"; then
-      log "rolled back to $previous: ready, and its smoke tests pass"
+    if host deploy "$target" >/dev/null && ready && SMOKE_FORCE_FAILURE="" bash -c "$SMOKE_COMMAND"; then
+      log "rolled back to $target: ready, and its smoke tests pass"
+      verified "$target"
       return 0
     fi
     if ((attempt < 2)); then
       sleep "$ROLLBACK_PAUSE"
     fi
   done
-  log "ROLLBACK FAILED: $previous is not ready and passing its smoke tests after 2 attempts; the site may be down"
-  echo "::error title=Rollback failed::$previous did not come back ready and passing its smoke tests. Check the site; the uptime alarm emails if it is down (runbooks/deploy-and-roll-back.md)." >&2
+  log "ROLLBACK FAILED: $target is not ready and passing its smoke tests after 2 attempts; the site may be down"
+  echo "::error title=Rollback failed::$target did not come back ready and passing its smoke tests. Check the site; the uptime alarm emails if it is down (runbooks/deploy-and-roll-back.md)." >&2
   return 1
 }
 
@@ -184,7 +209,8 @@ log "deploying $SHA"
 output=$(host deploy "$SHA")
 deployed=$?
 previous=$(printf '%s\n' "$output" | sed -n 's/^previous=\([0-9a-f]\{40\}\)$/\1/p' | tail -n 1)
-log "previous release: ${previous:-none}"
+last_good=$(printf '%s\n' "$output" | sed -n 's/^last_good=\([0-9a-f]\{40\}\)$/\1/p' | tail -n 1)
+log "previous release: ${previous:-none}; last known good: ${last_good:-none recorded}"
 
 if ((deployed != 0)); then
   log "the release did not become healthy"
@@ -204,4 +230,5 @@ if ! bash -c "$SMOKE_COMMAND"; then
   exit 1
 fi
 
+verified "$SHA"
 log "released $SHA"

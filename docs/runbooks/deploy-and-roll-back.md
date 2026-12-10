@@ -72,7 +72,7 @@ STACK_API_IMAGE=goliveboard-api:previous STACK_WEB_IMAGE=goliveboard-web:previou
     --parameters Action=deploy,Sha=<full sha>
   ```
 
-- **Which release is running:** use `Action=current`, or `readlink /opt/goliveboard/current` in an SSM session.
+- **Which release is running:** use `Action=current`, or `readlink /opt/goliveboard/current` in an SSM session. It also prints `last_good=`: the last release that passed the smoke tests (`/opt/goliveboard/last-good`), which an automatic rollback goes back to. A rollback by hand to that SHA is the safe choice.
 
 **The host's disk is full of images** (`no space left on device` in the deploy's log). The deploy script makes room before the migration pulls the new release's image, and again once the release is healthy: every image no container uses goes (`infra/deploy/host-deploy.sh.tftpl`, 8 December 2026). Before that, only images more than a week old went, and a day of deploys filled the 30 GB disk. If the host still has an older script, install the current one and deploy again:
 

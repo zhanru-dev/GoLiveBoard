@@ -48,7 +48,7 @@ run "the_deploy_document_takes_only_a_listed_action_and_a_full_sha" {
     error_message = "The SHA must be 40 hex digits or empty: nothing else reaches the shell."
   }
   assert {
-    condition     = toset(jsondecode(aws_ssm_document.deploy.content).parameters.Action.allowedValues) == toset(["migrate", "deploy", "current"])
+    condition     = toset(jsondecode(aws_ssm_document.deploy.content).parameters.Action.allowedValues) == toset(["migrate", "deploy", "current", "verified"])
     error_message = "The action must come from the list."
   }
   assert {

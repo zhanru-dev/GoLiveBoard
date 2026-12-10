@@ -71,6 +71,7 @@ case $args in
         fi
         if [[ $action == deploy ]]; then
           [[ -n \${PREVIOUS:-} ]] && echo "previous=$PREVIOUS"
+          [[ -n \${LAST_GOOD:-} ]] && echo "last_good=$LAST_GOOD"
           echo "$sha" > "$state/running"
           echo "deployed=$sha"
         fi
@@ -149,7 +150,10 @@ function release(env = {}) {
     // What the host is asked to do, after asking what runs: the order of
     // migrate, deploy and rollback.
     calls: steps.filter(
-      (step) => step !== "current" && !step.startsWith("snapshot "),
+      (step) =>
+        step !== "current" &&
+        !step.startsWith("snapshot ") &&
+        !step.startsWith("verified "),
     ),
     steps,
     risk: lines("risk-calls"),
@@ -245,7 +249,12 @@ describe(
     it("asks the host what runs, and checks the migrations new since then, before migrating", () => {
       const run = release();
 
-      expect(run.steps).toEqual(["current", `migrate ${SHA}`, `deploy ${SHA}`]);
+      expect(run.steps).toEqual([
+        "current",
+        `migrate ${SHA}`,
+        `deploy ${SHA}`,
+        `verified ${SHA}`,
+      ]);
       expect(run.risk).toEqual([PREVIOUS]);
       expect(run.status, run.log).toBe(0);
     });
@@ -274,7 +283,11 @@ describe(
         "snapshot wait <new>",
         "snapshot list goliveboard-demo",
       ]);
-      expect(run.steps.slice(-2)).toEqual([`migrate ${SHA}`, `deploy ${SHA}`]);
+      expect(run.steps.slice(-3)).toEqual([
+        `migrate ${SHA}`,
+        `deploy ${SHA}`,
+        `verified ${SHA}`,
+      ]);
       expect(run.created).toContain(
         "--db-instance-identifier goliveboard-demo ",
       );
@@ -481,5 +494,83 @@ describe("release.sh, verifying the rollback", { timeout: 30_000 }, () => {
     ).toHaveLength(2);
     expect(run.log).toContain("ROLLBACK FAILED");
     expect(run.status).toBe(1);
+  });
+});
+
+const GOOD = "c".repeat(40);
+
+describe("release.sh, the last known good release", { timeout: 30_000 }, () => {
+  it("records the release as the last known good one once its smoke tests pass", () => {
+    const run = release();
+
+    expect(run.steps.slice(-2)).toEqual([`deploy ${SHA}`, `verified ${SHA}`]);
+    expect(run.log).toContain(`${SHA} is the last known good release`);
+    expect(run.status, run.log).toBe(0);
+  });
+
+  it("records nothing for a release whose smoke tests fail", () => {
+    const run = release({ SMOKE_COMMAND: FAILS_ON_THIS_RELEASE });
+
+    expect(run.steps).not.toContain(`verified ${SHA}`);
+  });
+
+  it("rolls back to the last known good release, not to the one that ran before", () => {
+    const run = release({
+      LAST_GOOD: GOOD,
+      SMOKE_COMMAND: FAILS_ON_THIS_RELEASE,
+    });
+
+    expect(run.calls).toEqual([
+      `migrate ${SHA}`,
+      `deploy ${SHA}`,
+      `deploy ${GOOD}`,
+    ]);
+    expect(run.steps.at(-1)).toBe(`verified ${GOOD}`);
+    expect(run.log).toContain(`last known good: ${GOOD}`);
+    expect(run.status).toBe(1);
+  });
+
+  it("rolls back to the release that ran before until the host knows a good one, and records it", () => {
+    const run = release({ SMOKE_COMMAND: FAILS_ON_THIS_RELEASE });
+
+    expect(run.calls).toEqual([
+      `migrate ${SHA}`,
+      `deploy ${SHA}`,
+      `deploy ${PREVIOUS}`,
+    ]);
+    expect(run.steps.at(-1)).toBe(`verified ${PREVIOUS}`);
+    expect(run.log).toContain("last known good: none recorded");
+  });
+
+  it("rolls back to the release that ran before when this release is the one recorded", () => {
+    const run = release({
+      LAST_GOOD: SHA,
+      SMOKE_COMMAND: FAILS_ON_THIS_RELEASE,
+    });
+
+    expect(run.calls).toEqual([
+      `migrate ${SHA}`,
+      `deploy ${SHA}`,
+      `deploy ${PREVIOUS}`,
+    ]);
+  });
+
+  it("records nothing when the rollback fails", () => {
+    const run = release({ LAST_GOOD: GOOD, SMOKE_COMMAND: "exit 1" });
+
+    expect(run.steps.filter((step) => step.startsWith("verified "))).toEqual(
+      [],
+    );
+    expect(run.log).toContain(`ROLLBACK FAILED: ${GOOD}`);
+  });
+
+  it("still releases when the host cannot record it, saying so", () => {
+    const run = release({ FAIL: "verified" });
+
+    expect(run.status, run.log).toBe(0);
+    expect(run.log).toContain(
+      `could not record ${SHA} as the last known good release`,
+    );
+    expect(run.log).toContain(`released ${SHA}`);
   });
 });

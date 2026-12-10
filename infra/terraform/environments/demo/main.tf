@@ -132,7 +132,7 @@ resource "aws_ssm_document" "deploy" {
     parameters = {
       Action = {
         type          = "String"
-        allowedValues = ["migrate", "deploy", "current"]
+        allowedValues = ["migrate", "deploy", "current", "verified"]
       }
       Sha = {
         type           = "String"

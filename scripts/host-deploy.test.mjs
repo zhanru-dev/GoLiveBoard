@@ -26,6 +26,7 @@ const TEMPLATE = fileURLToPath(
 );
 const SHA = "c".repeat(40);
 const PREVIOUS = "d".repeat(40);
+const GOOD = "e".repeat(40);
 
 /** As Terraform's templatefile: ${name} filled in, $${ left as ${. */
 function render() {
@@ -82,7 +83,7 @@ const FAKE_CURL = `#!/usr/bin/env bash
 while (($#)); do [[ $1 == -o ]] && { echo "CA bundle" > "$2"; }; shift; done
 `;
 
-function host(action, env = {}, { running } = {}) {
+function host(action, env = {}, { running, lastGood } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "host-deploy-test-"));
   const bin = join(dir, "bin");
   const root = join(dir, "opt");
@@ -100,6 +101,10 @@ function host(action, env = {}, { running } = {}) {
   if (running !== undefined) {
     mkdirSync(join(root, "releases", running));
     symlinkSync(join(root, "releases", running), join(root, "current"));
+  }
+  if (lastGood !== undefined) {
+    mkdirSync(join(root, "releases", lastGood), { recursive: true });
+    symlinkSync(join(root, "releases", lastGood), join(root, "last-good"));
   }
   const script = join(dir, "deploy.sh");
   writeFileSync(script, render());
@@ -259,10 +264,50 @@ describe("host-deploy.sh", { timeout: 30_000 }, () => {
     expect(run.calls).toEqual([]);
   });
 
-  it("says which release is running", () => {
-    const run = host("current", { SHA: "" }, { running: PREVIOUS });
+  it("says which release is running, and which was last known good", () => {
+    const run = host(
+      "current",
+      { SHA: "" },
+      { running: PREVIOUS, lastGood: GOOD },
+    );
 
     expect(run.status).toBe(0);
-    expect(run.stdout.trim()).toBe(`current=${PREVIOUS}`);
+    expect(run.stdout.trim()).toBe(`current=${PREVIOUS}\nlast_good=${GOOD}`);
+  });
+
+  it("names the last known good release before starting the new one", () => {
+    const run = host("deploy", {}, { running: PREVIOUS, lastGood: GOOD });
+
+    expect(run.status, run.stderr).toBe(0);
+    const lines = run.stdout.split("\n");
+    expect(lines.indexOf(`last_good=${GOOD}`)).toBeGreaterThanOrEqual(0);
+    expect(lines.indexOf(`last_good=${GOOD}`)).toBeLessThan(
+      lines.indexOf("docker compose up"),
+    );
+    expect(basename(readlinkSync(join(run.root, "last-good")))).toBe(GOOD);
+  });
+
+  it("records the running release as the last known good one, and touches nothing else", () => {
+    const run = host("verified", {}, { running: SHA, lastGood: GOOD });
+
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.stdout.trim()).toBe(`last_good=${SHA}`);
+    expect(basename(readlinkSync(join(run.root, "last-good")))).toBe(SHA);
+    expect(basename(readlinkSync(join(run.root, "current")))).toBe(SHA);
+    expect(run.calls).toEqual([]);
+  });
+
+  it("refuses to record a release that is not running", () => {
+    const run = host("verified", {}, { running: PREVIOUS, lastGood: GOOD });
+
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain("is not the running release");
+    expect(basename(readlinkSync(join(run.root, "last-good")))).toBe(GOOD);
+  });
+
+  it("refuses to record anything but a full commit SHA", () => {
+    const run = host("verified", { SHA: "../../etc" }, { running: PREVIOUS });
+
+    expect(run.status).toBe(2);
   });
 });
