@@ -154,6 +154,20 @@ sequenceDiagram
 ```
 
 - **Immutable images**: tagged with the commit SHA, never `latest`. Rollback means deploying the previous SHA.
+
+**How far back a release can be deployed again.** Each piece a deploy needs is kept on its own schedule:
+
+| What                          | Kept                                                                                                | So                                                                                                                                                                       |
+| ----------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Images in ECR                 | The last 20 per repository; only deploys push (build once), so the last 20 deployed commits         | Any of them deploys again with nothing rebuilt                                                                                                                           |
+| CI's tested images (artifact) | 14 days, for every green push to `main`                                                             | A commit not in ECR still deploys within 14 days; after that, re-run its CI run first (it rebuilds and retests). The deploy never builds                                 |
+| Release files (S3)            | 180 days                                                                                            | No limit in practice: every deploy uploads its commit's `docker-compose.yml` and `Caddyfile` again                                                                       |
+| On the host                   | The running release's images, `current`, `last-good`, and every release's two files (a few KB each) | Other images go after each deploy and come back from ECR; the files are too small to clean                                                                               |
+| The database                  | Point-in-time recovery for 7 days; the newest three pre-migration snapshots                         | Code goes back freely only as far as the schema allows: expand-and-contract keeps the previous release working, not one older than a migration that dropped what it read |
+| Which release ran when        | GitHub's deployment history of the `demo` environment, and each Deploy run's log                    | Nothing on the host to keep                                                                                                                                              |
+
+So the safe targets for a rollback by hand are `last_good=` (`Action=current`) and the releases before it that are still in ECR.
+
 - **Migrations before code**, using the expand-and-contract pattern: a migration must work with both the old and the new application version, so a rollback never needs a down-migration. CI enforces the risky part (`npm run check:migrations`, in `npm run check`): a new migration that drops a table or column, renames, changes a column's type, or updates, deletes or empties rows fails unless it carries a line `-- risk-reviewed: <why the running release and the data are safe>`. Migrations written before 10 December 2026 (up to `20261208220000_email_delivery`) are applied everywhere and are not judged.
 - **Manual approval** is required for the GitHub `demo` environment only when infrastructure changes are applied.
 
