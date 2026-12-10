@@ -53,3 +53,8 @@ variable "state_bucket_arn" {
 variable "parameter_path" {
   type = string
 }
+
+variable "database_identifier" {
+  description = "The RDS instance the deploy snapshots before a risky migration."
+  type        = string
+}

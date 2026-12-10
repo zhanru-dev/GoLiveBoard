@@ -20,6 +20,15 @@
 
 **In AWS** (RDS, milestone 10):
 
+**If a migration did it, there may be a snapshot from just before it.** The deploy takes one before every risky migration (docs/06, section 4), named `goliveboard-demo-pre-<first 12 characters of the release's SHA>-<UTC time>`, tagged `Release=<sha>`:
+
+```bash
+aws rds describe-db-snapshots --db-instance-identifier goliveboard-demo --snapshot-type manual \
+  --query "DBSnapshots[?starts_with(DBSnapshotIdentifier, 'goliveboard-demo-pre-')].[SnapshotCreateTime, DBSnapshotIdentifier]" --output table
+```
+
+It holds the data exactly as it was before the migration, with nothing written since. Restore it with `aws rds restore-db-instance-from-db-snapshot --db-snapshot-identifier <it>` and the same `--target-db-instance-identifier`, subnet group, security groups, parameter group and class as below, then continue at step 2. Point-in-time recovery (below) can reach any moment of the last 7 days, including the minutes after the migration, if most of what was written since is worth keeping.
+
 1. **Restore to the target time.** In the RDS console or the CLI:
    ```bash
    # The network and settings come from the damaged instance: a restore

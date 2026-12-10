@@ -3,6 +3,11 @@
 # by .github/workflows/deploy.yml once its images are in ECR and its files
 # are in the releases bucket:
 #
+#   0. snapshot: when a migration this release adds is risky (it drops,
+#                renames, changes a type, or updates or deletes rows:
+#                scripts/migration-risk.mjs), or when that cannot be told,
+#                an RDS snapshot first, kept with the two before it; no
+#                snapshot, no migration;
 #   1. migrate:  prisma migrate deploy on the host (expand-and-contract, so
 #                the running release keeps working);
 #   2. deploy:   start the release; the host answers with the SHA it ran
@@ -18,11 +23,18 @@
 #   DEPLOY_DOCUMENT the SSM document that runs infra/deploy/host-deploy.sh
 #   SITE_URL        e.g. https://goliveboard.example.com
 #   SMOKE_COMMAND   the smoke tests, e.g. "npx playwright test ..."
+#   DB_INSTANCE_ID  the RDS instance, e.g. goliveboard-demo
+#   RISK_COMMAND    prints the risky migrations new since the SHA it is given
+#                   (default: node scripts/deploy/risky-migrations-since.mjs)
+#   SNAPSHOT_FORCE  "1": take the snapshot anyway (a rehearsal)
+#   SNAPSHOTS_KEPT  pre-migration snapshots kept (default 3)
 #   READY_TIMEOUT   seconds to wait for readiness (default 180)
 #   POLL_SECONDS    seconds between polls (default 5)
 set -uo pipefail
 
-: "${SHA:?}" "${INSTANCE_ID:?}" "${DEPLOY_DOCUMENT:?}" "${SITE_URL:?}" "${SMOKE_COMMAND:?}"
+: "${SHA:?}" "${INSTANCE_ID:?}" "${DEPLOY_DOCUMENT:?}" "${SITE_URL:?}" "${SMOKE_COMMAND:?}" "${DB_INSTANCE_ID:?}"
+RISK_COMMAND=${RISK_COMMAND:-node scripts/deploy/risky-migrations-since.mjs}
+SNAPSHOTS_KEPT=${SNAPSHOTS_KEPT:-3}
 READY_TIMEOUT=${READY_TIMEOUT:-180}
 POLL_SECONDS=${POLL_SECONDS:-5}
 
@@ -85,6 +97,61 @@ rollback() {
   log "rolling back to $previous"
   host deploy "$previous" >/dev/null && ready && log "rolled back to $previous"
 }
+
+# Keeps the newest SNAPSHOTS_KEPT pre-migration snapshots. Their names end
+# in the UTC time they were taken. A failure here only costs storage.
+prune() {
+  local ids id
+  ids=$(aws rds describe-db-snapshots --db-instance-identifier "$DB_INSTANCE_ID" --snapshot-type manual \
+    --query "DBSnapshots[?starts_with(DBSnapshotIdentifier, '$DB_INSTANCE_ID-pre-')].DBSnapshotIdentifier" \
+    --output text) || { log "could not list the snapshots; keeping them all"; return 0; }
+  for id in $(tr -s '\t ' '\n' <<<"$ids" | awk -F- 'NF { print $NF, $0 }' | sort -r |
+    tail -n +$((SNAPSHOTS_KEPT + 1)) | cut -d' ' -f2); do
+    if aws rds delete-db-snapshot --db-snapshot-identifier "$id" >/dev/null; then
+      log "deleted the older snapshot $id"
+    else
+      log "could not delete the older snapshot $id"
+    fi
+  done
+}
+
+snapshot() {
+  local id
+  id="$DB_INSTANCE_ID-pre-${SHA:0:12}-$(date -u +%Y%m%d%H%M%S)"
+  log "snapshot $id"
+  aws rds create-db-snapshot --db-instance-identifier "$DB_INSTANCE_ID" --db-snapshot-identifier "$id" \
+    --tags Key=Purpose,Value=pre-migration Key=Release,Value="$SHA" >/dev/null || return 1
+  aws rds wait db-snapshot-available --db-snapshot-identifier "$id" || return 1
+  log "snapshot $id is available"
+  prune
+}
+
+# What runs now; a failed command's output is not trusted.
+running=""
+if current=$(host current ""); then
+  running=$(sed -n 's/^current=\([0-9a-f]\{40\}\)$/\1/p' <<<"$current" | tail -n 1)
+fi
+if risky=$(bash -c "$RISK_COMMAND \"\$1\"" _ "$running"); then
+  if [[ -n $risky ]]; then
+    log "risky migrations since ${running:-nothing}:"
+    while IFS= read -r line; do log "  $line"; done <<<"$risky"
+    reason="risky migrations"
+  elif [[ ${SNAPSHOT_FORCE:-} == 1 ]]; then
+    reason="asked for"
+  else
+    reason=""
+  fi
+else
+  log "cannot tell which migrations are new; a snapshot to be safe"
+  reason="unknown migrations"
+fi
+if [[ -n $reason ]]; then
+  log "snapshot before migrating ($reason)"
+  if ! snapshot; then
+    log "the snapshot failed; nothing migrated, the running release stays"
+    exit 1
+  fi
+fi
 
 log "migrating for $SHA"
 if ! host migrate "$SHA" >/dev/null; then

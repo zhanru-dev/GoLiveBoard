@@ -16,6 +16,7 @@
 #   vars.HOST_INSTANCE_ID      host_instance_id
 #   vars.DEPLOY_DOCUMENT       deploy_document
 #   vars.SITE_URL              site_url
+#   vars.DB_INSTANCE_ID        db_instance_id
 #
 # Run it by hand to redeploy a commit, or to rehearse a rollback: with
 # "break_smoke_test", the smoke tests fail on purpose and the previous
@@ -34,6 +35,10 @@ on:
         required: false
       break_smoke_test:
         description: Make the smoke tests fail, to rehearse the automatic rollback
+        type: boolean
+        default: false
+      force_snapshot:
+        description: Take the pre-migration database snapshot even with no risky migration, to rehearse it
         type: boolean
         default: false
 
@@ -190,7 +195,7 @@ jobs:
           npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium
 
-      - name: Migrate, deploy, smoke-test, and roll back on failure
+      - name: Snapshot if risky, migrate, deploy, smoke-test, and roll back on failure
         if: steps.commit.outputs.deploy == 'true'
         env:
           SHA: ${{ steps.commit.outputs.sha }}
@@ -198,6 +203,8 @@ jobs:
           DEPLOY_DOCUMENT: ${{ vars.DEPLOY_DOCUMENT }}
           SITE_URL: ${{ vars.SITE_URL }}
           SMOKE_FORCE_FAILURE: ${{ inputs.break_smoke_test && '1' || '' }}
+          DB_INSTANCE_ID: ${{ vars.DB_INSTANCE_ID }}
+          SNAPSHOT_FORCE: ${{ inputs.force_snapshot && '1' || '' }}
           SMOKE_COMMAND: E2E_TARGET=deployed DEPLOYED_URL="$SITE_URL" npx playwright test
         run: bash scripts/deploy/release.sh
 

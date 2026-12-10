@@ -98,6 +98,7 @@ module "github_oidc" {
   instance_arn         = module.compute.instance_arn
   state_bucket_arn     = "arn:aws:s3:::${var.state_bucket}"
   parameter_path       = local.path
+  database_identifier  = module.database.identifier
 }
 
 module "budgets" {
