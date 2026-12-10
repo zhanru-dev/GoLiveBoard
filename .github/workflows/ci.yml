@@ -185,6 +185,27 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Browser and smoke tests against the stack, over HTTPS
         run: npm run test:e2e:stack
+      # Build once, deploy many: on main, the arm64 images this job has just
+      # scanned and tested are kept, and the deploy pushes these very images
+      # to ECR instead of building its own (docs/06, section 4). Gzipped
+      # here, so the upload does not compress them again.
+      - name: Keep the tested arm64 images for the deploy
+        if: github.event_name == 'push' && matrix.platform == 'linux/arm64'
+        run: |
+          mkdir -p release-images
+          docker save goliveboard-api:local goliveboard-web:local | gzip -1 > release-images/images.tar.gz
+          ls -lh release-images
+      - name: Upload the tested arm64 images
+        if: github.event_name == 'push' && matrix.platform == 'linux/arm64'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-images-${{ github.sha }}
+          path: release-images/images.tar.gz
+          compression-level: 0
+          if-no-files-found: error
+          # A re-run of this job replaces the images of its first attempt.
+          overwrite: true
+          retention-days: 14
       # The public event page's budget (NFR-3), on the seeded demo event, as
       # a mid-range phone on slow 4G. Once, on amd64: the same page and
       # budget would only measure the runner twice.

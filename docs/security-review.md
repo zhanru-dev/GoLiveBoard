@@ -170,7 +170,7 @@ The holding slate is uploaded straight to object storage with a presigned PUT.
 
 ## Container images
 
-**November 2026: ECR flagged 1 critical and 4 high CVEs** in the runtime image's Alpine packages: zlib `1.3.2-r1` (CVE-2026-4738) and OpenSSL `3.5.9-r0` (CVE-2026-95691, CVE-2026-88823, CVE-2026-95692, CVE-2026-107496). The runtime now upgrades its OS packages as it builds, and both CI and the deploy fail an image with an outdated package (`scripts/check-image-packages.sh`), #29.
+**November 2026: ECR flagged 1 critical and 4 high CVEs** in the runtime image's Alpine packages: zlib `1.3.2-r1` (CVE-2026-4738) and OpenSSL `3.5.9-r0` (CVE-2026-95691, CVE-2026-88823, CVE-2026-95692, CVE-2026-107496). The runtime now upgrades its OS packages as it builds, and both CI and the deploy fail an image with an outdated package (`scripts/check-image-packages.sh`), #29. Since 10 December 2026 the deploy builds nothing: it pushes the images CI checked and scanned (build once, deploy many), so the check runs once, in CI.
 
 **That fixed the system libraries, not Node.js.** Node.js does not link them: it bundles its own OpenSSL and zlib. Node 26.13.1 bundles OpenSSL 3.5.9, the same upstream release; Alpine's `3.5.9-r1` is a patched build. An independent review caught that #29 had called the application unaffected for the wrong reason. Whether it is affected depends on what each CVE touches:
 

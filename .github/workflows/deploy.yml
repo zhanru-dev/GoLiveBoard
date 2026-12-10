@@ -1,9 +1,10 @@
 # Deploys main to the AWS demo environment (docs/06, section 4), with no
-# manual step: after CI passes on main, it builds the arm64 images, pushes
-# them to ECR tagged with the commit SHA, uploads the release's compose file
-# and Caddyfile, then runs scripts/deploy/release.sh, which migrates,
-# deploys, waits until ready, runs the smoke tests against the public URL,
-# and deploys the previous release again if anything fails.
+# manual step: after CI passes on main, it pushes the arm64 images CI built
+# and tested to ECR, tagged with the commit SHA (build once, deploy many: it
+# builds nothing), uploads the release's compose file and Caddyfile, then
+# runs scripts/deploy/release.sh, which migrates, deploys, waits until
+# ready, runs the smoke tests against the public URL, and deploys the
+# previous release again if anything fails.
 #
 # It assumes the deploy role through GitHub's OIDC token: no AWS keys are
 # stored. Everything it needs is in the GitHub environment "demo" (limited
@@ -43,6 +44,8 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
+  # actions: read downloads the images CI kept.
+  actions: read
   contents: read
   id-token: write
 
@@ -115,24 +118,55 @@ jobs:
         if: steps.commit.outputs.deploy == 'true'
         run: aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
 
-      # Tags never move (immutable): a commit already pushed, as when an
-      # older one is deployed again, is not built twice.
-      - name: Build and push the arm64 images
+      # Build once, deploy many: what is pushed is what CI scanned and tested
+      # (its arm64 images, kept by its run on main), never a new build, which
+      # could pick up other OS packages. Tags never move (immutable): a commit
+      # already pushed, as when an older one is deployed again, is pushed once.
+      # A commit that is in neither ECR nor a green CI run's artifact (kept 14
+      # days) is not deployed: running CI for it again rebuilds and retests it.
+      - name: Push the images CI tested
         if: steps.commit.outputs.deploy == 'true'
         env:
           SHA: ${{ steps.commit.outputs.sha }}
+          CI_RUN_ID: ${{ github.event.workflow_run.id }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          missing=()
           for target in api web; do
-            image="$REGISTRY/goliveboard-$target:$SHA"
             if aws ecr describe-images --repository-name "goliveboard-$target" \
                  --image-ids imageTag="$SHA" >/dev/null 2>&1; then
-              echo "$image is already in ECR"
-              continue
+              echo "$REGISTRY/goliveboard-$target:$SHA is already in ECR"
+            else
+              missing+=("$target")
             fi
-            docker build --file infra/docker/Dockerfile --target "$target" --tag "$image" .
-            # This build, not CI's, is what runs: it gets CI's package check
-            # too (the runtime upgrades its OS packages as it builds).
-            scripts/check-image-packages.sh "$image"
+          done
+          [[ ${#missing[@]} -gt 0 ]] || exit 0
+          run="$CI_RUN_ID"
+          if [[ -z "$run" ]]; then
+            run=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push&status=success" \
+              --jq '.workflow_runs[0].id // empty') || run=""
+          fi
+          if [[ ! "$run" =~ ^[0-9]+$ ]]; then
+            echo "::error::No green CI run on main tested $SHA, so there are no images to deploy. Run CI for it, then deploy again." >&2
+            exit 1
+          fi
+          dir="${RUNNER_TEMP:-/tmp}/release-images"
+          if ! gh run download "$run" --repo "$REPO" --name "release-images-$SHA" --dir "$dir"; then
+            echo "::error::CI run $run kept no images for $SHA (they are kept 14 days). Re-run its jobs, then deploy again." >&2
+            exit 1
+          fi
+          docker load --input "$dir/images.tar.gz"
+          for target in "${missing[@]}"; do
+            arch=$(docker image inspect --format '{{.Architecture}}' "goliveboard-$target:local")
+            if [[ "$arch" != "arm64" ]]; then
+              echo "::error::goliveboard-$target from CI run $run is $arch, not arm64 (the host's platform)." >&2
+              exit 1
+            fi
+          done
+          for target in "${missing[@]}"; do
+            image="$REGISTRY/goliveboard-$target:$SHA"
+            docker tag "goliveboard-$target:local" "$image"
             docker push "$image"
           done
 
