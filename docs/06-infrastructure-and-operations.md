@@ -154,7 +154,7 @@ sequenceDiagram
 ```
 
 - **Immutable images**: tagged with the commit SHA, never `latest`. Rollback means deploying the previous SHA.
-- **Migrations before code**, using the expand-and-contract pattern: a migration must work with both the old and the new application version, so a rollback never needs a down-migration.
+- **Migrations before code**, using the expand-and-contract pattern: a migration must work with both the old and the new application version, so a rollback never needs a down-migration. CI enforces the risky part (`npm run check:migrations`, in `npm run check`): a new migration that drops a table or column, renames, changes a column's type, or updates, deletes or empties rows fails unless it carries a line `-- risk-reviewed: <why the running release and the data are safe>`. Migrations written before 10 December 2026 (up to `20261208220000_email_delivery`) are applied everywhere and are not judged.
 - **Manual approval** is required for the GitHub `demo` environment only when infrastructure changes are applied.
 
 ## 5. AWS infrastructure (Terraform)
