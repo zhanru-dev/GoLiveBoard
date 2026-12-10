@@ -14,8 +14,12 @@
 #                before ("previous=");
 #   3. ready:    wait for /api/v1/health/ready on the public URL;
 #   4. smoke:    the smoke tests against the public URL;
-#   5. on any failure after step 2 began: deploy "previous" again and wait
-#      until it is ready, then fail, so the run is red and the site is up.
+#   5. on any failure after step 2 began: deploy "previous" again, wait
+#      until it is ready and passes the smoke tests (without the drill's
+#      forced failure), once more after a pause if it does not, then fail,
+#      so the run is red and the site is up. If both attempts fail, the log
+#      and an error annotation say so; the uptime alarm emails if the site
+#      is down (docs/06, section 7).
 #
 # Settings (the workflow passes them):
 #   SHA             the commit to release (40 hex digits)
@@ -28,6 +32,7 @@
 #                   (default: node scripts/deploy/risky-migrations-since.mjs)
 #   SNAPSHOT_FORCE  "1": take the snapshot anyway (a rehearsal)
 #   SNAPSHOTS_KEPT  pre-migration snapshots kept (default 3)
+#   ROLLBACK_PAUSE  seconds before the second rollback attempt (default 20)
 #   READY_TIMEOUT   seconds to wait for readiness (default 180)
 #   POLL_SECONDS    seconds between polls (default 5)
 set -uo pipefail
@@ -35,6 +40,7 @@ set -uo pipefail
 : "${SHA:?}" "${INSTANCE_ID:?}" "${DEPLOY_DOCUMENT:?}" "${SITE_URL:?}" "${SMOKE_COMMAND:?}" "${DB_INSTANCE_ID:?}"
 RISK_COMMAND=${RISK_COMMAND:-node scripts/deploy/risky-migrations-since.mjs}
 SNAPSHOTS_KEPT=${SNAPSHOTS_KEPT:-3}
+ROLLBACK_PAUSE=${ROLLBACK_PAUSE:-20}
 READY_TIMEOUT=${READY_TIMEOUT:-180}
 POLL_SECONDS=${POLL_SECONDS:-5}
 
@@ -94,8 +100,22 @@ rollback() {
     log "nothing to roll back to (first release, or the same commit)"
     return 1
   fi
-  log "rolling back to $previous"
-  host deploy "$previous" >/dev/null && ready && log "rolled back to $previous"
+  local attempt
+  for attempt in 1 2; do
+    log "rolling back to $previous (attempt $attempt of 2)"
+    # This checkout's smoke tests, against the previous release: they check
+    # what every release must do, never this release's new features.
+    if host deploy "$previous" >/dev/null && ready && SMOKE_FORCE_FAILURE="" bash -c "$SMOKE_COMMAND"; then
+      log "rolled back to $previous: ready, and its smoke tests pass"
+      return 0
+    fi
+    if ((attempt < 2)); then
+      sleep "$ROLLBACK_PAUSE"
+    fi
+  done
+  log "ROLLBACK FAILED: $previous is not ready and passing its smoke tests after 2 attempts; the site may be down"
+  echo "::error title=Rollback failed::$previous did not come back ready and passing its smoke tests. Check the site; the uptime alarm emails if it is down (runbooks/deploy-and-roll-back.md)." >&2
+  return 1
 }
 
 # Keeps the newest SNAPSHOTS_KEPT pre-migration snapshots. Their names end

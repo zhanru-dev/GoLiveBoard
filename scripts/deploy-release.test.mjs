@@ -127,6 +127,7 @@ function release(env = {}) {
       RISK_COMMAND: "risk",
       READY_TIMEOUT: "1",
       POLL_SECONDS: "0",
+      ROLLBACK_PAUSE: "0",
       PREVIOUS,
       ...env,
     },
@@ -157,6 +158,9 @@ function release(env = {}) {
   };
 }
 
+/** Smoke tests that fail on this release only: the previous one passes them. */
+const FAILS_ON_THIS_RELEASE = `[[ $(cat "$FAKE_STATE/running") != ${SHA} ]]`;
+
 const SNAPSHOT = new RegExp(
   `^goliveboard-demo-pre-${SHA.slice(0, 12)}-\\d{14}$`,
 );
@@ -171,7 +175,7 @@ describe("release.sh", { timeout: 30_000 }, () => {
   });
 
   it("deploys the previous release again when the smoke tests fail, and fails the run", () => {
-    const run = release({ SMOKE_COMMAND: "exit 1" });
+    const run = release({ SMOKE_COMMAND: FAILS_ON_THIS_RELEASE });
 
     expect(run.calls).toEqual([
       `migrate ${SHA}`,
@@ -179,7 +183,9 @@ describe("release.sh", { timeout: 30_000 }, () => {
       `deploy ${PREVIOUS}`,
     ]);
     expect(run.status).toBe(1);
-    expect(run.log).toContain(`rolled back to ${PREVIOUS}`);
+    expect(run.log).toContain(
+      `rolled back to ${PREVIOUS}: ready, and its smoke tests pass`,
+    );
   });
 
   it("rolls back when the release never becomes healthy on the host", () => {
@@ -385,3 +391,95 @@ describe(
     });
   },
 );
+
+/** Smoke tests that fail on this release, and on the previous one the first N times. */
+const failsFirst = (times) =>
+  `n=$(cat "$FAKE_STATE/smoke" 2>/dev/null || echo 0); echo $((n + 1)) > "$FAKE_STATE/smoke"; ` +
+  `[[ $(cat "$FAKE_STATE/running") != ${SHA} ]] && ((n > ${times}))`;
+
+describe("release.sh, verifying the rollback", { timeout: 30_000 }, () => {
+  it("runs the smoke tests against the previous release, and succeeds the rollback only when they pass", () => {
+    const run = release({ SMOKE_COMMAND: FAILS_ON_THIS_RELEASE });
+
+    expect(run.calls).toEqual([
+      `migrate ${SHA}`,
+      `deploy ${SHA}`,
+      `deploy ${PREVIOUS}`,
+    ]);
+    expect(run.log).toContain(`rolling back to ${PREVIOUS} (attempt 1 of 2)`);
+    expect(run.log).not.toContain("ROLLBACK FAILED");
+    expect(run.status).toBe(1);
+  });
+
+  it("drops the drill's forced failure for the rollback's smoke tests", () => {
+    const run = release({
+      SMOKE_FORCE_FAILURE: "1",
+      SMOKE_COMMAND: '[[ -z "${SMOKE_FORCE_FAILURE:-}" ]]',
+    });
+
+    expect(run.calls).toEqual([
+      `migrate ${SHA}`,
+      `deploy ${SHA}`,
+      `deploy ${PREVIOUS}`,
+    ]);
+    expect(run.log).toContain(
+      `rolled back to ${PREVIOUS}: ready, and its smoke tests pass`,
+    );
+    expect(run.status).toBe(1);
+  });
+
+  it("tries once more when the previous release fails its smoke tests the first time", () => {
+    const run = release({ SMOKE_COMMAND: failsFirst(1) });
+
+    expect(run.calls).toEqual([
+      `migrate ${SHA}`,
+      `deploy ${SHA}`,
+      `deploy ${PREVIOUS}`,
+      `deploy ${PREVIOUS}`,
+    ]);
+    expect(run.log).toContain("(attempt 2 of 2)");
+    expect(run.log).toContain(
+      `rolled back to ${PREVIOUS}: ready, and its smoke tests pass`,
+    );
+    expect(run.status).toBe(1);
+  });
+
+  it("says loudly that the rollback failed when the previous release never passes its smoke tests", () => {
+    const run = release({ SMOKE_COMMAND: "exit 1" });
+
+    expect(run.calls).toEqual([
+      `migrate ${SHA}`,
+      `deploy ${SHA}`,
+      `deploy ${PREVIOUS}`,
+      `deploy ${PREVIOUS}`,
+    ]);
+    expect(run.log).toContain(
+      `ROLLBACK FAILED: ${PREVIOUS} is not ready and passing its smoke tests after 2 attempts`,
+    );
+    expect(run.log).toContain("::error title=Rollback failed::");
+    expect(run.status).toBe(1);
+  });
+
+  it("tries twice, and fails loudly, when the previous release never becomes healthy on the host", () => {
+    const run = release({ FAIL: `deploy:${SHA} deploy:${PREVIOUS}` });
+
+    expect(run.calls).toEqual([
+      `migrate ${SHA}`,
+      `deploy ${SHA}`,
+      `deploy ${PREVIOUS}`,
+      `deploy ${PREVIOUS}`,
+    ]);
+    expect(run.log).toContain("ROLLBACK FAILED");
+    expect(run.status).toBe(1);
+  });
+
+  it("tries twice when the previous release never becomes ready", () => {
+    const run = release({ NOT_READY: `${SHA} ${PREVIOUS}` });
+
+    expect(
+      run.calls.filter((call) => call === `deploy ${PREVIOUS}`),
+    ).toHaveLength(2);
+    expect(run.log).toContain("ROLLBACK FAILED");
+    expect(run.status).toBe(1);
+  });
+});
