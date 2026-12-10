@@ -9,6 +9,10 @@ terraform {
       source  = "hashicorp/random"
       version = "3.9.1"
     }
+    archive = {
+      source  = "hashicorp/archive"
+      version = "2.8.1"
+    }
   }
 
   # The bucket comes from the bootstrap; backend blocks cannot read variables:

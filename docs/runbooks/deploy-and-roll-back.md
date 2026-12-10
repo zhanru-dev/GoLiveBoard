@@ -4,7 +4,8 @@
 
 - every release;
 - a smoke test that fails after a deploy;
-- the alerts "API 5xx rate above 2%", "API readiness check failing", "Worker not reporting", "Work waiting more than 5 minutes", "Chat connections failing in browsers" or "Public page slow for real visitors".
+- the alerts "API 5xx rate above 2%", "API readiness check failing", "Worker not reporting", "Work waiting more than 5 minutes", "Chat connections failing in browsers" or "Public page slow for real visitors";
+- in AWS, the email "ALARM: goliveboard-demo-site-down" (the uptime check failed for 3 minutes in a row: docs/06, section 7).
 
 ## Symptoms
 
