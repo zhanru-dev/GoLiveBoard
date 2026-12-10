@@ -47,7 +47,7 @@ Each of these was checked by a mutation that makes its test fail.
 Each step creates billed resources; the demo's budget is set in step 3.
 
 1. **Before anything else (days ahead):**
-   - an AWS account, with an administrator you sign in as (`aws sso login`);
+   - an AWS account, with an administrator you sign in as from the CLI: IAM Identity Center (`aws sso login --profile <name>`), or your console credentials (`aws login --profile <name>`, in a recent AWS CLI v2). If Terraform cannot read that session (`No valid credential sources found`), give it a profile that exports it, `credential_process = aws configure export-credentials --profile <name> --format process`, and run Terraform with `AWS_PROFILE` set to that profile. A session lasts hours, not days: `session has expired, please reauthenticate` means sign in again;
    - the domain;
    - a **request for SES production access**, made in the SES console. Until AWS grants it, mail reaches verified addresses only.
 2. **Bootstrap:**
