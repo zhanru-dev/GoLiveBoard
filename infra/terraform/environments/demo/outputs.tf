@@ -36,6 +36,11 @@ output "deploy_document" {
   value = aws_ssm_document.deploy.name
 }
 
+output "db_instance_id" {
+  description = "DB_INSTANCE_ID in the GitHub environment \"demo\": the instance the deploy snapshots before a risky migration."
+  value       = module.database.identifier
+}
+
 output "parameter_path" {
   value = local.path
 }

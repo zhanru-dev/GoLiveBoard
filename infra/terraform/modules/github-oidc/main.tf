@@ -2,7 +2,8 @@
 # keys are stored anywhere. Each trusts this repository only:
 # - deploy: jobs in the GitHub environment "demo", which only main may use
 #   (the environment's branch rule); pushes images, uploads the release's
-#   files, and runs the deploy document on the host;
+#   files, runs the deploy document on the host, and snapshots the database
+#   before a risky migration;
 # - plan: pull requests and main; reads everything Terraform needs for a
 #   plan, and may take and release the state lock, nothing else.
 
@@ -15,6 +16,10 @@ locals {
   issuer  = "token.actions.githubusercontent.com"
   # What every subject this repository's tokens carry starts with.
   subject = coalesce(var.subject_prefix, "repo:${var.repository}")
+  # The deploy's own snapshots, taken before a risky migration
+  # (scripts/deploy/release.sh): never the automated backups or another snapshot.
+  database_arn       = "arn:aws:rds:${local.region}:${local.account}:db:${var.database_identifier}"
+  migration_snapshot = "arn:aws:rds:${local.region}:${local.account}:snapshot:${var.database_identifier}-pre-*"
 }
 
 data "aws_iam_policy_document" "deploy_trust" {
@@ -105,6 +110,19 @@ data "aws_iam_policy_document" "deploy" {
     sid       = "FollowDeploy"
     actions   = ["ssm:GetCommandInvocation", "ssm:ListCommandInvocations"]
     resources = ["*"]
+  }
+  # Before a risky migration: take a snapshot of the database, tag it, and
+  # wait for it; then list the deploy's snapshots to keep the newest three.
+  statement {
+    sid       = "SnapshotBeforeMigration"
+    actions   = ["rds:CreateDBSnapshot", "rds:AddTagsToResource", "rds:DescribeDBSnapshots"]
+    resources = [local.database_arn, local.migration_snapshot]
+  }
+  # Only the deploy's own snapshots can be deleted.
+  statement {
+    sid       = "PruneMigrationSnapshots"
+    actions   = ["rds:DeleteDBSnapshot"]
+    resources = [local.migration_snapshot]
   }
 }
 

@@ -123,7 +123,7 @@ When a fixed release exists but a dependency's version range shuts it out, `over
 **What exists today** (milestone 10, before the account; nothing has run against AWS yet):
 
 - [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml) runs after CI passes on a push to `main`, or by hand. It builds nothing: it downloads the arm64 images CI scanned and tested for that commit (the `release-images-<sha>` artifact of its green CI run on `main`, kept 14 days), checks they are arm64, pushes them to ECR (immutable tags; a commit already there is not pushed again), and uploads the release's `docker-compose.yml` and `Caddyfile` (`infra/deploy/`) to the releases bucket.
-- [`scripts/deploy/release.sh`](../scripts/deploy/release.sh) then runs the sequence below through the SSM document. It deploys the previous release again when the release does not become healthy, when the public URL is not ready, or when the smoke tests fail, and fails the run. A failed migration deploys nothing.
+- [`scripts/deploy/release.sh`](../scripts/deploy/release.sh) then runs the sequence below through the SSM document. First it asks the host which release runs, and lists the migrations this release adds that are risky (`scripts/deploy/risky-migrations-since.mjs`, with the rules of `npm run check:migrations`: dropping, renaming, changing a type, updating or deleting rows). If there is one, or if it cannot tell, it takes an RDS snapshot named `<instance>-pre-<sha>-<UTC time>` and waits until it is available; if the snapshot fails, nothing is migrated. It keeps the newest three such snapshots. Run the workflow by hand with **force_snapshot** to rehearse it. It deploys the previous release again when the release does not become healthy, when the public URL is not ready, or when the smoke tests fail, and fails the run. A failed migration deploys nothing.
 - On the host, [`infra/deploy/host-deploy.sh.tftpl`](../infra/deploy/host-deploy.sh.tftpl) renders `.env` from Parameter Store (root only) and starts the release with `docker compose up --wait`. It points `current` at the release only once it is healthy.
 - **Smoke tests:** [`e2e/deployed.spec.ts`](../e2e/deployed.spec.ts) checks readiness, HTTPS with the security headers, the redirect from HTTP, TRACE refused, and the demo sign-in.
 - **Rehearsing a rollback:** run the workflow by hand with **break_smoke_test**; the smoke tests fail on purpose and the previous release comes back.
@@ -225,12 +225,12 @@ The documented upgrade path when traffic grows: move web, api and worker to **EC
 
 ## 8. Backups and recovery
 
-| Item           | Approach                                                                                                               | Targets                                                                 |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Database       | RDS automated backups with point-in-time recovery; manual snapshot before each migration that changes or drops columns | Recovery point within 5 minutes; recovery time under 1 hour             |
-| Object storage | S3 versioning on the asset bucket                                                                                      | Undo accidental deletes for 30 days                                     |
-| Valkey         | Not backed up                                                                                                          | Queues are rebuilt from the outbox; counters and presence are ephemeral |
-| Infrastructure | Terraform state, versioned                                                                                             | Rebuild from code                                                       |
+| Item           | Approach                                                                                                                             | Targets                                                                 |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| Database       | RDS automated backups with point-in-time recovery (7 days); the deploy's own snapshot before each risky migration, newest three kept | Recovery point within 5 minutes; recovery time under 1 hour             |
+| Object storage | S3 versioning on the asset bucket                                                                                                    | Undo accidental deletes for 30 days                                     |
+| Valkey         | Not backed up                                                                                                                        | Queues are rebuilt from the outbox; counters and presence are ephemeral |
+| Infrastructure | Terraform state, versioned                                                                                                           | Rebuild from code                                                       |
 
 Restores are rehearsed once before the public demo, following the runbook.
 

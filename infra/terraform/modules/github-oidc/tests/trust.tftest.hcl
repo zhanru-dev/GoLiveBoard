@@ -25,6 +25,7 @@ variables {
   instance_arn         = "arn:aws:ec2:eu-west-2:123456789012:instance/i-0123456789abcdef0"
   state_bucket_arn     = "arn:aws:s3:::state"
   parameter_path       = "/goliveboard/test"
+  database_identifier  = "goliveboard-test"
 }
 
 run "deploy_trusts_only_the_demo_environment_of_this_repository" {
@@ -118,5 +119,45 @@ run "both_roles_trust_an_immutable_subject_when_given_one" {
       if c.variable == "token.actions.githubusercontent.com:sub"
     ])) == toset(["repo:owner@1001/repo@2002:pull_request", "repo:owner@1001/repo@2002:ref:refs/heads/main"])
     error_message = "The plan role must trust the immutable subjects of pull requests and main."
+  }
+}
+
+run "deploy_snapshots_only_its_own_database_and_snapshots" {
+  command = plan
+
+  assert {
+    condition = toset(one([
+      for s in data.aws_iam_policy_document.deploy.statement : s.resources if s.sid == "SnapshotBeforeMigration"
+      ])) == toset([
+      "arn:aws:rds:eu-west-2:123456789012:db:goliveboard-test",
+      "arn:aws:rds:eu-west-2:123456789012:snapshot:goliveboard-test-pre-*",
+    ])
+    error_message = "Snapshots may be taken of the database only, and named <instance>-pre-*."
+  }
+  assert {
+    condition = toset(one([
+      for s in data.aws_iam_policy_document.deploy.statement : s.actions if s.sid == "SnapshotBeforeMigration"
+    ])) == toset(["rds:CreateDBSnapshot", "rds:AddTagsToResource", "rds:DescribeDBSnapshots"])
+    error_message = "Taking a snapshot needs creating, tagging and describing it, nothing more."
+  }
+  assert {
+    condition = toset(one([
+      for s in data.aws_iam_policy_document.deploy.statement : s.resources if s.sid == "PruneMigrationSnapshots"
+    ])) == toset(["arn:aws:rds:eu-west-2:123456789012:snapshot:goliveboard-test-pre-*"])
+    error_message = "The deploy may delete only its own pre-migration snapshots, never the database or other snapshots."
+  }
+  assert {
+    condition = alltrue([
+      for s in data.aws_iam_policy_document.deploy.statement :
+      !contains(s.actions, "rds:DeleteDBSnapshot") || s.sid == "PruneMigrationSnapshots"
+    ])
+    error_message = "Only the prune statement may delete snapshots."
+  }
+  assert {
+    condition = alltrue([
+      for s in data.aws_iam_policy_document.deploy.statement :
+      length([for a in s.actions : a if contains(["rds:DeleteDBInstance", "rds:ModifyDBInstance", "rds:RestoreDBInstanceToPointInTime", "rds:*"], a)]) == 0
+    ])
+    error_message = "The deploy role must never delete, change or restore the database itself."
   }
 }
