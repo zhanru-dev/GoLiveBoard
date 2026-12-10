@@ -106,7 +106,7 @@ flowchart LR
 ```
 
 - Jobs run in parallel where they do not depend on each other; `npm ci` uses the npm cache keyed by the lock file.
-- The same container images built in `build` are used by `e2e` and, after merge, deployed. What was tested is what ships.
+- The same container images built in `build` are used by `e2e` and, after merge, deployed (build once, deploy many). What was tested is what ships: on `main`, the images job keeps its arm64 images as the `release-images-<sha>` artifact, and the deploy pushes those to ECR. Until 10 December 2026 the deploy built its own; the runtime upgrades its OS packages as it builds, so what ran could differ from what CI had scanned and tested.
 - `main` requires every job to pass. A final **CI result** job depends on all the others and fails if any did not succeed, so branch protection requires that one check and never needs updating when jobs are added.
 - Actions are pinned to full commit SHAs, and Dependabot proposes weekly updates for npm packages and actions.
 
@@ -122,7 +122,7 @@ When a fixed release exists but a dependency's version range shuts it out, `over
 
 **What exists today** (milestone 10, before the account; nothing has run against AWS yet):
 
-- [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml) runs after CI passes on a push to `main`, or by hand. It builds the arm64 images on an arm64 runner, pushes them to ECR (immutable tags; a commit already pushed is not built again), and uploads the release's `docker-compose.yml` and `Caddyfile` (`infra/deploy/`) to the releases bucket.
+- [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml) runs after CI passes on a push to `main`, or by hand. It builds nothing: it downloads the arm64 images CI scanned and tested for that commit (the `release-images-<sha>` artifact of its green CI run on `main`, kept 14 days), checks they are arm64, pushes them to ECR (immutable tags; a commit already there is not pushed again), and uploads the release's `docker-compose.yml` and `Caddyfile` (`infra/deploy/`) to the releases bucket.
 - [`scripts/deploy/release.sh`](../scripts/deploy/release.sh) then runs the sequence below through the SSM document. It deploys the previous release again when the release does not become healthy, when the public URL is not ready, or when the smoke tests fail, and fails the run. A failed migration deploys nothing.
 - On the host, [`infra/deploy/host-deploy.sh.tftpl`](../infra/deploy/host-deploy.sh.tftpl) renders `.env` from Parameter Store (root only) and starts the release with `docker compose up --wait`. It points `current` at the release only once it is healthy.
 - **Smoke tests:** [`e2e/deployed.spec.ts`](../e2e/deployed.spec.ts) checks readiness, HTTPS with the security headers, the redirect from HTTP, TRACE refused, and the demo sign-in.
