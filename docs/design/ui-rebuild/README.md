@@ -139,6 +139,23 @@ Taken in P3b (Launch Control's sections):
     streams) are bordered boxes. The task card and an opened step use the same panel. The section titles keep their
     production names (Details, not Event details, inside the panel).
 
+Taken in P4 (the operations room):
+
+29. The room is a room of its own, as the package draws it: the whole width, dark, without the workspace's sidebar
+    and top bar (app-shell.tsx, `isRoom`), with its own bar: the mark, Launch Control, the demo's mark and guide,
+    Public page (a new tab) and Exit room. The event's tabs are not in the room; Report and Audit trail are a click
+    away from Launch Control.
+30. The heading is the event's title, with "Operations room · its start" under it; its accessible name stays
+    "Operations room: title". The status, ON AIR, the time live, the connection and the main move sit on the
+    right.
+31. The figures run across the top on a wide screen (Watching now, Peak concurrent, Expected attendance, Open
+    incidents); the stream's state and the chat and question rates are in "Stream & connection" and "Audience
+    activity" under the picture. On a phone the order stays the owner's walkthrough's: the picture, then chat,
+    questions and polls, then the figures; only the wide layout moves the figures up.
+32. The picture is a panel, with the holding slate's and the backup's switches under it. Ending the event stays
+    the room's main move in its header, apart from those switches (decision 6). Production wording stays ("What
+    attendees see", "Show the holding slate", "Turn the sound on", "Complete event early").
+
 ## Layout tests
 
 [`layout-tests.md`](layout-tests.md) lists the end-to-end tests whose assertions depend on layout, and the rule

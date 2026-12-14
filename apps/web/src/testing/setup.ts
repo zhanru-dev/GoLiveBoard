@@ -47,9 +47,11 @@ Object.defineProperty(globalThis, "ResizeObserver", {
 
 // The App Router's hooks need a running Next.js app; tests use a fake router.
 export const router = { replace: vi.fn(), push: vi.fn(), refresh: vi.fn() };
+/** The path the fake router is on: "/" unless a test sets it. */
+export const pathname = { current: "/" };
 vi.mock("next/navigation", () => ({
   useRouter: () => router,
-  usePathname: () => "/",
+  usePathname: () => pathname.current,
   useSearchParams: () => new URLSearchParams(),
 }));
 
