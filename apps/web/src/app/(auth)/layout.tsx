@@ -2,53 +2,71 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { Logo } from "@/components/logo";
+import { SITE_LINK, SiteHeader } from "@/components/site-header";
 import { Providers } from "@/lib/providers";
 
 /**
- * Sign-in, sign-up, password reset and invitations: the form on the right;
- * on wide screens, the product on a dark panel to its left.
+ * Sign-in, sign-up, password reset and invitations, as the design package
+ * frames them: the site's header, then one card with the product on a dark
+ * panel and the form beside it. On a phone the panel is a short band above
+ * the form.
  */
 export default function AuthLayout({
   children,
 }: Readonly<{ children: ReactNode }>) {
   return (
     <Providers>
-      <div className="grid min-h-dvh lg:grid-cols-2">
-        <aside className="hidden flex-col gap-8 bg-ink p-12 text-ink-foreground lg:flex">
-          <Link
-            href="/"
-            className="flex items-center gap-2.5 text-lg font-bold text-white"
-          >
-            <Logo className="bg-ink-panel" />
-            GoLiveBoard
+      <div className="min-h-dvh bg-card">
+        <SiteHeader>
+          <Link href="/how-its-built" className={SITE_LINK}>
+            How it&apos;s built
           </Link>
-          <div className="mt-auto flex max-w-md flex-col gap-4">
-            <p className="text-4xl leading-tight font-bold tracking-tight text-white">
-              Every launch scored, every incident caught.
-            </p>
-            <p className="leading-relaxed text-ink-muted">
-              Launch Control tells you when an event is ready to go live; the
-              ops room keeps it under control while it runs.
-            </p>
+          <Link href="/sign-in" className={SITE_LINK}>
+            Sign in
+          </Link>
+        </SiteHeader>
+        <div className="px-4 pb-10 sm:px-6 lg:px-28">
+          <div className="mx-auto grid max-w-[1216px] overflow-hidden rounded-xl border lg:min-h-[825px] lg:grid-cols-[547fr_669fr]">
+            <aside className="ink flex flex-col gap-2 bg-background px-[18px] py-7 text-foreground lg:gap-8 lg:p-[52px]">
+              <Link
+                href="/"
+                className="hidden items-center gap-2.5 text-lg font-[720] tracking-[-0.02em] lg:flex"
+              >
+                <Logo className="size-8 bg-card" />
+                GoLiveBoard
+              </Link>
+              <div className="flex flex-col gap-3 lg:mt-auto lg:max-w-[300px]">
+                <p className="eyebrow hidden text-muted-foreground lg:block">
+                  Live event operations
+                </p>
+                <p className="text-[22px] leading-tight font-[720] tracking-[-0.03em] lg:text-[40px]">
+                  Every launch scored, every incident caught.
+                </p>
+                <p className="hidden leading-relaxed text-muted-foreground lg:block">
+                  Launch Control tells you when an event is ready to go live;
+                  the ops room keeps it under control while it runs.
+                </p>
+              </div>
+              <dl className="mt-auto hidden max-w-sm gap-2.5 rounded-lg border bg-card p-4 text-sm lg:grid">
+                <Criterion name="Stream reachable" points="25/25" passed />
+                <Criterion name="Access policy" points="20/20" passed />
+                <Criterion
+                  name="Critical checks"
+                  points="0/25"
+                  passed={false}
+                />
+              </dl>
+              <p className="text-xs text-muted-foreground">
+                Prepare / Operate / Review
+              </p>
+            </aside>
+            <main className="flex flex-col justify-center px-[18px] py-7 sm:px-10 lg:py-12">
+              <div className="mx-auto grid w-full max-w-[400px] gap-6">
+                {children}
+              </div>
+            </main>
           </div>
-          <dl className="grid max-w-md gap-2.5 rounded-xl border border-ink-border bg-ink-panel p-4 text-sm">
-            <Criterion name="Stream reachable" points="25/25" passed />
-            <Criterion name="Access policy" points="20/20" passed />
-            <Criterion name="Critical checks" points="0/25" passed={false} />
-          </dl>
-        </aside>
-        <main className="flex flex-col justify-center px-6 py-10">
-          <div className="mx-auto grid w-full max-w-sm gap-6">
-            <Link
-              href="/"
-              className="flex items-center gap-2.5 text-xl font-semibold lg:hidden"
-            >
-              <Logo />
-              GoLiveBoard
-            </Link>
-            {children}
-          </div>
-        </main>
+        </div>
       </div>
     </Providers>
   );
@@ -63,10 +81,10 @@ function Criterion({
     <div className="flex items-center gap-2.5">
       <span
         aria-hidden="true"
-        className={`size-2 rounded-full ${passed ? "bg-success-soft" : "bg-live"}`}
+        className={`size-2 rounded-full ${passed ? "bg-success" : "bg-live"}`}
       />
       <dt className="flex-1">{name}</dt>
-      <dd className="figures text-ink-muted">{points}</dd>
+      <dd className="text-muted-foreground tabular-nums">{points}</dd>
     </div>
   );
 }

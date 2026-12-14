@@ -8,6 +8,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { FormAlert } from "@/components/form-alert";
+import { FormActions } from "@/components/form-actions";
 import { FormField } from "@/components/form-field";
 import { PasswordField } from "@/components/password-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -138,12 +139,17 @@ export function SignUpForm({
         error={errors.password?.message}
         {...register("password")}
       />
-      <Button type="submit" disabled={isSubmitting}>
-        {isSubmitting ? "Creating your workspace…" : "Create account"}
-      </Button>
-      <p className="text-sm">
+      <FormActions>
+        <Button type="submit" disabled={isSubmitting} className="max-sm:w-full">
+          {isSubmitting ? "Creating your workspace…" : "Create account"}
+        </Button>
+      </FormActions>
+      <p className="text-sm text-muted-foreground">
         Already have an account?{" "}
-        <Link href="/sign-in" className="underline underline-offset-4">
+        <Link
+          href="/sign-in"
+          className="text-primary underline underline-offset-4"
+        >
           Sign in
         </Link>
       </p>

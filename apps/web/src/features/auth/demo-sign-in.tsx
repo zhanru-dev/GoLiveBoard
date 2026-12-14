@@ -43,9 +43,9 @@ export function DemoSignIn() {
   return (
     <section
       aria-labelledby="demo-heading"
-      className="grid gap-3 rounded-lg border bg-muted/40 p-4"
+      className="grid gap-2 border-t pt-4"
     >
-      <h2 id="demo-heading" className="font-medium">
+      <h2 id="demo-heading" className="text-sm font-[650]">
         Just looking?
       </h2>
       <p className="text-sm text-muted-foreground">
@@ -55,7 +55,8 @@ export function DemoSignIn() {
       <FormAlert message={error} />
       <Button
         type="button"
-        variant="secondary"
+        variant="outline"
+        className="mt-1 w-full"
         disabled={pending}
         onClick={() => void signIn()}
       >

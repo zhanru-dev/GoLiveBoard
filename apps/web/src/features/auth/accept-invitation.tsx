@@ -8,12 +8,14 @@ import {
   PersonName,
 } from "@goliveboard/contracts";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { Info } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { FormAlert } from "@/components/form-alert";
+import { FormActions } from "@/components/form-actions";
 import { FormField } from "@/components/form-field";
 import { PasswordField } from "@/components/password-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -77,12 +79,16 @@ export function AcceptInvitation() {
     );
   }
   return (
-    <div className="grid gap-4">
-      <p>
-        You have been invited to join{" "}
-        <strong>{preview.data.workspaceName}</strong> as{" "}
-        {ROLE_LABELS[preview.data.role]}, with the address {preview.data.email}.
-      </p>
+    <div className="grid gap-5">
+      <div className="flex gap-3 rounded-lg border border-l-4 border-l-primary px-4 py-3 text-sm">
+        <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+        <p>
+          You have been invited to join{" "}
+          <strong className="font-[650]">{preview.data.workspaceName}</strong>{" "}
+          as {ROLE_LABELS[preview.data.role]}, with the address{" "}
+          {preview.data.email}.
+        </p>
+      </div>
       {preview.data.accountExists ? (
         <JoinExisting
           token={token}
@@ -116,14 +122,17 @@ function JoinExisting({ token, onAccepted }: StepProps) {
   return (
     <>
       {accept.isError ? <FormAlert message={accept.error.message} /> : null}
-      <Button
-        onClick={() => {
-          accept.mutate();
-        }}
-        disabled={accept.isPending}
-      >
-        Join workspace
-      </Button>
+      <FormActions>
+        <Button
+          onClick={() => {
+            accept.mutate();
+          }}
+          disabled={accept.isPending}
+          className="max-sm:w-full"
+        >
+          Join workspace
+        </Button>
+      </FormActions>
     </>
   );
 }
@@ -171,9 +180,11 @@ function CreateAccount({ token, onAccepted }: StepProps) {
         error={errors.password?.message}
         {...register("password")}
       />
-      <Button type="submit" disabled={isSubmitting}>
-        Create account and join
-      </Button>
+      <FormActions>
+        <Button type="submit" disabled={isSubmitting} className="max-sm:w-full">
+          Create account and join
+        </Button>
+      </FormActions>
     </form>
   );
 }
