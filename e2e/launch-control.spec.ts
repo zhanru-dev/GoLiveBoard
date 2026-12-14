@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { call, draftEvent, openEvent } from "./api.js";
-import { expect, openAllSettings, SIGNED_IN_MS, test } from "./fixtures.js";
+import { expect, openSetting, SIGNED_IN_MS, test } from "./fixtures.js";
 
 const PASSWORD = "correct horse battery staple";
 
@@ -47,12 +47,9 @@ test("preparation shows the score, event destinations and a keyboard path to oth
   await expect(
     destinations.getByRole("link", { name: "Operations room" }),
   ).toBeVisible();
-  const score = page.getByRole("link", { name: /^Readiness \d+\/100$/ });
-  await score.click();
-  await expect(
-    page.getByRole("heading", { name: "Readiness", exact: true }),
-  ).toBeFocused();
-  await page.getByRole("button", { name: "All settings" }).click();
+  const score = page.getByRole("complementary", { name: "Readiness score" });
+  await score.getByRole("button", { name: /Scoring details/ }).click();
+  await expect(score.getByRole("list", { name: "Criteria" })).toBeVisible();
 
   const more = page.getByRole("button", { name: "More actions" });
   await more.focus();
@@ -68,7 +65,7 @@ test("preparation shows the score, event destinations and a keyboard path to oth
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(destinations).toBeHidden();
-  const menu = page.getByRole("button", { name: "Event pages and timeline" });
+  const menu = page.getByRole("button", { name: "Event pages" });
   await menu.click();
   await expect(destinations).toBeVisible();
   await menu.click();
@@ -256,36 +253,21 @@ test("a Manager prepares an event in Launch Control until only the stream blocks
   await expect(
     page.getByRole("heading", { name: "Autumn product launch" }),
   ).toBeVisible();
-  // The score is in the first view, in the card as at every later stage
-  // (the owner's walkthrough, December 2026: the draft had a layout of its
-  // own), and every criterion is under the card, before any settings.
+  // The score and the draft's move are in the first view, above the work,
+  // as at every later stage (the design package's readiness card); the
+  // criteria wait behind Scoring details.
   const readiness = page.getByRole("complementary", { name: "Readiness" });
-  const score = page
-    .getByRole("region", { name: "What to do now" })
-    .getByRole("link", { name: /^Readiness \d+\/100$/ });
-  await expect(score).toBeInViewport({ ratio: 1 });
-  await expect(readiness.getByRole("listitem")).toHaveCount(6);
-  const settings = page.getByRole("button", { name: "All settings" });
-  await expect(settings).toHaveAttribute("aria-expanded", "false");
-  await score.click();
+  await expect(readiness).toBeInViewport({ ratio: 1 });
+  await expect(readiness.getByRole("listitem")).toHaveCount(0);
   await expect(
-    readiness.getByRole("heading", { name: "Readiness" }),
-  ).toBeFocused();
-  await expect(readiness).toBeInViewport();
-  await expect(settings).toHaveAttribute("aria-expanded", "false");
-  await page.evaluate(() => {
-    window.scrollTo(0, 0);
-  });
+    readiness.getByRole("button", { name: "Start configuring" }),
+  ).toBeVisible();
   for (const viewport of [
     { width: 390, height: 844 },
     { width: 320, height: 640 },
   ]) {
     await page.setViewportSize(viewport);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
-    // On a phone the score under the card is whole in the first view, and
-    // the card's link to it waits (the first-use report, December 2026: at
-    // 320 x 640 the score ran past the first view).
-    await expect(score).toBeHidden();
     await expect(readiness).toBeInViewport({ ratio: 1 });
     await expect(
       page.getByRole("button", { name: "Start configuring" }),
@@ -300,25 +282,25 @@ test("a Manager prepares an event in Launch Control until only the stream blocks
   await readiness
     .getByRole("button", { name: /^Hide scoring details$/i })
     .click();
-  await page.setViewportSize({ width: 1280, height: 800 });
   await expect(
     readiness.getByText("No access policy has been set."),
-  ).toBeVisible();
+  ).toBeHidden();
+  await page.setViewportSize({ width: 1280, height: 800 });
 
   // The current task card leads: first, start preparing the event.
   const now = page.getByRole("region", { name: "What to do now" });
   const steps = page.getByRole("navigation", { name: "Preparation steps" });
   const step = steps.locator('[aria-current="step"]');
   await expect(now).toContainText("Start preparing the event");
-  await now.getByRole("button", { name: "Start configuring" }).click();
+  await readiness.getByRole("button", { name: "Start configuring" }).click();
   // Then who may attend, with that form in the card.
   await expect(step).toContainText("Decide who can attend");
   await expect(
     now.getByRole("radio", { name: "Anyone can register" }),
   ).toBeVisible();
 
-  // A critical task, completed, in the runbook under All settings.
-  await openAllSettings(page);
+  // A critical task, completed, in the checklist among the settings.
+  await openSetting(page, "Checklist");
   await page.getByLabel("New check").fill("Rehearse the opening");
   await page.getByLabel("Critical").check();
   await page.getByRole("button", { name: "Add task" }).click();
@@ -328,12 +310,16 @@ test("a Manager prepares an event in Launch Control until only the stream blocks
   // The box is controlled by the saved task, so it ticks a moment later.
   await done.click();
   await expect(done).toBeChecked();
+  await readiness
+    .getByRole("button", { name: /^Show scoring details$/i })
+    .click();
   await expect(
     readiness.getByText("All 1 critical checks are ticked."),
   ).toBeVisible();
 
-  // Who may register.
+  // Who may register: back to the current task, where the form waits.
   // The privacy notice version has a default: choosing is enough.
+  await page.getByRole("button", { name: "Back to what to do now" }).click();
   await now.getByRole("button", { name: "Save registration rules" }).click();
   await expect(
     readiness.getByText("Access policy set: anyone can register."),
@@ -369,7 +355,7 @@ test("a Manager prepares an event in Launch Control until only the stream blocks
   // ready: not the card, and not the other actions (the API's refusal is
   // covered by its integration tests).
   await expect(
-    readiness.getByText("1 hard blocker must be resolved", { exact: false }),
+    readiness.getByText("1 blocking check", { exact: true }),
   ).toBeVisible();
   await expect(step).toContainText("Confirm the video stream");
 
@@ -412,8 +398,8 @@ test("a Manager prepares an event in Launch Control until only the stream blocks
 
 /**
  * Independent review, December 2026: below the current task every section
- * was open, and a phone page ran past 6,000 pixels. Now the task comes
- * first and the settings wait under All settings.
+ * was open, and a phone page ran past 6,000 pixels. Now the score card and
+ * the folded rail come first, then the task; the settings wait in the rail.
  */
 test("on a phone, Launch Control shows the task, not every setting", async ({
   page,
@@ -433,11 +419,16 @@ test("on a phone, Launch Control shows the task, not every setting", async ({
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     390,
   );
+  // The way to every step and setting is in the first view; the task's
+  // form follows the score (the design package's order).
+  await expect(
+    page.getByRole("button", { name: /^Step \d+ of \d+: / }),
+  ).toBeInViewport();
   await expect(
     page
       .getByRole("region", { name: "What to do now" })
       .getByLabel("Video playback link"),
-  ).toBeInViewport();
+  ).toBeVisible();
   expect(height).toBeLessThan(MOST_PHONE_HEIGHT);
 });
 
@@ -454,23 +445,31 @@ test("the steps and the card keep their place from one step to the next", async 
   await page.goto(`/events/${event.id}`);
   const now = page.getByRole("region", { name: "What to do now" });
   const steps = page.getByRole("navigation", { name: "Preparation steps" });
+  // Where they are on the page, not in the window: clicking a button
+  // lower down scrolls the window first.
   const where = async () => {
-    const [card, list] = await Promise.all([
+    const [card, list, scrolled] = await Promise.all([
       now.boundingBox(),
       steps.boundingBox(),
+      page.evaluate(() => window.scrollY),
     ]);
     return {
-      card: [card?.x, card?.y, card?.width],
-      steps: [list?.x, list?.y, list?.width],
+      card: [card?.x, (card?.y ?? 0) + scrolled, card?.width],
+      steps: [list?.x, (list?.y ?? 0) + scrolled, list?.width],
     };
   };
 
-  const start = now.getByRole("button", { name: "Start configuring" });
+  const start = page
+    .getByRole("complementary", { name: "Readiness" })
+    .getByRole("button", { name: "Start configuring" });
   await expect(start).toBeVisible();
   const draft = await where();
-  // Side by side: the steps on the left, the card beside them.
+  // Side by side: the steps on the left, the card beside them, their tops
+  // level (the list sits inside the rail's 1 px border).
   expect(draft.steps[0]).toBeLessThan(draft.card[0] ?? 0);
-  expect(draft.steps[1]).toBe(draft.card[1]);
+  expect(
+    Math.abs((draft.steps[1] ?? 0) - (draft.card[1] ?? 0)),
+  ).toBeLessThanOrEqual(2);
 
   await start.click();
   await expect(

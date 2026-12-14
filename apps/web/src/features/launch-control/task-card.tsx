@@ -73,6 +73,61 @@ export function offeredMove(
 }
 
 /**
+ * The task's move, or the page where it is done, and the demo's "go live
+ * now": what moves the event on (the readiness card, readiness-card.tsx).
+ */
+export function TaskMove({
+  task,
+  event,
+  move,
+  canEdit,
+}: Readonly<{
+  task: CurrentTask;
+  event: EventDetail;
+  move: Move;
+  canEdit: boolean;
+}>) {
+  const to = offeredMove(task, event, canEdit);
+  const { isDemo } = useMe().activeWorkspace;
+  const testStream = useShowsTestStream(event);
+  if (isTryNow(task, event, canEdit, isDemo)) {
+    return (
+      <ConfirmTransition
+        variant="default"
+        label="Go live now"
+        description="Attendees see the stream at once. Other visitors share this demo and may see it live too, until it starts again tonight."
+        note={
+          testStream ? (
+            <p className="text-sm font-medium">{TEST_STREAM_IN_USE}</p>
+          ) : undefined
+        }
+        disabled={move.isPending}
+        onConfirm={() => {
+          move.to("LIVE");
+        }}
+      />
+    );
+  }
+  return <Action task={task} event={event} move={move} to={to} />;
+}
+
+/** A ready demo event that may go live now, without waiting for its start. */
+function isTryNow(
+  task: CurrentTask,
+  event: EventDetail,
+  canEdit: boolean,
+  isDemo: boolean,
+): boolean {
+  return (
+    task.kind === "WAIT_FOR_START" &&
+    isDemo &&
+    canEdit &&
+    task.canAct &&
+    event.allowedTransitions.includes("LIVE")
+  );
+}
+
+/**
  * The one thing to do now, with why and what follows (docs/03, section
  * 3.1). A task done in a section brings that section's form into the card.
  * The steps are beside it (step-list.tsx).
@@ -83,13 +138,13 @@ export function TaskCard({
   score,
   improvements = [],
   event,
-  move,
   canEdit,
   unavailable = false,
   held,
   onShowLatest,
   onShowSetting,
   children,
+  engagedBy,
 }: Readonly<{
   task: CurrentTask;
   steps: readonly PreparationStep[];
@@ -98,7 +153,6 @@ export function TaskCard({
   /** What would still raise the score, shown when only improvements are left. */
   improvements?: readonly NextAction[];
   event: EventDetail;
-  move: Move;
   canEdit: boolean;
   /**
    * The task the event has moved on to, while this one is kept because its
@@ -112,6 +166,12 @@ export function TaskCard({
   onShowSetting?: (section: string) => void;
   /** What the task needs: its form, upload or checks (task-actions.tsx). */
   children?: ReactNode;
+  /**
+   * Where the task's move is (the readiness card, readiness-card.tsx): a
+   * click there counts as working on the task, so when the task changes
+   * focus moves to the new one, as when the move was in this card.
+   */
+  engagedBy?: RefObject<HTMLElement | null>;
 }>) {
   const { done, announcement } = useProgress(task, steps, event, score);
   const to = offeredMove(task, event, canEdit);
@@ -121,13 +181,7 @@ export function TaskCard({
   // The demo's visitors came to try it now, not in three days (the
   // first-use report, December 2026).
   const { isDemo } = useMe().activeWorkspace;
-  const testStream = useShowsTestStream(event);
-  const tryNow =
-    waitingForStart &&
-    isDemo &&
-    canEdit &&
-    task.canAct &&
-    event.allowedTransitions.includes("LIVE");
+  const tryNow = isTryNow(task, event, canEdit, isDemo);
   let guidance = task.reason;
   const starting = task.kind === "START_CONFIGURING";
   if (starting) {
@@ -145,7 +199,7 @@ export function TaskCard({
   const card = useRef<HTMLElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const engagedRef = useRef(false);
-  useFocusOnChange(task.kind, card, title, engagedRef);
+  useFocusOnChange(task.kind, card, title, engagedRef, engagedBy);
   const compactStart = starting && to !== undefined;
   const uploadingSlate = task.kind === "UPLOAD_HOLDING_SLATE" && task.canAct;
   const editor = (
@@ -219,32 +273,6 @@ export function TaskCard({
             {done && <Done done={done} />}
           </>
         )}
-        {starting && <Action task={task} event={event} move={move} to={to} />}
-        <div
-          className={cn(
-            "flex flex-wrap items-start gap-x-4 text-sm sm:gap-x-6",
-            compactStart && "max-sm:hidden",
-          )}
-        >
-          {/* In a draft too: the score is in the same place at every stage.
-              Not on a phone, where the draft's score is right under the
-              card (the first-use report, December 2026: at 320 x 640 the
-              score ran past the first view). */}
-          {held === undefined && !unavailable ? (
-            <a
-              href="#readiness-heading"
-              className="inline-flex min-h-11 items-center gap-1 font-medium text-primary underline decoration-primary/40 underline-offset-4"
-              onClick={(click) => {
-                if (onShowSetting !== undefined) {
-                  click.preventDefault();
-                  onShowSetting("readiness-heading");
-                }
-              }}
-            >
-              Readiness <span className="figures">{score}/100</span>
-            </a>
-          ) : null}
-        </div>
         {!starting && !uploadingSlate && taskTitle}
         {!starting &&
           !uploadingSlate &&
@@ -280,25 +308,6 @@ export function TaskCard({
           {announcement}
         </p>
       </div>
-      {!starting && <Action task={task} event={event} move={move} to={to} />}
-      {tryNow ? (
-        <div>
-          <ConfirmTransition
-            variant="default"
-            label="Go live now"
-            description="Attendees see the stream at once. Other visitors share this demo and may see it live too, until it starts again tonight."
-            note={
-              testStream ? (
-                <p className="text-sm font-medium">{TEST_STREAM_IN_USE}</p>
-              ) : undefined
-            }
-            disabled={move.isPending}
-            onConfirm={() => {
-              move.to("LIVE");
-            }}
-          />
-        </div>
-      ) : null}
       {task.kind === "MARK_READY" && improvements.length > 0 ? (
         <Improvements
           improvements={improvements}
@@ -328,9 +337,8 @@ function Action({
           to={to}
           event={event}
           move={move}
-          className={
-            task.kind === "START_CONFIGURING" ? "max-sm:w-full" : undefined
-          }
+          // On a phone the card's one action spans it (the design package).
+          className="max-[850px]:w-full"
         />
       </div>
     );
@@ -343,7 +351,7 @@ function Action({
     <div>
       <PageLink
         href={`/events/${event.id}/${link.page}`}
-        className={cn(buttonVariants(), "min-h-11")}
+        className={cn(buttonVariants(), "min-h-11 max-[850px]:w-full")}
       >
         {link.label}
       </PageLink>
@@ -540,6 +548,7 @@ function useFocusOnChange(
   card: RefObject<HTMLElement | null>,
   title: RefObject<HTMLHeadingElement | null>,
   engagedRef: RefObject<boolean>,
+  engagedBy?: RefObject<HTMLElement | null>,
 ) {
   const shown = useRef(kind);
   // Where focus last was: a control that goes away (or is disabled while
@@ -550,13 +559,25 @@ function useFocusOnChange(
     const follow = (event: FocusEvent) => {
       lastInCard.current =
         event.target instanceof Node &&
-        card.current?.contains(event.target) === true;
+        (card.current?.contains(event.target) === true ||
+          engagedBy?.current?.contains(event.target) === true);
+    };
+    const engage = (event: MouseEvent) => {
+      if (
+        event.target instanceof Element &&
+        engagedBy?.current?.contains(event.target) === true &&
+        event.target.closest("button") !== null
+      ) {
+        engagedRef.current = true;
+      }
     };
     document.addEventListener("focusin", follow);
+    document.addEventListener("click", engage, true);
     return () => {
       document.removeEventListener("focusin", follow);
+      document.removeEventListener("click", engage, true);
     };
-  }, [card]);
+  }, [card, engagedBy, engagedRef]);
   useEffect(() => {
     if (shown.current === kind) {
       return;
@@ -566,12 +587,14 @@ function useFocusOnChange(
     const lost = active === null || active === document.body;
     if (
       engagedRef.current &&
-      (card.current?.contains(active) === true || (lost && lastInCard.current))
+      (card.current?.contains(active) === true ||
+        engagedBy?.current?.contains(active) === true ||
+        (lost && lastInCard.current))
     ) {
       title.current?.focus();
     }
     engagedRef.current = false;
-  }, [kind, card, title, engagedRef]);
+  }, [kind, card, title, engagedRef, engagedBy]);
 }
 
 /** Says what the system is doing for the task, for as long as it does. */

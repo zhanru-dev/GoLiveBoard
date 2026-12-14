@@ -293,7 +293,7 @@ export function AppShell({
                       workspace's name and nothing else; it covers the box. */}
                   <button
                     type="button"
-                    className="col-start-2 row-start-1 line-clamp-2 text-left text-sm leading-snug font-[650] break-words outline-none after:absolute after:inset-0 after:rounded-lg"
+                    className="col-start-2 row-start-1 line-clamp-2 rounded-sm text-left text-sm leading-snug font-[650] break-words outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:ring-3 focus-visible:ring-ring/50"
                     aria-label={`Switch workspace: ${workspaceName}`}
                   >
                     {workspaceName}
@@ -350,7 +350,7 @@ export function AppShell({
                   <DropdownMenuTrigger asChild>
                     <button
                       type="button"
-                      className="truncate text-left text-sm font-[650] outline-none after:absolute after:inset-0"
+                      className="truncate rounded-sm text-left text-sm font-[650] outline-none after:absolute after:inset-0 focus-visible:ring-3 focus-visible:ring-ring/50"
                     >
                       {me.user.name}
                     </button>

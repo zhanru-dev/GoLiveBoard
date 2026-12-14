@@ -316,17 +316,15 @@ test.describe("reflow and target size at 320 CSS pixels (NFR-6)", () => {
     const event = await openEvent(page.request);
     await page.setViewportSize({ width: 240, height: 640 });
     await page.goto(`/events/${event.id}`);
-    const steps = page.getByRole("navigation", { name: "Preparation steps" });
-    await expect(
-      steps.getByRole("button", {
-        name: "Step 2 of 5: Confirm the video stream",
-      }),
-    ).toBeVisible();
-    const widths = await steps.evaluate((nav) => ({
-      nav: nav.getBoundingClientRect().width,
-      line: nav.querySelector("button")?.getBoundingClientRect().width,
+    const fold = page.getByRole("button", {
+      name: "Step 2 of 5: Confirm the video stream",
+    });
+    await expect(fold).toBeVisible();
+    const widths = await fold.evaluate((line) => ({
+      rail: line.parentElement?.getBoundingClientRect().width ?? 0,
+      line: line.getBoundingClientRect().width,
     }));
-    expect(widths.line).toBeLessThanOrEqual(widths.nav);
+    expect(widths.line).toBeLessThanOrEqual(widths.rail);
   });
 
   test("the watch page, for an attendee", async ({ page, browser }) => {

@@ -28,12 +28,18 @@ export { expect } from "@playwright/test";
 export const SIGNED_IN_MS = 15_000;
 
 /**
- * Opens Launch Control's All settings, where every section is: closed by
- * default, the page shows the current task only.
+ * Opens a setting from Launch Control's rail, Event settings: one at a time,
+ * beside the steps. On a phone the rail is folded into one line first.
  */
-export async function openAllSettings(page: Page) {
-  const button = page.getByRole("button", { name: "All settings" });
-  if ((await button.getAttribute("aria-expanded")) !== "true") {
-    await button.click();
+export async function openSetting(page: Page, label: string) {
+  const settings = page.getByRole("navigation", { name: "Event settings" });
+  const fold = page.getByRole("button", {
+    name: /^(Step \d+ of \d+|\d+ of \d+ steps done|Event settings:)/,
+  });
+  // Once the page has loaded: the rail, or on a phone its folded line.
+  await settings.or(fold).first().waitFor();
+  if (!(await settings.isVisible())) {
+    await fold.click();
   }
+  await settings.getByRole("button", { name: label, exact: true }).click();
 }

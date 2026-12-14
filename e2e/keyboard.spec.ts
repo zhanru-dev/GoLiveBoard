@@ -195,8 +195,13 @@ test("the golden flow works by keyboard alone, with focus always visible (NFR-6)
     page.getByRole("img", { name: "Current holding slate" }),
   ).toBeVisible({ timeout: 15_000 });
 
-  // The other sections are under All settings.
-  await tabTo(page, page.getByRole("button", { name: "All settings" }));
+  // The other sections are among the rail's Event settings.
+  await tabTo(
+    page,
+    page
+      .getByRole("navigation", { name: "Event settings" })
+      .getByRole("button", { name: "Interaction", exact: true }),
+  );
   await page.keyboard.press("Enter");
 
   // Questions wait for a moderator.
