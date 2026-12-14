@@ -111,6 +111,26 @@ Taken in P2b (Events and New event):
 21. The New event side panel names Launch Control's real sections (who can register, the stream, the holding slate,
     the checklist), not the package's "video link" and "waiting image".
 
+Taken in P3a (Launch Control's frame; asked and agreed with the owner, 14 December 2026):
+
+22. The package's rail replaces All settings: Preparation (the API's steps, as before) and then Event settings
+    (Registration, Video and Waiting image when they are not a step; Checklist, Audience, Interaction, Event details,
+    Event timeline). One opens at a time in the editor beside the rail, with Back to what to do now; a link such as
+    `#audience` or `#event-times` opens it there, and one to a step's form opens the step. While the event is live,
+    Interaction is a link to the operations room, as before.
+23. The readiness card sits above the work at every stage: the score, its criteria behind Scoring details at every
+    size (they were always open on wide, tall screens), how many checks block, where the event stands (from its
+    status and its blockers; no score threshold, decision 4), and the current task's move, which left the task card.
+    Focus still moves to the next task after that move. The task card's "Readiness n/100" link is gone.
+24. Production wording stays (decision 7): "What to do now" heads the current task (not "Step 2 / 5"), the API's step
+    titles name the rail's rows (longer than the package's, so they wrap), "blocking checks" not "hard blockers".
+25. On a phone the rail stays one folded line, which can say what a locked step needs, rather than the package's Jump
+    to section list; the line names an open setting. The card's score and standing sit side by side at every size,
+    so the move stays in the first view at 320 x 640 with a long title.
+26. The event timeline moved from the header to the rail; the header's phone toggle is now "Event pages".
+27. Fixed on the way (P2a): the switch-workspace and user buttons showed no focus ring; the keyboard test found it
+    once a Tab path crossed the sidebar.
+
 ## Layout tests
 
 [`layout-tests.md`](layout-tests.md) lists the end-to-end tests whose assertions depend on layout, and the rule

@@ -24,7 +24,7 @@ import { loadDocument } from "@/lib/document";
 import { router } from "@/testing/setup";
 
 import { LaunchControlPage } from "./launch-control-page";
-import type * as ReadinessPanelModule from "./readiness-panel";
+import type * as ReadinessCardModule from "./readiness-card";
 import { SAMPLE_STREAMS } from "@/lib/sample-streams";
 
 vi.mock("@/lib/document", () => ({
@@ -36,15 +36,15 @@ vi.mock("@/features/live/realtime-connection", () => fakeRealtimeModule());
 
 // One part made to fail on demand, to show it fails alone.
 const failing = vi.hoisted(() => new Set<string>());
-vi.mock("./readiness-panel", async (importOriginal) => {
-  const actual = await importOriginal<typeof ReadinessPanelModule>();
+vi.mock("./readiness-card", async (importOriginal) => {
+  const actual = await importOriginal<typeof ReadinessCardModule>();
   return {
     ...actual,
-    ReadinessPanel: (props: Parameters<typeof actual.ReadinessPanel>[0]) => {
+    ReadinessCard: (props: Parameters<typeof actual.ReadinessCard>[0]) => {
       if (failing.has("readiness")) {
-        throw new Error("The readiness panel could not render");
+        throw new Error("The readiness card could not render");
       }
-      return actual.ReadinessPanel(props);
+      return actual.ReadinessCard(props);
     },
   };
 });
@@ -91,13 +91,15 @@ const MARK_READY = {
 } as const;
 
 /**
- * Opens All settings, where every section is (closed by default) but those
- * that are a step's form.
+ * Opens a setting from the rail's second group, Event settings: one at a
+ * time, beside the steps (the design package's rail, which replaced All
+ * settings). Those that are a step's form open as that step instead.
  */
-async function openSettings() {
-  await userEvent.click(
-    await screen.findByRole("button", { name: "All settings" }),
-  );
+async function openSetting(label: string) {
+  const settings = await screen.findByRole("navigation", {
+    name: "Event settings",
+  });
+  await userEvent.click(within(settings).getByRole("button", { name: label }));
 }
 
 /** Opens a step that is not the current one from the list: its form. */
@@ -156,35 +158,36 @@ function serveEvent(
 }
 
 describe("LaunchControlPage", () => {
-  it("puts one scored assessment on the draft page before any settings are opened", async () => {
+  it("puts the score above the work, with its evidence a click away", async () => {
     serveEvent(anEvent({ status: "DRAFT" }));
     renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
 
-    const panel = await screen.findByRole("complementary", {
-      name: "Readiness",
+    const card = await screen.findByRole("complementary", {
+      name: "Readiness score",
     });
-    expect(within(panel).getByText("35")).toBeInTheDocument();
-    const criteria = within(panel).getByRole("list", { name: "Criteria" });
-    // On a phone, the summary until asked for the details (the first-use
-    // recheck, December 2026).
-    expect(criteria).toHaveClass("max-sm:hidden");
+    expect(within(card).getByText("35")).toBeInTheDocument();
+    // The summary until asked for the details (the first-use recheck,
+    // December 2026: at 320 x 640 the criteria ran past the first view).
+    expect(within(card).queryByRole("list", { name: "Criteria" })).toBeNull();
     // jsdom's name computation drops the space a browser keeps.
-    const details = within(panel).getByRole("button", {
+    const details = within(card).getByRole("button", {
       name: /^Show ?Scoring details$/,
     });
-    expect(details).toHaveAttribute("aria-controls", criteria.id);
     await userEvent.click(details);
-    expect(criteria).not.toHaveClass("max-sm:hidden");
+    const criteria = within(card).getByRole("list", { name: "Criteria" });
+    expect(
+      document.getElementById(details.getAttribute("aria-controls") ?? ""),
+    ).toContainElement(criteria);
+    expect(
+      within(criteria).getByText("No access policy has been set."),
+    ).toBeInTheDocument();
     await userEvent.click(
-      within(panel).getByRole("button", { name: /^Hide ?Scoring details$/ }),
+      within(card).getByRole("button", { name: /^Hide ?Scoring details$/ }),
     );
-    expect(criteria).toHaveClass("max-sm:hidden");
+    expect(within(card).queryByRole("list", { name: "Criteria" })).toBeNull();
+    // One score on the page, whatever is opened.
     expect(
-      screen.getByRole("button", { name: "All settings" }),
-    ).toHaveAttribute("aria-expanded", "false");
-    await openSettings();
-    expect(
-      screen.getAllByRole("complementary", { name: "Readiness" }),
+      screen.getAllByRole("complementary", { name: "Readiness score" }),
     ).toHaveLength(1);
   });
 
@@ -192,23 +195,19 @@ describe("LaunchControlPage", () => {
     serveEvent();
     renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
 
-    expect(
-      screen.queryByRole("complementary", { name: "Readiness" }),
-    ).toBeNull();
-    const link = await screen.findByRole("link", { name: "Readiness 35/100" });
-    // Past a draft, the card's score is the way to it on a phone too.
-    expect(link.parentElement).not.toHaveClass("max-sm:hidden");
-    await userEvent.click(link);
-    const panel = await screen.findByRole("complementary", {
-      name: "Readiness",
+    const card = await screen.findByRole("complementary", {
+      name: "Readiness score",
     });
-    expect(await within(panel).findByText("35")).toBeInTheDocument();
+    expect(within(card).getByText("1 blocking check")).toBeInTheDocument();
+    await userEvent.click(
+      within(card).getByRole("button", { name: /Scoring details/ }),
+    );
     expect(
-      within(panel).getByText("No access policy has been set."),
+      within(card).getByText("No access policy has been set."),
     ).toBeInTheDocument();
-    expect(within(panel).getByText("Blocker")).toBeInTheDocument();
+    expect(within(card).getByText("Blocker")).toBeInTheDocument();
     // Ordered by points, they contradicted the current task.
-    expect(within(panel).queryByText("Next actions")).toBeNull();
+    expect(within(card).queryByText("Next actions")).toBeNull();
     expect(
       screen.queryByRole("link", { name: "Choose who can register." }),
     ).toBeNull();
@@ -220,7 +219,7 @@ describe("LaunchControlPage", () => {
       <LaunchControlPage eventId={EVENT_ID} />,
       OWNER,
     );
-    await userEvent.click(await screen.findByText("Event pages and timeline"));
+    await userEvent.click(await screen.findByText("Event pages"));
     const pages = await screen.findByRole("navigation", {
       name: "Event pages",
     });
@@ -232,7 +231,7 @@ describe("LaunchControlPage", () => {
 
     serveEvent(anEvent({ status: "COMPLETED", allowedTransitions: [] }));
     renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
-    await userEvent.click(await screen.findByText("Event pages and timeline"));
+    await userEvent.click(await screen.findByText("Event pages"));
     expect(await screen.findByRole("link", { name: "Report" })).toHaveAttribute(
       "href",
       `/events/${EVENT_ID}/report`,
@@ -595,7 +594,7 @@ describe("LaunchControlPage", () => {
       }),
     );
     renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
-    await openSettings();
+    await openSetting("Checklist");
     const user = userEvent.setup();
 
     await user.click(
@@ -636,7 +635,7 @@ describe("LaunchControlPage", () => {
         ),
       );
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
-      await openSettings();
+      await openSetting("Checklist");
       const user = userEvent.setup();
 
       await user.type(
@@ -689,7 +688,7 @@ describe("LaunchControlPage", () => {
         }),
       );
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
-      await openSettings();
+      await openSetting("Checklist");
       const user = userEvent.setup();
 
       const details = await screen.findByText(/Assigned to Grace Hopper/);
@@ -752,7 +751,7 @@ describe("LaunchControlPage", () => {
         ),
       );
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
-      await openSettings();
+      await openSetting("Checklist");
       const user = userEvent.setup();
 
       await user.click(
@@ -983,25 +982,29 @@ describe("LaunchControlPage", () => {
   it("shows Analysts the event without anything they could change", async () => {
     serveEvent();
     renderScreen(<LaunchControlPage eventId={EVENT_ID} />, ANALYST);
-    await openSettings();
 
     expect(
       await screen.findByRole("heading", { name: "Product launch" }),
     ).toBeInTheDocument();
     expect(
+      screen.queryByRole("button", { name: "Mark ready" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Change the time" }),
+    ).toBeNull();
+    await openSetting("Checklist");
+    expect(
       await screen.findByRole("checkbox", {
         name: "Rehearse the opening done",
       }),
     ).toBeDisabled();
-    expect(
-      screen.queryByRole("button", { name: "Mark ready" }),
-    ).not.toBeInTheDocument();
     expect(screen.queryByLabelText("New check")).not.toBeInTheDocument();
+    await openStep("Add the image attendees see before the start");
     expect(screen.queryByLabelText("Upload an image")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Save details" })).toBeDisabled();
+    await openSetting("Event details");
     expect(
-      screen.queryByRole("button", { name: "Change the time" }),
-    ).toBeNull();
+      await screen.findByRole("button", { name: "Save details" }),
+    ).toBeDisabled();
   });
 
   it("saves only what changed, so a time in a repeated hour does not move", async () => {
@@ -1021,7 +1024,7 @@ describe("LaunchControlPage", () => {
       }),
     );
     renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
-    await openSettings();
+    await openSetting("Event details");
     const user = userEvent.setup();
 
     const title = await screen.findByLabelText("Title", { exact: true });
@@ -1093,7 +1096,7 @@ describe("LaunchControlPage", () => {
         anEvent({ status: "READY", confirmedAttendees: 12 }),
       );
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
-      await openSettings();
+      await openSetting("Event details");
       const user = userEvent.setup();
 
       await moveStart();
@@ -1128,7 +1131,7 @@ describe("LaunchControlPage", () => {
         anEvent({ status: "CONFIGURING", confirmedAttendees: 1 }),
       );
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
-      await openSettings();
+      await openSetting("Event details");
       const user = userEvent.setup();
 
       await moveStart();
@@ -1170,7 +1173,7 @@ describe("LaunchControlPage", () => {
     it("does not ask when nobody has registered", async () => {
       const bodies = serveSaves(anEvent({ confirmedAttendees: 0 }));
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
-      await openSettings();
+      await openSetting("Event details");
 
       await moveStart();
 
@@ -1237,19 +1240,17 @@ describe("LaunchControlPage", () => {
         ),
       );
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
-      await openSettings();
       await openStep("Confirm the video stream");
+      const card = screen.getByRole("complementary", { name: /Readiness/ });
       expect(
-        await screen.findByText(
-          "No hard blockers: the event can be marked ready.",
-        ),
+        await within(card).findByText("No blocking checks"),
       ).toBeInTheDocument();
 
       failing = true;
       await vi.advanceTimersByTimeAsync(10_000);
 
       expect(
-        await screen.findByText(/1 hard blocker must be resolved/),
+        await within(card).findByText("1 blocking check"),
       ).toBeInTheDocument();
       expect(await screen.findByText(/Stream down since/)).toBeInTheDocument();
     } finally {
@@ -1320,7 +1321,7 @@ describe("LaunchControlPage", () => {
         ),
       );
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
-      await openSettings();
+      await openSetting("Audience");
 
       const audience = await screen.findByRole("region", { name: "Audience" });
       const row = async (name: string) =>
@@ -1351,7 +1352,7 @@ describe("LaunchControlPage", () => {
         ),
       );
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
-      await openSettings();
+      await openSetting("Audience");
       const user = userEvent.setup();
 
       const audience = await screen.findByRole("region", { name: "Audience" });
@@ -1385,7 +1386,7 @@ describe("LaunchControlPage", () => {
         ),
       );
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, ANALYST);
-      await openSettings();
+      await openSetting("Audience");
 
       const audience = await screen.findByRole("region", { name: "Audience" });
       expect(
@@ -1457,7 +1458,7 @@ describe("LaunchControlPage", () => {
         }),
       );
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
-      await openSettings();
+      await openSetting("Interaction");
       const user = userEvent.setup();
 
       await user.click(
@@ -1483,7 +1484,7 @@ describe("LaunchControlPage", () => {
       serveEvent();
       serveLive();
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, ANALYST);
-      await openSettings();
+      await openSetting("Interaction");
 
       expect(
         await screen.findByText("Will it ship on time?"),
@@ -1511,7 +1512,7 @@ describe("LaunchControlPage", () => {
         }),
       );
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
-      await openSettings();
+      await openSetting("Interaction");
       const user = userEvent.setup();
 
       await user.click(
@@ -1537,7 +1538,7 @@ describe("LaunchControlPage", () => {
         ),
       );
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
-      await openSettings();
+      await openSetting("Interaction");
       const user = userEvent.setup();
 
       await user.click(
@@ -1552,7 +1553,7 @@ describe("LaunchControlPage", () => {
     it("waits until the event is being configured", async () => {
       serveEvent(anEvent({ status: "DRAFT" }));
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
-      await openSettings();
+      await openSetting("Interaction");
 
       expect(
         await screen.findByText(/open once the event is being configured/),
@@ -1560,20 +1561,26 @@ describe("LaunchControlPage", () => {
     });
   });
 
-  it("keeps a part that fails to render to that part: the readiness panel breaks, the runbook works", async () => {
+  it("keeps a part that fails to render to that part: the readiness card breaks, the runbook works", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     vi.stubGlobal("reportError", vi.fn());
     failing.add("readiness");
     try {
       serveEvent();
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
-      await openSettings();
+      expect(
+        await screen.findByText(
+          "Something went wrong showing the readiness card.",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("region", { name: "What to do now" }),
+      ).toBeInTheDocument();
+
+      await openSetting("Checklist");
 
       expect(
         await screen.findByText("Rehearse the opening"),
-      ).toBeInTheDocument();
-      expect(
-        screen.getByText("Something went wrong showing the readiness panel."),
       ).toBeInTheDocument();
       expect(
         screen.queryByText(/Something went wrong showing the runbook/),
@@ -1783,7 +1790,7 @@ describe("LaunchControlPage", () => {
     it("folds into one line that says where the event is, and folds again once a step is chosen", async () => {
       serveEvent();
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
-      const fold = within(await stepList()).getByRole("button", {
+      const fold = await screen.findByRole("button", {
         name: "Step 1 of 5: Decide who can attend",
       });
       expect(fold).toHaveAttribute("aria-expanded", "false");
@@ -1797,9 +1804,14 @@ describe("LaunchControlPage", () => {
       );
 
       expect(fold).toHaveAttribute("aria-expanded", "false");
+      // A setting chosen there is named on the folded line.
+      await userEvent.click(fold);
+      await openSetting("Checklist");
+      expect(fold).toHaveAttribute("aria-expanded", "false");
+      expect(fold).toHaveAccessibleName("Event settings: Checklist");
     });
 
-    it("puts a draft's steps where every later stage keeps them, and its score under the card", async () => {
+    it("puts the score above the steps and the card at every stage, with the draft's move on it", async () => {
       serveEvent(
         anEvent({
           status: "DRAFT",
@@ -1825,31 +1837,27 @@ describe("LaunchControlPage", () => {
 
       const now = await screen.findByRole("region", { name: "What to do now" });
       const steps = await stepList();
-      const score = screen.getByRole("complementary", { name: "Readiness" });
-      // The steps first, then one column: the card, and under it the score.
-      const column = now.parentElement?.parentElement;
-      expect(score.parentElement).toBe(column);
-      expect(column?.parentElement).toBe(steps.parentElement);
+      const score = screen.getByRole("complementary", {
+        name: "Readiness score",
+      });
+      // The score, then the steps, then the card.
+      expect(
+        score.compareDocumentPosition(steps) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
       expect(
         steps.compareDocumentPosition(now) & Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
+      // The move is the score card's, once: on a phone it is in the first view
+      // with the score (the first-use recheck, December 2026).
       expect(
-        now.compareDocumentPosition(score) & Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy();
-      // The card's score, there at every stage, leads to it, not to All
-      // settings. On a phone it waits, the score being right under the
-      // card; so does the card's empty form, which would still take room.
-      const link = within(now).getByRole("link", { name: "Readiness 35/100" });
-      expect(link.parentElement).toHaveClass("max-sm:hidden");
+        within(score).getByRole("button", { name: "Start configuring" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getAllByRole("button", { name: "Start configuring" }),
+      ).toHaveLength(1);
+      // The card's empty form takes no room.
       expect(within(now).getByRole("group")).toBeEmptyDOMElement();
       expect(within(now).getByRole("group")).toHaveClass("empty:hidden");
-      await userEvent.click(link);
-      expect(
-        within(score).getByRole("heading", { name: "Readiness" }),
-      ).toHaveFocus();
-      expect(
-        screen.getByRole("button", { name: "All settings" }),
-      ).toHaveAttribute("aria-expanded", "false");
     });
 
     it("keeps the steps once the event is live, and says what a change does now", async () => {
@@ -1890,7 +1898,7 @@ describe("LaunchControlPage", () => {
           "The event is live: attendees move to a new link within seconds.",
         ),
       ).toBeVisible();
-      // What was under All settings comes with it: the recent checks.
+      // What was among the settings comes with it: the recent checks.
       expect(
         within(stream).getByRole("heading", { name: "Recent checks" }),
       ).toBeVisible();
@@ -1928,44 +1936,46 @@ describe("LaunchControlPage", () => {
       ).toBeNull();
     });
 
-    it("opens a setting that is a step's form as that step, from All settings", async () => {
+    it("opens a setting that is a step's form as that step, not twice in the rail", async () => {
       serveEvent();
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
-      const video = () =>
-        within(
-          screen.getByRole("navigation", { name: "Settings sections" }),
-        ).getByRole("link", { name: "Video" });
-      await openSettings();
-
-      await userEvent.click(video());
-
-      const stream = await screen.findByRole("region", {
-        name: "Confirm the video stream",
+      const settings = await screen.findByRole("navigation", {
+        name: "Event settings",
       });
+      // Video is a step here, so the rail lists it once, as the step.
+      expect(
+        within(settings).queryByRole("button", { name: "Video" }),
+      ).toBeNull();
+      expect(
+        within(settings).getByRole("button", { name: "Checklist" }),
+      ).toBeInTheDocument();
+
+      const stream = await openStep("Confirm the video stream");
       expect(stream).toBeVisible();
       expect(
         within(stream).getByRole("heading", {
           name: "Confirm the video stream",
         }),
       ).toHaveFocus();
-      expect(
-        screen.getByRole("button", { name: "All settings" }),
-      ).toHaveAttribute("aria-expanded", "false");
-      // And again, every time it is asked for.
+      // And again, every time it is asked for, after a setting.
       await userEvent.click(
         within(stream).getByRole("button", { name: /^Back to the current/ }),
       );
       expect(stream).not.toBeVisible();
-      await openSettings();
-      await userEvent.click(video());
+      await openSetting("Checklist");
+      expect(stream).not.toBeVisible();
+      await openStep("Confirm the video stream");
       expect(stream).toBeVisible();
     });
 
-    it("opens a link to such a setting as its step, with All settings closed", async () => {
+    it("opens a link to such a setting as its step, and one to another setting in the editor", async () => {
       window.location.hash = "#holding-slate";
       try {
         serveEvent();
-        renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+        const { unmount } = renderScreen(
+          <LaunchControlPage eventId={EVENT_ID} />,
+          OWNER,
+        );
 
         expect(
           await screen.findByRole("region", {
@@ -1973,8 +1983,22 @@ describe("LaunchControlPage", () => {
           }),
         ).toBeVisible();
         expect(
-          screen.getByRole("button", { name: "All settings" }),
-        ).toHaveAttribute("aria-expanded", "false");
+          screen.queryByRole("region", { name: /^Event settings/ }),
+        ).toBeNull();
+        unmount();
+
+        window.location.hash = "#audience";
+        serveEvent();
+        renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+        const setting = await screen.findByRole("region", {
+          name: "Event settings · Audience",
+        });
+        expect(
+          await within(setting).findByRole("region", { name: "Audience" }),
+        ).toBeInTheDocument();
+        expect(
+          screen.getByRole("region", { name: "What to do now", hidden: true }),
+        ).not.toBeVisible();
       } finally {
         window.location.hash = "";
       }
@@ -1983,6 +2007,9 @@ describe("LaunchControlPage", () => {
 
   describe("the current task card", () => {
     const card = () => screen.findByRole("region", { name: "What to do now" });
+    /** The readiness card, where the task's move is. */
+    const scoreCard = () =>
+      screen.findByRole("complementary", { name: "Readiness score" });
 
     it("says what to do now and why, with the section to do it in and the steps", async () => {
       serveEvent();
@@ -2011,17 +2038,21 @@ describe("LaunchControlPage", () => {
           .getAllByRole("listitem")
           .find((item) => item.getAttribute("aria-current") === "step"),
       ).toHaveTextContent(/Decide who can attend.*: now, shown/);
-      // Every other section waits in All settings, closed; those that are
-      // a step's form are not repeated there.
-      const settings = screen.getByRole("button", { name: "All settings" });
-      expect(settings).toHaveAttribute("aria-expanded", "false");
+      // Every other section waits in the rail's Event settings, one at a
+      // time; those that are a step's form are not repeated there.
       expect(screen.queryByRole("heading", { name: "Checklist" })).toBeNull();
-      await userEvent.click(settings);
+      await openSetting("Checklist");
       expect(
         await screen.findByRole("heading", { name: "Checklist" }),
       ).toBeVisible();
       for (const name of ["Access policy", "Stream", "Holding slate"]) {
         expect(screen.queryByRole("heading", { name })).toBeNull();
+      }
+      const settings = screen.getByRole("navigation", {
+        name: "Event settings",
+      });
+      for (const name of ["Registration", "Video", "Waiting image"]) {
+        expect(within(settings).queryByRole("button", { name })).toBeNull();
       }
     });
 
@@ -2131,7 +2162,7 @@ describe("LaunchControlPage", () => {
       );
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
       const user = userEvent.setup();
-      await openSettings();
+      await openSetting("Checklist");
       const tick = await screen.findByRole("checkbox", {
         name: "Test the stream done",
       });
@@ -2177,7 +2208,7 @@ describe("LaunchControlPage", () => {
         ),
       );
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
-      await openSettings();
+      await openSetting("Checklist");
 
       expect(
         await screen.findByText(/this is what was confirmed before it/),
@@ -2228,11 +2259,15 @@ describe("LaunchControlPage", () => {
       );
       const draft = within(now).getByLabelText("Allowed email domains");
       await user.type(draft, "northwind.example");
-      await openSettings();
+      await openSetting("Checklist");
       await user.click(
         await screen.findByRole("checkbox", {
           name: "Rehearse the opening done",
         }),
+      );
+      // Hidden while the checklist was open, the card kept what was typed.
+      await user.click(
+        screen.getByRole("button", { name: "Back to what to do now" }),
       );
 
       expect(
@@ -2284,10 +2319,9 @@ describe("LaunchControlPage", () => {
       expect(loadDocument).not.toHaveBeenCalled();
 
       // Looked for among the settings, they are there too.
-      await openSettings();
       expect(
         within(
-          screen.getByRole("navigation", { name: "Settings sections" }),
+          screen.getByRole("navigation", { name: "Event settings" }),
         ).getByRole("link", { name: "Interaction" }),
       ).toHaveAttribute("href", `/events/${EVENT_ID}/live`);
       expect(
@@ -2319,7 +2353,9 @@ describe("LaunchControlPage", () => {
       const user = userEvent.setup();
 
       await user.click(
-        within(await card()).getByRole("button", { name: "Complete event" }),
+        within(await scoreCard()).getByRole("button", {
+          name: "Complete event",
+        }),
       );
 
       const dialog = await screen.findByRole("alertdialog");
@@ -2357,7 +2393,9 @@ describe("LaunchControlPage", () => {
       const user = userEvent.setup();
 
       await user.click(
-        within(await card()).getByRole("button", { name: "Complete event" }),
+        within(await scoreCard()).getByRole("button", {
+          name: "Complete event",
+        }),
       );
 
       const dialog = await screen.findByRole("alertdialog");
@@ -2423,8 +2461,10 @@ describe("LaunchControlPage", () => {
       renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
       const user = userEvent.setup();
 
-      const now = await card();
-      await user.click(within(now).getByRole("button", { name: "Mark ready" }));
+      await card();
+      await user.click(
+        within(await scoreCard()).getByRole("button", { name: "Mark ready" }),
+      );
 
       expect(
         screen.getAllByRole("button", { name: "Mark ready" }),
@@ -2550,7 +2590,9 @@ describe("LaunchControlPage", () => {
 
       const now = await card();
       expect(
-        within(now).getByRole("link", { name: "Open the operations room" }),
+        within(await scoreCard()).getByRole("link", {
+          name: "Open the operations room",
+        }),
       ).toHaveAttribute("href", `/events/${EVENT_ID}/live`);
       expect(within(now).queryByRole("list")).toBeNull();
     });
@@ -2671,7 +2713,9 @@ describe("LaunchControlPage", () => {
         ).toBeInTheDocument();
         expect(now).toHaveTextContent(/Return \w{3}, \d+ \w{3} \d{4}/);
         expect(
-          within(now).queryByRole("button", { name: "Go live now" }),
+          within(await scoreCard()).queryByRole("button", {
+            name: "Go live now",
+          }),
         ).toBeNull();
       });
 
@@ -2688,11 +2732,16 @@ describe("LaunchControlPage", () => {
         ).toBeInTheDocument();
         expect(within(now).queryByText(WAIT.title)).toBeNull();
         expect(now).not.toHaveTextContent("Return");
+        // One instruction, one button: on the readiness card, the move.
+        expect(within(now).queryAllByRole("button")).toEqual([]);
         expect(
-          within(now)
-            .getAllByRole("button")
-            .map((button) => button.textContent),
-        ).toEqual(["Go live now"]);
+          within(await scoreCard()).getByRole("button", {
+            name: "Go live now",
+          }),
+        ).toBeInTheDocument();
+        expect(
+          screen.getAllByRole("button", { name: "Go live now" }),
+        ).toHaveLength(1);
       });
 
       it("lets a demo visitor go live now, checking a stale stream first", async () => {
@@ -2739,7 +2788,9 @@ describe("LaunchControlPage", () => {
         const now = await card();
         expect(now).toHaveTextContent("This is the demo");
         await user.click(
-          within(now).getByRole("button", { name: "Go live now" }),
+          within(await scoreCard()).getByRole("button", {
+            name: "Go live now",
+          }),
         );
         const dialog = await screen.findByRole("alertdialog");
         expect(dialog).toHaveTextContent(/Other visitors share this demo/);
@@ -2814,7 +2865,9 @@ describe("LaunchControlPage", () => {
           });
 
           await user.click(
-            within(await card()).getByRole("button", { name: "Go live now" }),
+            within(await scoreCard()).getByRole("button", {
+              name: "Go live now",
+            }),
           );
           await user.click(
             within(await screen.findByRole("alertdialog")).getByRole("button", {
@@ -2867,7 +2920,7 @@ describe("LaunchControlPage", () => {
       ).toBeVisible();
       const link = within(now).getByRole("link", { name: "Assign an owner." });
       expect(link).toHaveAttribute("href", "#details");
-      // It opens All settings there.
+      // It opens that setting in the editor.
       await userEvent.click(link);
       expect(
         await screen.findByRole("heading", { name: "Details" }),
@@ -2909,6 +2962,51 @@ describe("LaunchControlPage", () => {
           current = next;
         };
       }
+
+      it("moves focus to the next task after the move made on the readiness card", async () => {
+        serveEvent(
+          anEvent({
+            status: "DRAFT",
+            allowedTransitions: ["CONFIGURING", "CANCELLED"],
+          }),
+        );
+        const answer = serveReadiness(
+          aReadiness({
+            task: {
+              kind: "START_CONFIGURING",
+              title: "Start preparing the event",
+              reason: "A draft is not scored yet.",
+              outcome: "Launch Control then hands you each step in turn.",
+              canAct: true,
+              section: null,
+              waiting: null,
+            },
+          }),
+        );
+        server.use(
+          http.post(`*/api/v1/events/${EVENT_ID}/transitions`, () => {
+            answer(aReadiness());
+            return HttpResponse.json(anEvent());
+          }),
+        );
+        renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+        const user = userEvent.setup();
+
+        // The move is on the readiness card, outside the task card; the
+        // next task still takes the focus, as when the move was in it.
+        await user.click(
+          within(await scoreCard()).getByRole("button", {
+            name: "Start configuring",
+          }),
+        );
+
+        const next = await within(await card()).findByRole("heading", {
+          name: "Decide who can attend",
+        });
+        await vi.waitFor(() => {
+          expect(next).toHaveFocus();
+        });
+      });
 
       it("says what the finished step did, and moves focus to the next one", async () => {
         serveEvent();
@@ -2959,7 +3057,7 @@ describe("LaunchControlPage", () => {
           }),
         );
         renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
-        await openSettings();
+        await openSetting("Checklist");
         const user = userEvent.setup();
 
         const done = await screen.findByRole("checkbox", {
@@ -2967,9 +3065,14 @@ describe("LaunchControlPage", () => {
         });
         await user.click(done);
 
-        const now = await card();
+        // Behind the open checklist, the card has moved on.
+        const now = await screen.findByRole("region", {
+          name: "What to do now",
+          hidden: true,
+        });
         const next = await within(now).findByRole("heading", {
           name: "Confirm the video stream",
+          hidden: true,
         });
         // The box is disabled while it saves, which drops focus to the page;
         // that is no reason to pull the user into the card.
@@ -3005,7 +3108,7 @@ describe("LaunchControlPage", () => {
           }),
         );
         renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
-        await openSettings();
+        await openSetting("Checklist");
         const user = userEvent.setup();
 
         await user.click(
@@ -3014,9 +3117,13 @@ describe("LaunchControlPage", () => {
           }),
         );
 
-        const now = await card();
+        const now = await screen.findByRole("region", {
+          name: "What to do now",
+          hidden: true,
+        });
         await within(now).findByRole("heading", {
           name: "Confirm the video stream",
+          hidden: true,
         });
         expect(within(now).queryByText(/^Done:/)).toBeNull();
       });

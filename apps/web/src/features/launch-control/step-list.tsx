@@ -7,7 +7,14 @@ import type {
   PreparationStep,
 } from "@goliveboard/contracts";
 import { cn } from "cn";
-import { ArrowLeft, Check, ChevronDown, Lock } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Lock,
+  type LucideIcon,
+} from "lucide-react";
 import { useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -42,52 +49,82 @@ export function stepTitleId(kind: CurrentTaskKind): string {
   return `step-title-${kind}`;
 }
 
+/** What a step's row says under its title (the design package's rail). */
+const STATE_LINES: Readonly<Record<PreparationStep["state"], string>> = {
+  DONE: "Complete",
+  CURRENT: "Current task",
+  TO_DO: "To do",
+};
+
+/** A setting in the rail's second group: it opens in the editor. */
+export interface SettingLink {
+  readonly id: string;
+  readonly label: string;
+  /** Under the label, for sighted users; the label alone names the row. */
+  readonly line: string;
+  readonly icon: LucideIcon;
+  /** Set when the setting is on another page (the operations room). */
+  readonly href?: string;
+}
+
 /**
  * Every preparation step, each a click away (the owner's walkthrough,
  * December 2026: the card only moved forward, and a finished step could be
- * changed only under All settings, which nothing pointed to). A step done
- * with a form opens in the editor beside the list; a locked step says, here
- * in the list, what it still needs, and leaves the editor as it is. On a
- * phone the list folds into one line.
+ * changed only under All settings, which nothing pointed to), then every
+ * other setting (the design package's rail, which replaced All settings).
+ * A step done with a form opens in the editor beside the list; a locked
+ * step says, here in the list, what it still needs, and leaves the editor
+ * as it is. On a phone the list folds into one line.
  */
 export function StepList({
   steps,
   task,
   viewing,
   onOpen,
+  settings = [],
+  setting,
+  onOpenSetting,
 }: Readonly<{
   steps: readonly PreparationStep[];
-  /** The current task, which the editor shows unless a step is open. */
-  task: CurrentTask;
+  /**
+   * The current task, which the editor shows unless a step is open; unknown
+   * when it could not be loaded, and then no step is listed.
+   */
+  task: CurrentTask | undefined;
   /** The step open in the editor instead of the current task, if any. */
   viewing: CurrentTaskKind | undefined;
   /** Opens a step in the editor; undefined goes back to the current task. */
   onOpen: (kind: CurrentTaskKind | undefined) => void;
+  settings?: readonly SettingLink[];
+  /** The setting open in the editor, if any. */
+  setting?: string;
+  onOpenSetting?: (id: string) => void;
 }>) {
   const [unfolded, setUnfolded] = useState(false);
   const listId = useId();
   const index = steps.findIndex(({ state }) => state === "CURRENT");
   const done = steps.filter(({ state }) => state === "DONE").length;
-  const summary =
+  const open = settings.find(({ id }) => id === setting);
+  let summary =
     index < 0
       ? `${String(done)} of ${String(steps.length)} steps done`
       : `Step ${String(index + 1)} of ${String(steps.length)}: ${steps[index]?.title ?? ""}`;
-  const open = (kind: CurrentTaskKind | undefined) => {
+  if (open !== undefined) {
+    summary = `Event settings: ${open.label}`;
+  }
+  const openStep = (kind: CurrentTaskKind | undefined) => {
     setUnfolded(false);
     onOpen(kind);
   };
   return (
-    <nav
-      aria-label="Preparation steps"
-      // One column that may be narrower than its content: the folded line
-      // shortens (with an ellipsis) instead of widening the page.
-      className="grid min-w-0 grid-cols-1 gap-2 text-sm lg:sticky lg:top-4"
-    >
+    // One column that may be narrower than its content: the folded line
+    // shortens (with an ellipsis) instead of widening the page.
+    <div className="grid min-w-0 grid-cols-1 gap-2 text-sm lg:sticky lg:top-4">
       <button
         type="button"
         aria-expanded={unfolded}
         aria-controls={listId}
-        className="flex min-h-11 min-w-0 items-center justify-between gap-2 rounded-lg border bg-card px-3 text-left font-medium lg:hidden"
+        className="flex min-h-11 min-w-0 items-center justify-between gap-2 rounded-lg border bg-card px-3 text-left font-[650] outline-none focus-visible:ring-3 focus-visible:ring-ring/50 lg:hidden"
         onClick={() => {
           setUnfolded(!unfolded);
         }}
@@ -101,32 +138,117 @@ export function StepList({
           )}
         />
       </button>
-      <h2 className="px-1 font-medium text-muted-foreground max-lg:hidden">
-        Steps
-      </h2>
-      <ol
+      <div
         id={listId}
         className={cn(
-          "grid gap-1 rounded-xl border bg-card p-2",
+          "overflow-hidden rounded-lg border bg-card",
           !unfolded && "max-lg:hidden",
         )}
       >
-        {steps.map((step, number) => (
-          <Step
-            key={step.kind}
-            step={step}
-            number={number + 1}
-            task={task}
-            shown={
-              viewing === undefined
-                ? step.kind === task.kind
-                : step.kind === viewing
-            }
-            onOpen={open}
-          />
-        ))}
-      </ol>
-    </nav>
+        {steps.length === 0 || task === undefined ? null : (
+          <nav aria-label="Preparation steps">
+            <div className="grid gap-0.5 border-b px-5 pt-4 pb-3">
+              <h2 className="eyebrow text-muted-foreground">Preparation</h2>
+              <p className="text-xs text-muted-foreground">
+                {done} of {steps.length} steps done
+              </p>
+            </div>
+            <ol>
+              {steps.map((step, number) => (
+                <Step
+                  key={step.kind}
+                  step={step}
+                  number={number + 1}
+                  task={task}
+                  shown={
+                    open === undefined &&
+                    (viewing === undefined
+                      ? step.kind === task.kind
+                      : step.kind === viewing)
+                  }
+                  onOpen={openStep}
+                />
+              ))}
+            </ol>
+          </nav>
+        )}
+        {settings.length === 0 ? null : (
+          <nav aria-label="Event settings">
+            <h2 className="eyebrow border-b bg-canvas px-4 py-2.5 text-muted-foreground">
+              Event settings
+            </h2>
+            <ul>
+              {settings.map((each) => (
+                <li key={each.id} className="border-b last:border-b-0">
+                  <SettingRow
+                    setting={each}
+                    shown={each.id === setting}
+                    onOpen={() => {
+                      setUnfolded(false);
+                      onOpenSetting?.(each.id);
+                    }}
+                  />
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** A rail row's look: the design package's, with the current one marked. */
+function rowClass(shown: boolean, muted = false) {
+  return cn(
+    "flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors outline-none hover:bg-canvas focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
+    shown && "bg-accent shadow-[inset_3px_0_0_var(--primary)] hover:bg-accent",
+    muted && !shown && "text-muted-foreground",
+  );
+}
+
+function SettingRow({
+  setting,
+  shown,
+  onOpen,
+}: Readonly<{ setting: SettingLink; shown: boolean; onOpen: () => void }>) {
+  const Icon = setting.icon;
+  const content = (
+    <>
+      <span
+        aria-hidden="true"
+        className="flex size-6 shrink-0 items-center justify-center rounded-[5px] border bg-canvas text-muted-foreground"
+      >
+        <Icon className="size-3.5" />
+      </span>
+      <span className="grid min-w-0 flex-1">
+        <span className="font-[650] break-words">{setting.label}</span>
+        <span aria-hidden="true" className="text-xs text-muted-foreground">
+          {setting.line}
+        </span>
+      </span>
+      <ChevronRight
+        aria-hidden="true"
+        className="size-4 shrink-0 text-muted-foreground"
+      />
+    </>
+  );
+  if (setting.href !== undefined) {
+    return (
+      <a href={setting.href} className={rowClass(false)}>
+        {content}
+      </a>
+    );
+  }
+  return (
+    <button
+      type="button"
+      aria-current={shown ? "true" : undefined}
+      className={rowClass(shown)}
+      onClick={onOpen}
+    >
+      {content}
+    </button>
   );
 }
 
@@ -158,34 +280,33 @@ function Step({
       <span
         aria-hidden="true"
         className={cn(
-          "figures flex size-5 shrink-0 items-center justify-center rounded-full text-xs",
+          "figures flex size-6 shrink-0 items-center justify-center rounded-[5px] text-[11px] font-bold",
           step.state === "DONE" && "bg-success-soft text-success",
-          step.state === "CURRENT" && "bg-foreground text-background",
-          step.state === "TO_DO" && "bg-secondary",
+          step.state === "CURRENT" && "bg-warning-soft text-warning",
+          step.state === "TO_DO" && "border bg-canvas text-muted-foreground",
         )}
       >
         <Marker step={step} number={number} />
       </span>
-      <span className="min-w-0 flex-1 text-left break-words">
-        {step.title}
-        {step.state === "CURRENT" ? (
-          <span
-            aria-hidden="true"
-            className="text-xs whitespace-nowrap text-muted-foreground"
-          >
-            {" "}
-            · now
-          </span>
-        ) : null}
+      <span className="grid min-w-0 flex-1">
+        <span className="font-[650] break-words">{step.title}</span>
+        <span aria-hidden="true" className="text-xs text-muted-foreground">
+          {locked ? "Locked" : STATE_LINES[step.state]}
+        </span>
       </span>
       <span className="sr-only">{`: ${words}`}</span>
+      {step.section !== null || current || locked ? (
+        <ChevronRight
+          aria-hidden="true"
+          className={cn(
+            "size-4 shrink-0 text-muted-foreground transition-transform",
+            locked && explained && "rotate-90",
+          )}
+        />
+      ) : null}
     </>
   );
-  const row = cn(
-    "flex min-h-11 w-full items-center gap-2 rounded-lg px-2 py-1.5",
-    shown && "bg-muted font-medium",
-    step.state === "TO_DO" && !shown && "text-muted-foreground",
-  );
+  const row = rowClass(shown, step.state === "TO_DO");
   let item;
   if (locked) {
     item = (
@@ -194,7 +315,7 @@ function Step({
           type="button"
           aria-expanded={explained}
           aria-controls={hintId}
-          className={cn(row, "hover:bg-muted")}
+          className={row}
           onClick={() => {
             setExplained(!explained);
           }}
@@ -204,7 +325,7 @@ function Step({
         <div
           id={hintId}
           hidden={!explained}
-          className="mt-1 ml-9 grid gap-1 rounded-lg bg-warning-soft px-3 py-2 text-warning"
+          className="mx-4 mb-3 grid gap-1 rounded-[6px] bg-warning-soft px-3 py-2 text-warning"
         >
           <p>
             {step.needs.length === 1
@@ -237,7 +358,7 @@ function Step({
     item = (
       <button
         type="button"
-        className={cn(row, "hover:bg-muted")}
+        className={row}
         onClick={() => {
           onOpen(current ? undefined : step.kind);
         }}
@@ -249,7 +370,12 @@ function Step({
     item = <div className={row}>{content}</div>;
   }
   return (
-    <li aria-current={step.state === "CURRENT" ? "step" : undefined}>{item}</li>
+    <li
+      aria-current={step.state === "CURRENT" ? "step" : undefined}
+      className="border-b last:border-b-0"
+    >
+      {item}
+    </li>
   );
 }
 

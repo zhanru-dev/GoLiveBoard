@@ -14,7 +14,6 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { formatInZone } from "@/lib/time";
 
-import { EventLifecycle } from "../events/event-lifecycle";
 import { EventStatusBadge, transitionLabel } from "../events/event-status";
 import { EventTabs } from "../events/event-tabs";
 import { ConfirmTransition } from "./confirm-transition";
@@ -117,17 +116,13 @@ export function EventHeader({
       type="button"
       aria-expanded={pagesOpen}
       aria-controls={pagesId}
-      aria-label={
-        compactInfo
-          ? "Event info, pages, schedule and timeline"
-          : "Event pages and timeline"
-      }
+      aria-label={compactInfo ? "Event info, pages and schedule" : undefined}
       className="flex min-h-11 w-fit items-center gap-1.5 text-sm font-medium text-primary lg:hidden"
       onClick={() => {
         setPagesOpen(!pagesOpen);
       }}
     >
-      {compactInfo ? "Event info" : "Event pages and timeline"}
+      {compactInfo ? "Event info" : "Event pages"}
       <ChevronDown
         aria-hidden="true"
         className={cn("size-4", pagesOpen && "rotate-180")}
@@ -136,58 +131,56 @@ export function EventHeader({
   );
   return (
     <header
-      className={cn("grid gap-1 border-b pb-4", compactInfo && "max-lg:pb-2")}
+      className={cn("grid gap-2 border-b pb-0", compactInfo && "max-lg:pb-2")}
     >
       <div className="flex items-center justify-between gap-2">
         <Link
           href="/events"
-          className="inline-flex min-h-11 w-fit items-center text-sm text-muted-foreground hover:underline"
+          className="inline-flex min-h-8 w-fit items-center text-xs text-primary underline-offset-4 hover:underline max-[850px]:min-h-11"
         >
-          ← All events
+          <span aria-hidden="true">←&nbsp;</span>All events
         </Link>
         {compactInfo ? pagesToggle : null}
-        {moves.length === 0 ? null : (
-          <MoreActions moves={moves} move={move} testStream={testStream} />
-        )}
       </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">{event.title}</h1>
-        <EventStatusBadge status={event.status} />
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className="grid min-w-0 gap-1.5">
+          <h1 className="type-h1 break-words">{event.title}</h1>
+          <p
+            className={cn(
+              "text-muted-foreground",
+              compactInfo && !pagesOpen && "max-sm:hidden",
+            )}
+          >
+            {formatInZone(event.startsAt, event.timeZone)} –{" "}
+            {formatInZone(event.endsAt, event.timeZone)}
+            {onChangeTime === undefined ? null : (
+              <>
+                {" "}
+                <button
+                  type="button"
+                  aria-label="Change the time"
+                  className="-my-3 inline-block px-1 py-3 font-[650] text-primary hover:underline"
+                  onClick={onChangeTime}
+                >
+                  Change
+                </button>
+              </>
+            )}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <EventStatusBadge status={event.status} />
+          {moves.length === 0 ? null : (
+            <MoreActions moves={moves} move={move} testStream={testStream} />
+          )}
+        </div>
       </div>
-      <p
-        className={cn(
-          "text-muted-foreground",
-          compactInfo && !pagesOpen && "max-sm:hidden",
-        )}
-      >
-        {formatInZone(event.startsAt, event.timeZone)} –{" "}
-        {formatInZone(event.endsAt, event.timeZone)}
-        {onChangeTime === undefined ? null : (
-          <>
-            {" "}
-            <button
-              type="button"
-              aria-label="Change the time"
-              className="-my-3 inline-block px-1 py-3 font-medium text-primary hover:underline"
-              onClick={onChangeTime}
-            >
-              Change
-            </button>
-          </>
-        )}
-      </p>
       {compactInfo ? null : pagesToggle}
-      <div id={pagesId} className={cn("lg:block", !pagesOpen && "hidden")}>
+      <div id={pagesId} className={cn("mt-2 lg:block", !pagesOpen && "hidden")}>
         <EventTabs event={event} current="launch-control" />
-        <details className="text-sm">
-          <summary className="w-fit cursor-pointer py-2 text-muted-foreground">
-            Event timeline
-          </summary>
-          <EventLifecycle status={event.status} />
-        </details>
       </div>
       {move.refusal === undefined ? null : (
-        <Alert variant="destructive" role="alert">
+        <Alert variant="destructive" role="alert" className="mb-4">
           <AlertTitle>{move.refusal.message}</AlertTitle>
           {move.refusal.blockers.length === 0 ? null : (
             <AlertDescription>

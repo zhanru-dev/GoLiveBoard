@@ -7,12 +7,23 @@ import type {
   Readiness,
   ReadinessSection,
 } from "@goliveboard/contracts";
-import { cn } from "cn";
+import {
+  ArrowLeft,
+  History,
+  Image,
+  ListChecks,
+  MessagesSquare,
+  Settings2,
+  UserCheck,
+  Users,
+  Video,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
   type ReactNode,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -23,7 +34,6 @@ import { goTo } from "@/lib/navigation";
 import { remember } from "../onboarding/visits";
 
 import { AccessPolicySection } from "./access-policy-section";
-import { AllSettings, useAllSettings } from "./all-settings";
 import { AudienceSection } from "./audience-section";
 import {
   DetailsSection,
@@ -34,17 +44,21 @@ import { EventHeader } from "./event-header";
 import { TestStreamProvider } from "./test-stream";
 import { HoldingSlateSection } from "./holding-slate-section";
 import { LiveSection } from "./live-section";
-import { ReadinessPanel, SECTION_IDS, useReadiness } from "./readiness-panel";
+import { READINESS_HEADING_ID, ReadinessCard } from "./readiness-card";
+import { SECTION_IDS, useReadiness } from "./readiness-panel";
 import { RunbookSection } from "./runbook-section";
 import { ShareWithAttendees } from "./share-with-attendees";
-import { StepList, StepView, stepTitleId } from "./step-list";
+import { type SettingLink, StepList, StepView, stepTitleId } from "./step-list";
 import { StreamSection } from "./stream-section";
 import { TaskAction } from "./task-actions";
-import { CURRENT_TASK_TITLE_ID, TaskCard } from "./task-card";
+import { CURRENT_TASK_TITLE_ID, TaskCard, TaskMove } from "./task-card";
 import { type LaunchControl, useLaunchControl } from "./use-launch-control";
 import { useGoLiveNow } from "./use-go-live-now";
 import { useMove } from "./use-move";
 import { ErrorBoundary } from "@/components/error-boundary";
+import { Button } from "@/components/ui/button";
+
+import { EventLifecycle } from "../events/event-lifecycle";
 
 /**
  * Launch Control (FR-LC-1 to FR-LC-4): what to do now, with only what that
@@ -92,11 +106,6 @@ export function LaunchControlPage({
   );
 }
 
-interface Part {
-  readonly key: string;
-  readonly node: ReactNode;
-}
-
 /**
  * The settings a step's form covers whole: while the steps are shown, these
  * open as their step, not under All settings (the owner's walkthrough,
@@ -109,8 +118,61 @@ const IN_STEPS: ReadonlySet<ReadinessSection> = new Set([
   "HOLDING_SLATE",
 ]);
 
-/** The id of the readiness panel's heading, which its links focus. */
-const READINESS_HEADING_ID = "readiness-heading";
+/** The setting each anchor is in, for links such as `#stream`. */
+const PART_OF: Readonly<Record<string, string>> = {
+  checklist: "runbook",
+  runbook: "runbook",
+  "access-policy": "access-policy",
+  stream: "stream",
+  "holding-slate": "holding-slate",
+  audience: "audience",
+  "live-interaction": "live",
+  details: "details",
+  [EVENT_TIMES_ID]: "details",
+  timeline: "timeline",
+};
+
+/** The rail's rows for the settings, in its order, with what they say. */
+const SETTING_ROWS: readonly Omit<SettingLink, "href">[] = [
+  {
+    id: "access-policy",
+    label: "Registration",
+    line: "Who can attend",
+    icon: UserCheck,
+  },
+  { id: "stream", label: "Video", line: "The playback link", icon: Video },
+  {
+    id: "holding-slate",
+    label: "Waiting image",
+    line: "Before the start and on hold",
+    icon: Image,
+  },
+  { id: "runbook", label: "Checklist", line: "Every check", icon: ListChecks },
+  {
+    id: "audience",
+    label: "Audience",
+    line: "Registrations and invitations",
+    icon: Users,
+  },
+  {
+    id: "live",
+    label: "Interaction",
+    line: "Chat, Q&A and polls",
+    icon: MessagesSquare,
+  },
+  {
+    id: "details",
+    label: "Event details",
+    line: "Title, times and owner",
+    icon: Settings2,
+  },
+  {
+    id: "timeline",
+    label: "Event timeline",
+    line: "From draft to archived",
+    icon: History,
+  },
+];
 
 /** The step whose form is the setting with this id, if one is shown. */
 function stepFor(
@@ -138,104 +200,158 @@ function Loaded({
   const move = useGoLiveNow(control, event.id, readiness.data, plainMove);
   const [dirty, setDirty] = useState(false);
   const { shown, held, showLatest } = useHeldTask(readiness.data, dirty);
-  const settings = useAllSettings();
-  const steps = readiness.isError ? [] : (shown?.steps ?? []);
+  const steps = useMemo(
+    () => (readiness.isError ? [] : (shown?.steps ?? [])),
+    [readiness.isError, shown],
+  );
   const step = useOpenStep(steps, shown?.task.kind);
   const currentKind = shown?.task.kind;
-  // A setting asked for that is a step's form (from All settings' list, or
-  // a link such as `#stream`) opens as that step, and All settings closes.
-  const redirected =
-    settings.open && settings.target !== undefined
-      ? stepFor(steps, settings.target)
-      : undefined;
+  const cardRef = useRef<HTMLElement>(null);
+  const [setting, setSetting] = useState<string>();
+  // The anchor asked for (a link, the address's `#stream`), until the task
+  // is known and it can be opened: as its step, or as a setting.
+  const [asked, setAsked] = useState<{ id: string; at: number }>();
+  const [target, setTarget] = useState<{ id: string; at: number }>();
+  const showSetting = useCallback((id: string) => {
+    setAsked({ id, at: Date.now() });
+  }, []);
   useEffect(() => {
-    if (redirected !== undefined) {
-      settings.setOpen(false);
-      step.open(redirected === currentKind ? undefined : redirected);
+    const follow = () => {
+      const hash = window.location.hash.slice(1);
+      if (hash !== "") {
+        showSetting(hash);
+      }
+    };
+    follow();
+    window.addEventListener("hashchange", follow);
+    return () => {
+      window.removeEventListener("hashchange", follow);
+    };
+  }, [showSetting]);
+  const known = shown !== undefined || readiness.isError;
+  // How a request opens, once the task is known; an object, like a hook's:
+  // the effect below hands the request over when the task arrives.
+  const requests = useMemo(
+    () => ({
+      open: (asked: { id: string; at: number }) => {
+        setAsked(undefined);
+        if (asked.id === READINESS_HEADING_ID) {
+          const heading = document.getElementById(asked.id);
+          heading?.scrollIntoView({ block: "start" });
+          heading?.focus({ preventScroll: true });
+          return;
+        }
+        const kind = stepFor(steps, PART_OF[asked.id] ?? asked.id);
+        if (kind !== undefined) {
+          setSetting(undefined);
+          step.open(kind === currentKind ? undefined : kind);
+          return;
+        }
+        const part = PART_OF[asked.id];
+        if (part !== undefined) {
+          setSetting(part);
+          setTarget(asked);
+        }
+      },
+    }),
+    [steps, step, currentKind],
+  );
+  useEffect(() => {
+    if (asked !== undefined && known) {
+      requests.open(asked);
     }
-  }, [redirected, currentKind, settings, step]);
-  const draft = event.status === "DRAFT";
-  const showSetting = (id: string) => {
-    // A draft's score is under the card, not under All settings.
-    const heading = draft ? document.getElementById(id) : null;
-    if (id === READINESS_HEADING_ID && heading !== null) {
-      heading.scrollIntoView({ block: "start" });
-      heading.focus({ preventScroll: true });
+  }, [asked, known, requests]);
+  // Opened: scroll to what was asked for; a group of fields (the event's
+  // times) gives its first field the focus.
+  useEffect(() => {
+    if (target === undefined) {
       return;
     }
-    settings.show(id);
+    const element =
+      document.getElementById(target.id) ??
+      document.getElementById(SETTING_TITLE_ID);
+    element?.scrollIntoView({ block: "start" });
+    if (element?.dataset.focusFirst !== undefined) {
+      element
+        .querySelector<HTMLElement>("input, select, textarea")
+        ?.focus({ preventScroll: true });
+    } else {
+      document.getElementById(SETTING_TITLE_ID)?.focus({ preventScroll: true });
+    }
+  }, [target]);
+  const openStep = (kind: CurrentTaskKind | undefined) => {
+    setSetting(undefined);
+    step.open(kind);
   };
-  const assessment = (
-    <ErrorBoundary what="the readiness panel">
-      <ReadinessPanel control={control} eventId={event.id} overview={draft} />
-    </ErrorBoundary>
-  );
   const live = event.status === "LIVE";
   useLiveInteractionInOpsRoom(event);
 
   // Each part fails on its own: one that cannot render leaves the others
   // working (error-boundary.tsx).
-  const liveControls = (
-    <ErrorBoundary what="the live controls">
-      <LiveSection control={control} event={event} />
-    </ErrorBoundary>
-  );
-  const parts: Part[] = [
-    {
-      key: "runbook",
-      node: (
-        <ErrorBoundary what="the checklist">
-          <RunbookSection control={control} event={event} />
-        </ErrorBoundary>
-      ),
-    },
-    {
-      key: "access-policy",
-      node: (
-        <ErrorBoundary what="the access policy">
-          <AccessPolicySection control={control} eventId={event.id} />
-        </ErrorBoundary>
-      ),
-    },
-    {
-      key: "stream",
-      node: (
-        <ErrorBoundary what="the stream">
-          <StreamSection
-            control={control}
-            event={event}
-            demoStreamUrl={demoStreamUrl}
-          />
-        </ErrorBoundary>
-      ),
-    },
-    {
-      key: "holding-slate",
-      node: (
-        <ErrorBoundary what="the holding slate">
-          <HoldingSlateSection control={control} eventId={event.id} />
-        </ErrorBoundary>
-      ),
-    },
-    {
-      key: "audience",
-      node: (
-        <ErrorBoundary what="the audience">
-          <AudienceSection control={control} event={event} />
-        </ErrorBoundary>
-      ),
-    },
+  const parts: Readonly<Record<string, ReactNode>> = {
+    runbook: (
+      <ErrorBoundary what="the checklist">
+        <RunbookSection control={control} event={event} />
+      </ErrorBoundary>
+    ),
+    "access-policy": (
+      <ErrorBoundary what="the access policy">
+        <AccessPolicySection control={control} eventId={event.id} />
+      </ErrorBoundary>
+    ),
+    stream: (
+      <ErrorBoundary what="the stream">
+        <StreamSection
+          control={control}
+          event={event}
+          demoStreamUrl={demoStreamUrl}
+        />
+      </ErrorBoundary>
+    ),
+    "holding-slate": (
+      <ErrorBoundary what="the holding slate">
+        <HoldingSlateSection control={control} eventId={event.id} />
+      </ErrorBoundary>
+    ),
+    audience: (
+      <ErrorBoundary what="the audience">
+        <AudienceSection control={control} event={event} />
+      </ErrorBoundary>
+    ),
     // While live, chat and Q&A are part of the work, not a setting.
-    ...(live ? [] : [{ key: "live", node: liveControls }]),
-    {
-      key: "details",
-      node: (
-        <ErrorBoundary what="the event's details">
-          <DetailsSection control={control} event={event} />
-        </ErrorBoundary>
-      ),
-    },
-  ];
+    live: (
+      <ErrorBoundary what="the live controls">
+        <LiveSection control={control} event={event} />
+      </ErrorBoundary>
+    ),
+    details: (
+      <ErrorBoundary what="the event's details">
+        <DetailsSection control={control} event={event} />
+      </ErrorBoundary>
+    ),
+    timeline: (
+      <section aria-labelledby="timeline" className="grid gap-3">
+        <h2 id="timeline" className="type-h3">
+          Event timeline
+        </h2>
+        <EventLifecycle status={event.status} />
+      </section>
+    ),
+  };
+  // A setting that is a step's form opens as that step, so it is not
+  // listed twice; while live, chat and Q&A are in the operations room.
+  const settings: SettingLink[] = SETTING_ROWS.filter(
+    ({ id }) => stepFor(steps, id) === undefined,
+  ).map((row) =>
+    live && row.id === "live"
+      ? { ...row, href: `/events/${event.id}/live` }
+      : row,
+  );
+  const openSetting = settings.some(
+    ({ id, href }) => id === setting && href === undefined,
+  )
+    ? setting
+    : undefined;
 
   // Until readiness is known there is no task to hand over: say so, rather
   // than show the settings and then close them.
@@ -249,12 +365,7 @@ function Loaded({
   }
 
   return (
-    <div
-      className={cn(
-        "mx-auto grid w-full max-w-4xl gap-5",
-        draft && "max-sm:gap-2",
-      )}
-    >
+    <div className="grid w-full min-w-0 gap-5">
       <EventHeader
         control={control}
         event={event}
@@ -279,207 +390,165 @@ function Loaded({
           </button>
         </div>
       ) : null}
-      {shown === undefined ? null : (
-        <Work
-          below={
+      {shown === undefined || readiness.isError ? null : (
+        <ErrorBoundary what="the readiness card">
+          <ReadinessCard
+            readiness={shown}
+            event={event}
+            cardRef={cardRef}
+            action={
+              held === undefined ? (
+                <TaskMove
+                  task={shown.task}
+                  event={event}
+                  move={move}
+                  canEdit={control.canEdit}
+                />
+              ) : null
+            }
+          />
+        </ErrorBoundary>
+      )}
+      <div className="grid min-w-0 items-start gap-3 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-5">
+        <ErrorBoundary what="the steps">
+          <StepList
+            steps={steps}
+            task={shown?.task}
+            viewing={step.viewing}
+            onOpen={openStep}
+            settings={settings}
+            setting={openSetting}
+            onOpenSetting={(id) => {
+              setSetting(id);
+              setTarget({ id: SETTING_TITLE_ID, at: Date.now() });
+            }}
+          />
+        </ErrorBoundary>
+        <div className="grid min-w-0 gap-4">
+          {shown === undefined ? null : (
+            <div
+              hidden={step.viewing !== undefined || openSetting !== undefined}
+              className="min-w-0"
+            >
+              {readiness.isError && !dirty ? null : (
+                <ErrorBoundary what="the current task">
+                  <TaskCard
+                    task={shown.task}
+                    steps={shown.steps}
+                    score={shown.score}
+                    improvements={shown.nextActions}
+                    event={event}
+                    canEdit={control.canEdit && !readiness.isError}
+                    unavailable={readiness.isError}
+                    held={held}
+                    onShowLatest={showLatest}
+                    onShowSetting={showSetting}
+                    engagedBy={cardRef}
+                  >
+                    <TaskAction
+                      kind={shown.task.kind}
+                      control={control}
+                      event={event}
+                      demoStreamUrl={demoStreamUrl}
+                      onDirtyChange={setDirty}
+                      onShowSetting={showSetting}
+                    />
+                  </TaskCard>
+                </ErrorBoundary>
+              )}
+            </div>
+          )}
+          {shown === undefined
+            ? null
+            : step.kept.map((kind) => {
+                const index = steps.findIndex((each) => each.kind === kind);
+                const kept = steps[index];
+                return kept === undefined ? null : (
+                  <ErrorBoundary key={kind} what="the step">
+                    <StepView
+                      step={kept}
+                      number={index + 1}
+                      total={steps.length}
+                      task={shown.task}
+                      taskIsStep={steps.some(
+                        (each) => each.kind === shown.task.kind,
+                      )}
+                      control={control}
+                      event={event}
+                      demoStreamUrl={demoStreamUrl}
+                      hidden={
+                        kind !== step.viewing || openSetting !== undefined
+                      }
+                      onBack={() => {
+                        openStep(undefined);
+                      }}
+                      onShowSetting={showSetting}
+                    />
+                  </ErrorBoundary>
+                );
+              })}
+          {openSetting === undefined ? null : (
+            <section
+              aria-labelledby={SETTING_TITLE_ID}
+              className="grid min-w-0 gap-4 rounded-lg border bg-card p-6 max-[560px]:p-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2
+                  id={SETTING_TITLE_ID}
+                  tabIndex={-1}
+                  className="eyebrow rounded-sm text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                >
+                  Event settings ·{" "}
+                  {settings.find(({ id }) => id === openSetting)?.label}
+                </h2>
+                {shown === undefined ? null : (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-auto text-left whitespace-normal"
+                    onClick={() => {
+                      openStep(undefined);
+                    }}
+                  >
+                    <ArrowLeft aria-hidden="true" />
+                    Back to what to do now
+                  </Button>
+                )}
+              </div>
+              {parts[openSetting]}
+            </section>
+          )}
+          {shown === undefined ? null : (
             <Below
               event={event}
-              assessment={readiness.isError ? null : assessment}
               share={
                 <ShareWithAttendees
                   control={control}
                   event={event}
                   onShowAudience={() => {
-                    settings.show("audience");
+                    showSetting("audience");
                   }}
                 />
               }
             />
-          }
-          steps={
-            steps.length === 0 ? null : (
-              <ErrorBoundary what="the steps">
-                <StepList
-                  steps={steps}
-                  task={shown.task}
-                  viewing={step.viewing}
-                  onOpen={step.open}
-                />
-              </ErrorBoundary>
-            )
-          }
-        >
-          <div hidden={step.viewing !== undefined} className="min-w-0">
-            {readiness.isError && !dirty ? null : (
-              <ErrorBoundary what="the current task">
-                <TaskCard
-                  task={shown.task}
-                  steps={shown.steps}
-                  score={shown.score}
-                  improvements={shown.nextActions}
-                  event={event}
-                  move={move}
-                  canEdit={control.canEdit && !readiness.isError}
-                  unavailable={readiness.isError}
-                  held={held}
-                  onShowLatest={showLatest}
-                  onShowSetting={showSetting}
-                >
-                  <TaskAction
-                    kind={shown.task.kind}
-                    control={control}
-                    event={event}
-                    demoStreamUrl={demoStreamUrl}
-                    onDirtyChange={setDirty}
-                    onShowSetting={showSetting}
-                  />
-                </TaskCard>
-              </ErrorBoundary>
-            )}
-          </div>
-          {step.kept.map((kind) => {
-            const index = steps.findIndex((each) => each.kind === kind);
-            const kept = steps[index];
-            return kept === undefined ? null : (
-              <ErrorBoundary key={kind} what="the step">
-                <StepView
-                  step={kept}
-                  number={index + 1}
-                  total={steps.length}
-                  task={shown.task}
-                  taskIsStep={steps.some(
-                    (each) => each.kind === shown.task.kind,
-                  )}
-                  control={control}
-                  event={event}
-                  demoStreamUrl={demoStreamUrl}
-                  hidden={kind !== step.viewing}
-                  onBack={() => {
-                    step.open(undefined);
-                  }}
-                  onShowSetting={showSetting}
-                />
-              </ErrorBoundary>
-            );
-          })}
-        </Work>
-      )}
-      <div className="grid gap-5">
-        <div className="grid gap-8">
-          {/* While live, chat and Q&A are in the operations room. */}
-          <AllSettings
-            open={settings.open && redirected === undefined}
-            onOpenChange={settings.setOpen}
-            target={settings.target}
-          >
-            <nav
-              aria-label="Settings sections"
-              className="flex flex-wrap gap-x-4 text-sm font-medium text-primary"
-            >
-              {(
-                [
-                  ["readiness-heading", "Readiness"],
-                  ["runbook", "Checklist"],
-                  ["access-policy", "Registration"],
-                  ["stream", "Video"],
-                  ["holding-slate", "Waiting image"],
-                  ["audience", "Audience"],
-                  ["live-interaction", "Interaction"],
-                  ["details", "Event details"],
-                ] as const
-              ).map(([id, label]) => (
-                <a
-                  key={id}
-                  className="py-3 underline-offset-4 hover:underline"
-                  href={
-                    // While live, chat and Q&A are in the operations room.
-                    live && id === "live-interaction"
-                      ? `/events/${event.id}/live`
-                      : `#${id}`
-                  }
-                  onClick={
-                    // Each click, even with the address already on it.
-                    stepFor(steps, id) === undefined
-                      ? undefined
-                      : (click) => {
-                          click.preventDefault();
-                          settings.show(id);
-                        }
-                  }
-                >
-                  {label}
-                </a>
-              ))}
-            </nav>
-            {draft ? null : assessment}
-            {parts
-              .filter(({ key }) => stepFor(steps, key) === undefined)
-              .map(({ key, node }) => (
-                <div key={key}>{node}</div>
-              ))}
-          </AllSettings>
+          )}
         </div>
       </div>
     </div>
   );
 }
 
-/**
- * Where the work sits: the steps, then the editor, in one layout from the
- * draft until the event ends, so nothing moves from one step to the next
- * (the owner's walkthrough, December 2026: the draft put the score and the
- * card side by side and the steps under them, each later stage moved them
- * again, and the attendees' link pushed them down once the event was
- * ready). What a stage adds goes under the card: a draft's score, so that
- * on a phone Start configuring stays in the first view, and the attendees'
- * link once the event is ready. The editor keeps its place in the tree when
- * a draft starts being prepared, so the card is not mounted again and can
- * move focus to the first task.
- */
-function Work({
-  below,
-  steps,
-  children,
-}: Readonly<{
-  /** Under the card: a draft's score, or the attendees' link. */
-  below: ReactNode;
-  steps: ReactNode;
-  children: ReactNode;
-}>) {
-  return (
-    <div
-      className={cn(
-        "grid min-w-0 items-start",
-        steps === null
-          ? "gap-4"
-          : "gap-3 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-5",
-      )}
-    >
-      {steps}
-      <div className="grid min-w-0 gap-4">
-        {children}
-        {below}
-      </div>
-    </div>
-  );
-}
+/** The id of the open setting's heading, which takes the focus. */
+const SETTING_TITLE_ID = "setting-title";
 
-/**
- * What goes under the card at this stage: a draft's score, or once the
- * event is ready and while it is live, the attendees' link.
- */
+/** Under the editor once the event is ready and while it is live: the attendees' link. */
 function Below({
   event,
-  assessment,
   share,
 }: Readonly<{
   event: EventDetail;
-  assessment: ReactNode;
   share: ReactNode;
 }>) {
-  if (event.status === "DRAFT") {
-    return assessment;
-  }
   return event.status === "READY" || event.status === "LIVE" ? share : null;
 }
 
