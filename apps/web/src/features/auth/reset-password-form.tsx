@@ -8,6 +8,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { FormAlert } from "@/components/form-alert";
+import { FormActions } from "@/components/form-actions";
 import { PasswordField } from "@/components/password-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -72,9 +73,15 @@ export function ResetPasswordForm() {
         error={errors.password?.message}
         {...register("password")}
       />
-      <Button type="submit" disabled={isSubmitting || token === ""}>
-        Set new password
-      </Button>
+      <FormActions>
+        <Button
+          type="submit"
+          disabled={isSubmitting || token === ""}
+          className="max-sm:w-full"
+        >
+          Set new password
+        </Button>
+      </FormActions>
     </form>
   );
 }

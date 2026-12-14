@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { Logo } from "@/components/logo";
+import { SITE_LINK, SiteHeader } from "@/components/site-header";
+import { TryDemoButton } from "@/features/landing/try-demo-button";
 
 import {
   ARCHITECTURE_DOC,
@@ -22,36 +23,32 @@ import {
 const link = "font-medium text-primary underline-offset-4 hover:underline";
 
 /** The engineering behind the product, for the people who evaluate it. */
-export function HowBuiltPage() {
+export function HowBuiltPage({
+  demoMode = false,
+}: Readonly<{ demoMode?: boolean }>) {
   return (
     <div className="min-h-dvh bg-background">
-      <header className="h-16 border-b">
-        <nav
-          aria-label="Main"
-          className="mx-auto flex h-full max-w-5xl items-center gap-6 px-6 sm:px-8"
-        >
-          <Link
-            href="/"
-            className="flex items-center gap-2.5 text-lg font-bold"
-          >
-            <Logo />
-            GoLiveBoard
-          </Link>
-          <a
-            href={REPOSITORY}
-            className="ml-auto px-2 py-2 font-medium text-muted-foreground hover:text-foreground"
-          >
-            GitHub
-          </a>
-        </nav>
-      </header>
+      <SiteHeader>
+        <a href={REPOSITORY} className={SITE_LINK}>
+          GitHub
+        </a>
+        <Link href="/sign-in" className={SITE_LINK}>
+          Sign in
+        </Link>
+        {demoMode ? (
+          <span className="hidden sm:block">
+            <TryDemoButton className="h-10 bg-primary px-4 text-sm whitespace-nowrap text-primary-foreground hover:bg-primary/90" />
+          </span>
+        ) : null}
+      </SiteHeader>
 
-      <main className="mx-auto flex max-w-5xl flex-col gap-16 px-6 py-14 sm:px-8">
-        <div className="flex max-w-3xl flex-col gap-4">
-          <h1 className="text-4xl leading-tight font-bold tracking-tight sm:text-5xl">
+      <main className="mx-auto flex max-w-[984px] flex-col gap-12 px-6 pt-6 pb-16">
+        <div className="flex flex-col gap-4">
+          <p className="eyebrow text-muted-foreground">Engineering overview</p>
+          <h1 className="text-4xl leading-[1.08] font-[720] tracking-[-0.04em] sm:text-[44px]">
             How GoLiveBoard is built
           </h1>
-          <p className="text-lg leading-relaxed text-muted-foreground">
+          <p className="max-w-3xl leading-relaxed text-muted-foreground">
             A modular monolith on one AWS host, deployed on every merge, that
             rolls itself back when a smoke test fails. This page is the short
             version; each claim links to the evidence in the repository, and the
@@ -61,15 +58,23 @@ export function HowBuiltPage() {
             </a>
             .
           </p>
+          <div className="flex flex-wrap items-center gap-3">
+            {demoMode ? (
+              <TryDemoButton className="h-11 bg-primary px-4 text-sm text-primary-foreground hover:bg-primary/90" />
+            ) : null}
+            <a href={REPOSITORY} className={SITE_LINK}>
+              View source repository
+            </a>
+          </div>
         </div>
 
         <ul aria-label="In figures" className="flex flex-wrap gap-4">
           {FIGURES.map((figure) => (
             <li
               key={figure.value}
-              className="flex min-w-0 flex-[1_1_12rem] flex-col gap-1 rounded-xl border p-5"
+              className="flex min-w-0 flex-[1_1_12rem] flex-col gap-1 rounded-lg border bg-card p-5"
             >
-              <span className="figures text-3xl font-bold tracking-tight">
+              <span className="text-3xl font-[720] tracking-[-0.03em] tabular-nums">
                 {figure.value}
               </span>
               <span className="text-sm text-muted-foreground">
@@ -108,7 +113,7 @@ export function HowBuiltPage() {
             {DECISIONS.map((decision) => (
               <li
                 key={decision.title}
-                className="flex flex-col gap-2 rounded-xl border p-5"
+                className="flex flex-col gap-2 rounded-lg border bg-card p-5"
               >
                 <h3 className="font-bold">{decision.title}</h3>
                 <p className="text-sm leading-relaxed">{decision.why}</p>
@@ -137,7 +142,7 @@ export function HowBuiltPage() {
               <li key={step}>{step}</li>
             ))}
           </ol>
-          <p className="rounded-xl border bg-muted p-5 leading-relaxed">
+          <p className="rounded-lg border bg-card p-5 leading-relaxed">
             {ROLLBACK_DRILL}{" "}
             <a href={onGitHub(ROLLBACK_RUNBOOK)} className={link}>
               The runbook
@@ -204,9 +209,12 @@ function Section({
   children,
 }: Readonly<{ id: string; title: string; lead: string; children: ReactNode }>) {
   return (
-    <section aria-labelledby={`${id}-heading`} className="flex flex-col gap-5">
+    <section
+      aria-labelledby={`${id}-heading`}
+      className="flex flex-col gap-5 border-t pt-8"
+    >
       <div className="flex max-w-3xl flex-col gap-2">
-        <h2 id={`${id}-heading`} className="text-2xl font-bold tracking-tight">
+        <h2 id={`${id}-heading`} className="type-h2 font-[680]">
           {title}
         </h2>
         <p className="leading-relaxed text-muted-foreground">{lead}</p>
@@ -235,7 +243,7 @@ function Path({
                 →
               </span>
             ) : null}
-            <span className="flex flex-1 flex-col rounded-lg border px-3.5 py-2.5">
+            <span className="flex flex-1 flex-col rounded-lg border bg-card px-3.5 py-2.5">
               <span className="font-semibold">{step.name}</span>
               <span className="text-sm text-muted-foreground">
                 {step.detail}

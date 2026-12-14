@@ -152,4 +152,36 @@ describe("SignInForm", () => {
       expect(router.replace).not.toHaveBeenCalled();
     });
   });
+
+  it("says it is signing in while it waits, and links to a reset and to sign-up", async () => {
+    let answer: (() => void) | undefined;
+    server.use(
+      http.post(
+        "*/api/v1/auth/sign-in",
+        () =>
+          new Promise<Response>((resolve) => {
+            answer = () => {
+              resolve(new HttpResponse(null, { status: 204 }));
+            };
+          }),
+      ),
+    );
+    renderScreen(<SignInForm />);
+
+    expect(
+      screen.getByRole("link", { name: "Forgotten your password?" }),
+    ).toHaveAttribute("href", "/forgot-password");
+    expect(
+      screen.getByRole("link", { name: "Create an account" }),
+    ).toHaveAttribute("href", "/sign-up");
+    await fillIn("ada@example.com", "correct horse battery");
+
+    expect(
+      await screen.findByRole("button", { name: "Signing in…" }),
+    ).toBeDisabled();
+    answer?.();
+    await vi.waitFor(() => {
+      expect(router.replace).toHaveBeenCalledWith("/events");
+    });
+  });
 });

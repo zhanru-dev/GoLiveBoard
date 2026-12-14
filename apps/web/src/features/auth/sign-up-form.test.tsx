@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { server } from "@/testing/server";
 import { renderScreen } from "@/testing/render";
@@ -133,5 +133,51 @@ describe("SignUpForm", () => {
     expect(password).toHaveValue("correct horse battery");
     expect(screen.queryByLabelText(/confirm/i)).toBeNull();
     expect(bodies).toEqual([]);
+  });
+
+  it("says it is creating the workspace while it waits, and links to signing in", async () => {
+    let answer: (() => void) | undefined;
+    server.use(
+      http.post(
+        "*/api/v1/auth/sign-up",
+        () =>
+          new Promise<Response>((resolve) => {
+            answer = () => {
+              resolve(
+                HttpResponse.json({ status: "accepted" }, { status: 202 }),
+              );
+            };
+          }),
+      ),
+      http.post(
+        "*/api/v1/auth/sign-in",
+        () => new HttpResponse(null, { status: 204 }),
+      ),
+    );
+    renderScreen(<SignUpForm />);
+
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+      "href",
+      "/sign-in",
+    );
+    const person = user();
+    await person.type(screen.getByLabelText("Your name"), "Ada Lovelace");
+    await person.type(
+      screen.getByLabelText("Email address"),
+      "ada@example.com",
+    );
+    await person.type(
+      screen.getByLabelText("Password"),
+      "correct horse battery",
+    );
+    void person.click(screen.getByRole("button", { name: "Create account" }));
+
+    expect(
+      await screen.findByRole("button", { name: "Creating your workspace…" }),
+    ).toBeDisabled();
+    answer?.();
+    await vi.waitFor(() => {
+      expect(router.replace).toHaveBeenCalledWith("/events");
+    });
   });
 });

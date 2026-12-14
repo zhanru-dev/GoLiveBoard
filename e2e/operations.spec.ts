@@ -87,14 +87,19 @@ test("the operations room puts chat, questions and polls beside what attendees s
     [1920, 1080],
   ] as const) {
     await page.setViewportSize({ width, height });
+    // Both bounds in one poll: the desk fits itself to the screen after a
+    // resize, so a box measured on the way there can pass the first bound
+    // alone (it failed that way once on CI, 14 December).
     await expect
-      .poll(() =>
-        desk.evaluate((element) => element.getBoundingClientRect().bottom),
-      )
-      .toBeLessThanOrEqual(height - 15);
-    expect(
-      await desk.evaluate((element) => element.getBoundingClientRect().bottom),
-    ).toBeGreaterThan(height - 20);
+      .poll(async () => {
+        const bottom = await desk.evaluate(
+          (element) => element.getBoundingClientRect().bottom,
+        );
+        return bottom > height - 20 && bottom <= height - 15
+          ? "fits"
+          : `bottom at ${String(bottom)}`;
+      })
+      .toBe("fits");
   }
 
   // On a phone, right after the picture and before the figures. Measured

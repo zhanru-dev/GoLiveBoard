@@ -190,6 +190,27 @@ Taken in P6 (reports, audit, settings, help):
 41. Figures use the interface font's tabular digits, as in the package, not the monospaced one; the charts'
     "Show the figures" is the package's disclosure, in the operations room too.
 
+Taken in P7 (signing in and the site):
+
+42. Signing in, signing up, the password reset, the invite request and joining a workspace share the package's frame:
+    the site's header, then one card with the product on a dark panel and the form beside it (a short band above the
+    form on a phone). The panel keeps the product's own words ("Every launch scored, every incident caught.") rather
+    than the package's sample copy, as the handoff asks of real copy.
+43. The header of these pages has How it's built and Sign in but not the package's Try the demo: the sign-in page
+    offers the demo itself, under the form as the package draws it ("Explore the shared demo"), and two buttons of
+    the same name on one page would be ambiguous. The demo block keeps "Just looking?" and what the demo shares and
+    resets.
+44. Forms end with the package's foot (a rule, the button on the right, full width on a phone); "Forgotten your
+    password?" sits under the password, and "New to GoLiveBoard? Create an account" under the foot. Links inside a
+    sentence are underlined (WCAG 1.4.1, axe link-in-text-block). The page that emails a reset link gains the
+    package's Back to sign in.
+45. The home page and How it's built keep all their content, as the page specs ask ("use real product text"; "retain
+    all actual technical sections ... not the abbreviated sample copy"): the interactive Launch Control preview, the
+    lifecycle, the six features, the figures, decisions, release path, evidence and limits. They take the package's
+    header, eyebrows, type and cards; the preview is the package's dark card, its score a figure and a bar instead of
+    a ring, still moving from 72 to 98 when the critical check is ticked. The production wording stays (Create
+    account, Email me a reset link, Set new password, Ask for a code, Create account and join, Join workspace).
+
 ## Layout tests
 
 [`layout-tests.md`](layout-tests.md) lists the end-to-end tests whose assertions depend on layout, and the rule

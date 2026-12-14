@@ -9,5 +9,6 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <HowBuiltPage />;
+  // Read at request time, as the home page does.
+  return <HowBuiltPage demoMode={process.env.DEMO_MODE === "true"} />;
 }

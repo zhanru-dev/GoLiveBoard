@@ -8,6 +8,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { FormAlert } from "@/components/form-alert";
+import { FormActions } from "@/components/form-actions";
 import { FormField } from "@/components/form-field";
 import { PasswordField } from "@/components/password-field";
 import { Button } from "@/components/ui/button";
@@ -89,17 +90,26 @@ export function SignInForm() {
           {...register("code")}
         />
       ) : null}
-      <Button type="submit" disabled={isSubmitting}>
-        {isSubmitting ? "Signing in…" : "Sign in"}
-      </Button>
-      <div className="flex justify-between text-sm">
-        <Link href="/forgot-password" className="underline underline-offset-4">
-          Forgotten your password?
-        </Link>
-        <Link href="/sign-up" className="underline underline-offset-4">
+      <Link
+        href="/forgot-password"
+        className="-mt-1 w-fit text-sm text-primary underline-offset-4 hover:underline"
+      >
+        Forgotten your password?
+      </Link>
+      <FormActions>
+        <Button type="submit" disabled={isSubmitting} className="max-sm:w-full">
+          {isSubmitting ? "Signing in…" : "Sign in"}
+        </Button>
+      </FormActions>
+      <p className="border-t pt-4 text-sm text-muted-foreground">
+        New to GoLiveBoard?{" "}
+        <Link
+          href="/sign-up"
+          className="text-primary underline underline-offset-4"
+        >
           Create an account
         </Link>
-      </div>
+      </p>
     </form>
   );
 }

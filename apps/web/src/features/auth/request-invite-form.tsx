@@ -7,6 +7,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
 
+import { FormActions } from "@/components/form-actions";
 import { FormAlert } from "@/components/form-alert";
 import { FormField } from "@/components/form-field";
 import { FormTextarea } from "@/components/form-textarea";
@@ -109,9 +110,11 @@ export function RequestInviteForm() {
         Your name and address are used only to answer this request. They are
         deleted 30 days after the answer, or after 90 days if there is none.
       </p>
-      <Button type="submit" disabled={isSubmitting}>
-        Ask for a code
-      </Button>
+      <FormActions>
+        <Button type="submit" disabled={isSubmitting} className="max-sm:w-full">
+          Ask for a code
+        </Button>
+      </FormActions>
     </form>
   );
 }

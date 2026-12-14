@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { Logo } from "@/components/logo";
+import { SITE_LINK, SiteHeader } from "@/components/site-header";
 import { Features } from "@/features/landing/features";
 import { LaunchPreview } from "@/features/landing/launch-preview";
 import { TryDemoButton } from "@/features/landing/try-demo-button";
@@ -10,9 +10,9 @@ const DOCS = `${REPOSITORY}/tree/main/docs`;
 const ARCHITECTURE = `${REPOSITORY}/tree/main/docs/adr`;
 
 const primary =
-  "h-12 bg-primary px-5 text-base text-primary-foreground hover:bg-primary/90";
+  "h-11 bg-primary px-4 text-[15px] text-primary-foreground hover:bg-primary/90";
 const secondary =
-  "inline-flex h-12 items-center rounded-lg border border-input/40 bg-background px-5 text-base font-semibold hover:bg-muted";
+  "inline-flex h-11 items-center rounded-lg border bg-card px-4 text-[15px] font-semibold hover:bg-canvas";
 
 export default function HomePage() {
   // Read at request time, so one image serves every deployment.
@@ -29,61 +29,40 @@ export default function HomePage() {
 
   return (
     <div className="min-h-dvh bg-background">
-      <header className="h-16 border-b">
-        <nav
-          aria-label="Main"
-          className="mx-auto flex h-full max-w-6xl items-center gap-8 px-6 sm:px-8"
-        >
-          <Link
-            href="/"
-            className="flex items-center gap-2.5 text-lg font-bold"
-          >
-            <Logo />
-            GoLiveBoard
-          </Link>
-          <div className="hidden flex-1 gap-6 text-muted-foreground md:flex">
-            <a href="#features" className="hover:text-foreground">
-              Product
-            </a>
-            <a href="#how" className="hover:text-foreground">
-              How it works
-            </a>
-            <a href={DOCS} className="hover:text-foreground">
-              Docs
-            </a>
-            <Link href="/how-its-built" className="hover:text-foreground">
-              How it&apos;s built
-            </Link>
-          </div>
-          <div className="ml-auto flex items-center gap-2 md:ml-0">
-            <Link
-              href="/sign-in"
-              className="px-2 py-2 font-medium whitespace-nowrap"
-            >
-              Sign in
-            </Link>
-            {demoMode ? (
-              // On a phone the hero's own button is just below.
-              <span className="hidden sm:block">
-                <TryDemoButton className="h-10 bg-primary px-4 whitespace-nowrap text-primary-foreground hover:bg-primary/90" />
-              </span>
-            ) : null}
-          </div>
-        </nav>
-      </header>
+      <SiteHeader>
+        <span className="hidden md:contents">
+          <a href="#features" className={SITE_LINK}>
+            Product
+          </a>
+          <a href="#how" className={SITE_LINK}>
+            How it works
+          </a>
+          <a href={DOCS} className={SITE_LINK}>
+            Docs
+          </a>
+        </span>
+        <Link href="/how-its-built" className={SITE_LINK}>
+          How it&apos;s built
+        </Link>
+        <Link href="/sign-in" className={SITE_LINK}>
+          Sign in
+        </Link>
+        {demoMode ? (
+          // On a phone the hero's own button is just below.
+          <span className="hidden sm:block">
+            <TryDemoButton className="h-10 bg-primary px-4 text-sm whitespace-nowrap text-primary-foreground hover:bg-primary/90" />
+          </span>
+        ) : null}
+      </SiteHeader>
 
       <main>
         <LaunchPreview
           intro={
             <>
-              <p className="flex items-center gap-2 self-start rounded-full border px-3 py-1.5 text-sm font-medium text-muted-foreground">
-                <span
-                  aria-hidden="true"
-                  className="size-2 rounded-full bg-success motion-safe:animate-pulse"
-                />
+              <p className="eyebrow text-primary">
                 Live-event readiness and operations
               </p>
-              <h1 className="text-5xl leading-[1.05] font-bold tracking-[-0.035em] sm:text-6xl">
+              <h1 className="text-5xl leading-[1.02] font-[760] tracking-[-0.045em] sm:text-6xl lg:text-[4.5rem]">
                 Know your event is ready before you go live.
               </h1>
               <p className="max-w-xl text-lg leading-relaxed text-muted-foreground">
@@ -107,10 +86,9 @@ export default function HomePage() {
                 </Link>
               </div>
               {demoMode ? (
-                <p className="self-start rounded-lg border bg-muted px-3.5 py-2.5 text-sm text-muted-foreground">
-                  No sign-up for the demo. Its data resets every night at{" "}
-                  <span className="figures text-foreground">03:00</span> UK
-                  time.
+                <p className="-mt-3 text-xs text-muted-foreground">
+                  No sign-up for the demo. Its data resets every night at 03:00
+                  UK time.
                 </p>
               ) : null}
             </>

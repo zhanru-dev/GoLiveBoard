@@ -2,13 +2,16 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { PasswordResetRequest } from "@goliveboard/contracts";
+import Link from "next/link";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { FormAlert } from "@/components/form-alert";
+import { FormActions } from "@/components/form-actions";
 import { FormField } from "@/components/form-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { api } from "@/lib/api";
 import { applyApiError } from "@/lib/form-errors";
 
@@ -64,9 +67,17 @@ export function ForgotPasswordForm() {
         error={errors.email?.message}
         {...register("email")}
       />
-      <Button type="submit" disabled={isSubmitting}>
-        Email me a reset link
-      </Button>
+      <FormActions>
+        <Button type="submit" disabled={isSubmitting} className="max-sm:w-full">
+          Email me a reset link
+        </Button>
+      </FormActions>
+      <Link
+        href="/sign-in"
+        className={buttonVariants({ variant: "outline", className: "w-full" })}
+      >
+        Back to sign in
+      </Link>
     </form>
   );
 }
