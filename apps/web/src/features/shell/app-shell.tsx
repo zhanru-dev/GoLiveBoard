@@ -195,7 +195,7 @@ export function AppShell({
             224 px (196 px from 1150 px down) beside a top bar; at 850 px and
             below, the top bar alone, with the navigation behind Menu, on
             every page, so the page itself comes first. */}
-        <div className="grid min-h-dvh grid-cols-[minmax(0,1fr)] bg-canvas min-[851px]:grid-cols-[196px_minmax(0,1fr)] min-[851px]:grid-rows-[auto_1fr] min-[1151px]:grid-cols-[224px_minmax(0,1fr)]">
+        <div className="grid min-h-dvh grid-cols-[minmax(0,1fr)] content-start bg-canvas min-[851px]:grid-cols-[196px_minmax(0,1fr)] min-[851px]:grid-rows-[auto_1fr] min-[1151px]:grid-cols-[224px_minmax(0,1fr)]">
           <header className="flex min-h-16 min-w-0 items-center gap-3 border-b bg-card px-4 min-[851px]:col-start-2 min-[851px]:row-start-1 min-[851px]:px-6 min-[1151px]:px-8">
             <Button
               variant="outline"
