@@ -55,6 +55,9 @@ describe("RequestInviteForm (FR-ADM-2)", () => {
     expect(await screen.findByRole("status")).toHaveTextContent(
       "If your request is approved, a code will come to grace@example.com by email.",
     );
+    expect(
+      screen.getByRole("link", { name: "Back to the start" }),
+    ).toHaveAttribute("href", "/");
   });
 
   it("keeps the robots' field out of sight and out of the tab order", () => {
