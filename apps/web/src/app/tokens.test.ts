@@ -80,6 +80,7 @@ describe.each([":root", ".ink"] as const)(
       ["success", "success-soft"],
       ["warning", "warning-soft"],
       ["danger", "danger-soft"],
+      ["danger-fill-foreground", "danger-fill"],
       ["live-foreground", "live"],
       ["ink-foreground", "ink"],
       ["ink-foreground", "ink-panel"],
@@ -93,6 +94,18 @@ describe.each([":root", ".ink"] as const)(
 
     it("draws a field's edge at 3:1 or more", () => {
       expect(contrast(colour("input"), background)).toBeGreaterThanOrEqual(3);
+    });
+
+    it("draws a field's edge at 3:1 or more on the workspace canvas too", () => {
+      expect(
+        contrast(colour("input"), colour("canvas")),
+      ).toBeGreaterThanOrEqual(3);
+    });
+
+    it("keeps muted text at 4.5:1 or more on the workspace canvas", () => {
+      expect(
+        contrast(colour("muted-foreground"), colour("canvas")),
+      ).toBeGreaterThanOrEqual(4.5);
     });
 
     it("draws the focus ring at 3:1 or more, as components use it (half opaque)", () => {

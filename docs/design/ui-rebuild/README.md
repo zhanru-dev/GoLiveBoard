@@ -68,6 +68,17 @@ From the review of v1.0 and v1.1 (the owner's rule: do what is recommended, leav
    "Show holding image"; "Turn the sound on", not "Unmute preview").
 8. At 320 px the event tabs scroll sideways rather than wrap onto two lines.
 
+Taken in P1 (design system):
+
+9. The field border is `#7d8c9d` (3.4:1 against white, 3.2:1 on the canvas), not the package's `#b9c5d2`
+   (1.75:1): WCAG 1.4.11 asks 3:1 of what identifies a field, and `tokens.test.ts` checks it. Every other colour
+   of the package passes as given.
+10. Event status pills follow the package: a dot and the word; Completed green, Cancelled red, Live on a soft red
+    with the dot pulsing (only when motion is allowed). Before, Live was filled broadcast red and Completed and
+    Cancelled grey.
+11. A `danger` button variant (filled red) is added for confirmations that cannot be undone; each phase applies it
+    to its own dialogs. `destructive` stays an outlined red button.
+
 ## Layout tests
 
 [`layout-tests.md`](layout-tests.md) lists the end-to-end tests whose assertions depend on layout, and the rule

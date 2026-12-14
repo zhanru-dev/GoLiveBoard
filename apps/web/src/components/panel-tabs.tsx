@@ -44,7 +44,7 @@ export function PanelTabs({
       <div
         role="tablist"
         aria-label={label}
-        className="flex shrink-0 gap-1 border-b"
+        className="flex shrink-0 gap-[22px] overflow-x-auto border-b whitespace-nowrap [scrollbar-width:thin]"
       >
         {tabs.map((tab, index) => (
           <button
@@ -56,9 +56,9 @@ export function PanelTabs({
             aria-controls={`${baseId}-panel-${tab.id}`}
             tabIndex={tab.id === selected ? 0 : -1}
             className={cn(
-              "-mb-px min-h-11 border-b-2 px-3 text-sm font-medium",
+              "-mb-px min-h-11 border-b-2 py-3 text-sm font-semibold whitespace-nowrap",
               tab.id === selected
-                ? "border-primary text-foreground"
+                ? "border-primary text-primary"
                 : "border-transparent text-muted-foreground hover:text-foreground",
             )}
             onClick={() => {
