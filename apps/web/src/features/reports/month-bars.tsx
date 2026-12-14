@@ -1,3 +1,5 @@
+import { DISCLOSURE, DISCLOSURE_SUMMARY } from "@/components/form-actions";
+
 export interface MonthPoint {
   /** `YYYY-MM`. */
   readonly month: string;
@@ -122,9 +124,9 @@ export function MonthBars({
       <figcaption className="text-sm text-muted-foreground">
         {summary}
       </figcaption>
-      <details className="text-sm">
-        <summary className="cursor-pointer">Show the figures</summary>
-        <table className="mt-2 w-full text-left">
+      <details className={DISCLOSURE}>
+        <summary className={DISCLOSURE_SUMMARY}>Show the figures</summary>
+        <table className="w-full text-left">
           <thead>
             <tr>
               <th scope="col">Month</th>

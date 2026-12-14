@@ -23,7 +23,7 @@ export default async function Page({
     <Suspense
       fallback={
         <div className="grid gap-6">
-          <h1 className="text-2xl font-semibold tracking-tight">Audit trail</h1>
+          <h1 className="type-h1">Audit trail</h1>
           <p role="status">Loading…</p>
         </div>
       }

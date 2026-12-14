@@ -178,7 +178,9 @@ function AttendeeList({
                 <TableHead>Status</TableHead>
                 <TableHead>Registered</TableHead>
                 {isManager ? (
-                  <TableHead className="sr-only">Actions</TableHead>
+                  <TableHead>
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
                 ) : null}
               </TableRow>
             </TableHeader>

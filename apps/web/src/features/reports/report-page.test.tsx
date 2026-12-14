@@ -75,8 +75,9 @@ const REPORT: EventReport = {
 };
 
 function figure(section: string, term: string) {
-  const region = screen.getByRole("heading", { name: section }).parentElement;
-  const label = within(region ?? document.body).getByText(term);
+  const label = within(screen.getByRole("region", { name: section })).getByText(
+    term,
+  );
   return label.nextElementSibling?.textContent;
 }
 
@@ -150,10 +151,8 @@ describe("ReportPage", () => {
     );
     renderScreen(<ReportPage eventId={EVENT_ID} />, OWNER);
 
-    const heading = await screen.findByRole("heading", { name: "Incidents" });
-    const lines = within(heading.parentElement ?? document.body).getAllByRole(
-      "listitem",
-    );
+    const incidents = await screen.findByRole("region", { name: "Incidents" });
+    const lines = within(incidents).getAllByRole("listitem");
     expect(lines.map((line) => line.textContent)).toEqual([
       "Attendees watched the backup stream from 17:00 to 17:01 (moved automatically)",
       "Stream down from 17:01 to 17:01",
@@ -195,10 +194,8 @@ describe("ReportPage", () => {
     );
     renderScreen(<ReportPage eventId={EVENT_ID} />, OWNER);
 
-    const heading = await screen.findByRole("heading", { name: "Incidents" });
-    expect(
-      within(heading.parentElement ?? document.body).getByText("None."),
-    ).toBeVisible();
+    const incidents = await screen.findByRole("region", { name: "Incidents" });
+    expect(within(incidents).getByText("None.")).toBeVisible();
   });
 
   it("compares registered and attended with the attendance expected (#2)", async () => {
@@ -217,8 +214,7 @@ describe("ReportPage", () => {
     ).toBeInTheDocument();
     expect(figure("Registration", "Registered")).toBe("5");
     const registration = within(
-      screen.getByRole("heading", { name: "Registration" }).parentElement ??
-        document.body,
+      screen.getByRole("region", { name: "Registration" }),
     );
     expect(registration.getByText("63% of the 8 expected")).toBeInTheDocument();
     expect(registration.getByText("38% of the 8 expected")).toBeInTheDocument();
@@ -241,6 +237,9 @@ describe("ReportPage", () => {
     expect(
       screen.getByText("An event has a report once it has completed."),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "← Launch Control" }),
+    ).toHaveAttribute("href", `/events/${EVENT_ID}`);
   });
 
   it("downloads the CSV under the event's name", async () => {

@@ -170,6 +170,26 @@ Taken in P5 (the attendee pages):
 36. The watch page is a dark room the whole width with its own bar (the mark, Event information, the status), as the
     operations room is. It has no "Northwind Events · time" line: the watch information carries neither.
 
+Taken in P6 (reports, audit, settings, help):
+
+37. These pages share two pieces: a page header (the title, what the page is for, its main action) and a panel
+    (a white card with its title in a bar, named by that title as a region; tables and lists run to its edges).
+    An event's report and audit trail have Launch Control's head: All events, the event's title, its status and
+    the event's pages. Their headings keep their names ("Report: title", "Audit trail: title").
+38. Production wording stays where the package words it otherwise: Show (not Apply range), Download CSV (not
+    Export CSV), Search, Revoke, Remove, Delete, Send again, Approve and email a code, Decline; "Help and
+    features" and "Invite codes" keep the navigation's names. Production sections stay too: the report keeps
+    Registration, Audience, Interaction, Incidents and Polls, and the overview In total, By month and Events.
+39. Controls the package draws but the product does not have are not added: Sign out devices and Change role
+    buttons on the team (the role is changed in its own select), Invite member and Add endpoint buttons in the
+    header (the forms are on the page), Save preferences for personal data in webhooks (it is saved when ticked),
+    a Search button for help (it filters as one types), Details for a delivery.
+40. The team lists name and email in their own columns (the package puts the email under the name) so that each
+    cell keeps its name for assistive technology; the initials beside the name are hidden from it. Account security
+    also shows the name and email ("Your details"), which the package leaves out.
+41. Figures use the interface font's tabular digits, as in the package, not the monospaced one; the charts'
+    "Show the figures" is the package's disclosure, in the operations room too.
+
 ## Layout tests
 
 [`layout-tests.md`](layout-tests.md) lists the end-to-end tests whose assertions depend on layout, and the rule

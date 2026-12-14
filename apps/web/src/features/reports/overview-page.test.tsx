@@ -141,6 +141,9 @@ describe("OverviewPage (FR-RC-4)", () => {
       await screen.findByText(/No event completed in this span/),
     ).toBeVisible();
     expect(screen.queryByRole("table")).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "see your events" }),
+    ).toHaveAttribute("href", "/events");
   });
 
   it("downloads the CSV of the span on screen", async () => {

@@ -1,9 +1,14 @@
 "use client";
 
-import { WebhookDelivery, WebhookDeliveryPage } from "@goliveboard/contracts";
+import {
+  WebhookDelivery,
+  WebhookDeliveryPage,
+  type WebhookDeliveryStatus,
+} from "@goliveboard/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import { PanelEmpty } from "@/components/panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,6 +29,13 @@ const timeFormat = new Intl.DateTimeFormat("en-GB", {
   dateStyle: "medium",
   timeStyle: "short",
 });
+
+/** Delivered green, failed red, still being tried amber: with the word. */
+const DELIVERY_STYLES: Readonly<Record<WebhookDeliveryStatus, string>> = {
+  SUCCEEDED: "border-transparent bg-success-soft text-success",
+  FAILED: "border-transparent bg-danger-soft text-danger",
+  PENDING: "border-transparent bg-warning-soft text-warning",
+};
 
 /** The latest deliveries to one endpoint, with how each attempt went. */
 export function Deliveries({ endpointId }: Readonly<{ endpointId: string }>) {
@@ -54,23 +66,29 @@ export function Deliveries({ endpointId }: Readonly<{ endpointId: string }>) {
   });
 
   if (deliveries.isPending) {
-    return <p>Loading…</p>;
+    return <p className="px-5 py-4">Loading…</p>;
   }
   if (deliveries.isError) {
-    return <p role="alert">{errorMessage(deliveries.error)}</p>;
+    return (
+      <p role="alert" className="px-5 py-4">
+        {errorMessage(deliveries.error)}
+      </p>
+    );
   }
   if (deliveries.data.items.length === 0) {
-    return <p className="text-muted-foreground">Nothing sent yet.</p>;
+    return <PanelEmpty>Nothing sent yet.</PanelEmpty>;
   }
   return (
     <Table scrollLabel="Deliveries">
       <TableHeader>
-        <TableRow>
+        <TableRow className="hover:bg-transparent">
           <TableHead>Event</TableHead>
           <TableHead>Status</TableHead>
           <TableHead>Last attempt</TableHead>
           <TableHead>Next attempt</TableHead>
-          <TableHead className="sr-only">Actions</TableHead>
+          <TableHead>
+            <span className="sr-only">Actions</span>
+          </TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -83,14 +101,17 @@ export function Deliveries({ endpointId }: Readonly<{ endpointId: string }>) {
               </TableCell>
               <TableCell>
                 <Badge
-                  variant={
-                    delivery.status === "FAILED" ? "destructive" : "secondary"
-                  }
+                  variant="outline"
+                  className={DELIVERY_STYLES[delivery.status]}
                 >
+                  <span
+                    aria-hidden="true"
+                    className="size-1.5 rounded-full bg-current"
+                  />
                   {delivery.status.charAt(0) +
                     delivery.status.slice(1).toLowerCase()}
                 </Badge>{" "}
-                <span className="text-sm text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   {delivery.attempts}{" "}
                   {delivery.attempts === 1 ? "attempt" : "attempts"}
                 </span>
