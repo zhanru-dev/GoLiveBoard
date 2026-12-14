@@ -434,7 +434,7 @@ export function StepView({
     <section
       hidden={hidden}
       aria-labelledby={stepTitleId(step.kind)}
-      className="grid min-w-0 gap-4 rounded-xl border bg-card p-4 shadow-sm sm:gap-5 sm:p-8 [&_button]:min-h-11 [&_input:not([type=checkbox]):not([type=radio])]:min-h-11"
+      className="grid min-w-0 gap-5 rounded-lg border bg-card p-6 max-[560px]:p-4"
     >
       <Button
         variant="link"
@@ -445,13 +445,13 @@ export function StepView({
         {back}
       </Button>
       <div className="grid gap-2">
-        <p className="text-sm font-semibold tracking-wide text-primary uppercase">
+        <p className="eyebrow text-muted-foreground">
           Step {number} of {total}
         </p>
         <h3
           id={stepTitleId(step.kind)}
           tabIndex={-1}
-          className="rounded-md text-2xl leading-tight font-semibold tracking-tight outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:text-3xl"
+          className="rounded-md text-2xl leading-tight font-[720] tracking-tight outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           {step.title}
         </h3>

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 
+import { FormActions } from "@/components/form-actions";
 import { FormAlert } from "@/components/form-alert";
 import { FormField } from "@/components/form-field";
 import { FormTextarea } from "@/components/form-textarea";
@@ -34,7 +35,7 @@ interface EventFormProps {
    * there: its first field takes the focus (All settings, `data-focus-first`).
    */
   readonly timesId?: string;
-  /** Where Cancel leads; with it, the buttons sit at the form's foot. */
+  /** Where Cancel leads, if the form offers it. */
   readonly cancelHref?: string;
 }
 
@@ -176,24 +177,16 @@ export function EventForm({
             ))}
           </NativeSelect>
         )}
-        {cancelHref === undefined ? (
-          <Button
-            type="submit"
-            disabled={isSubmitting}
-            className="justify-self-start"
-          >
-            {submitLabel}
-          </Button>
-        ) : (
-          <div className="mt-1 flex flex-wrap justify-end gap-2 border-t pt-4">
+        <FormActions>
+          {cancelHref === undefined ? null : (
             <Button asChild variant="outline">
               <Link href={cancelHref}>Cancel</Link>
             </Button>
-            <Button type="submit" disabled={isSubmitting}>
-              {submitLabel}
-            </Button>
-          </div>
-        )}
+          )}
+          <Button type="submit" disabled={isSubmitting}>
+            {submitLabel}
+          </Button>
+        </FormActions>
       </fieldset>
     </form>
   );

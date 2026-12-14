@@ -217,7 +217,7 @@ export function TaskCard({
       ref={title}
       id={CURRENT_TASK_TITLE_ID}
       tabIndex={-1}
-      className="rounded-md text-2xl leading-tight font-semibold tracking-tight sm:text-3xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="rounded-md text-2xl leading-tight font-[720] tracking-tight outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       {tryNow ? TRY_NOW_TITLE : task.title}
     </h3>
@@ -241,7 +241,7 @@ export function TaskCard({
       }}
       aria-labelledby="current-task-heading"
       className={cn(
-        "grid min-w-0 gap-4 rounded-xl border bg-card p-4 shadow-sm sm:gap-5 sm:p-8 [&_button]:min-h-11 [&_input:not([type=checkbox]):not([type=radio])]:min-h-11",
+        "grid min-w-0 gap-5 rounded-lg border bg-card p-6 max-[560px]:p-4",
         compactStart &&
           "max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none",
       )}
@@ -254,7 +254,7 @@ export function TaskCard({
         <h2
           id="current-task-heading"
           className={cn(
-            "text-sm font-semibold tracking-wide text-primary uppercase",
+            "eyebrow text-muted-foreground",
             compactStart && "max-sm:sr-only",
           )}
         >
@@ -380,7 +380,7 @@ function Improvements({
 }>) {
   return (
     <div className="grid gap-1.5 text-sm">
-      <h3 className="font-medium">Optional, now or later</h3>
+      <h3 className="type-h3">Optional, now or later</h3>
       <ul className="grid list-disc gap-1 pl-5">
         {improvements.map((improvement) => (
           <li key={improvement.criterion}>

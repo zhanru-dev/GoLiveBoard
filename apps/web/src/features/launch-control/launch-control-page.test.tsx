@@ -1007,6 +1007,50 @@ describe("LaunchControlPage", () => {
     ).toBeDisabled();
   });
 
+  it("saves registration from the settings once it is no longer a step, with a list (tested before the UI rebuild restyled it)", async () => {
+    serveEvent(anEvent(), aReadiness({ steps: [] }));
+    const bodies: unknown[] = [];
+    server.use(
+      http.put(
+        `*/api/v1/events/${EVENT_ID}/access-policy`,
+        async ({ request }) => {
+          bodies.push(await request.json());
+          return HttpResponse.json({
+            mode: "EMAIL_DOMAIN",
+            allowedDomains: ["example.com"],
+            privacyNoticeVersion: "2026-12",
+            version: 1,
+            updatedAt: "2026-11-13T09:00:00.000Z",
+          });
+        },
+      ),
+    );
+    renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+    await openSetting("Registration");
+    const user = userEvent.setup();
+
+    await user.selectOptions(
+      await screen.findByLabelText("Who can register"),
+      "Only these email domains",
+    );
+    await user.type(
+      screen.getByLabelText("Allowed email domains"),
+      "example.com",
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Save access policy" }),
+    );
+
+    await vi.waitFor(() => {
+      expect(bodies).toEqual([
+        expect.objectContaining({
+          mode: "EMAIL_DOMAIN",
+          allowedDomains: ["example.com"],
+        }),
+      ]);
+    });
+  });
+
   it("saves only what changed, so a time in a repeated hour does not move", async () => {
     // 06:30Z is the second 01:30 of the night New York's clocks go back.
     serveEvent(
@@ -1334,6 +1378,103 @@ describe("LaunchControlPage", () => {
       );
       // Before any email, or from an older server: nothing to say.
       expect(await row("Alan Turing")).not.toHaveTextContent(/Email/);
+    });
+
+    it("invites an address and revokes the invitation (tested before the UI rebuild restyled it)", async () => {
+      serveEvent();
+      let invited: { id: string; email: string; invitedAt: string }[] = [];
+      const posted: unknown[] = [];
+      const deleted: string[] = [];
+      server.use(
+        http.get(`*/api/v1/events/${EVENT_ID}/invitations`, () =>
+          HttpResponse.json(invited),
+        ),
+        http.post(
+          `*/api/v1/events/${EVENT_ID}/invitations`,
+          async ({ request }) => {
+            const body = (await request.json()) as { email: string };
+            posted.push(body);
+            const invitation = {
+              id: "0195f0a0-0000-7000-8000-0000000000c1",
+              email: body.email,
+              invitedAt: "2026-11-13T09:00:00.000Z",
+            };
+            invited = [invitation];
+            return HttpResponse.json(invitation, { status: 201 });
+          },
+        ),
+        http.delete("*/api/v1/event-invitations/:id", ({ params }) => {
+          deleted.push(String(params.id));
+          invited = [];
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+      await openSetting("Audience");
+      const user = userEvent.setup();
+
+      const invite = await screen.findByRole("button", { name: "Invite" });
+      expect(invite).toBeDisabled();
+      await user.type(
+        screen.getByLabelText("Invite by email"),
+        "grace@example.com",
+      );
+      await user.click(invite);
+
+      const list = await screen.findByRole("list", {
+        name: "Invited addresses",
+      });
+      expect(posted).toEqual([{ email: "grace@example.com" }]);
+      expect(within(list).getByText("grace@example.com")).toBeInTheDocument();
+      expect(screen.getByLabelText("Invite by email")).toHaveValue("");
+      await user.click(
+        within(list).getByRole("button", { name: "Revoke invitation" }),
+      );
+      await vi.waitFor(() => {
+        expect(deleted).toEqual(["0195f0a0-0000-7000-8000-0000000000c1"]);
+      });
+      await vi.waitFor(() => {
+        expect(
+          screen.queryByRole("list", { name: "Invited addresses" }),
+        ).toBeNull();
+      });
+    });
+
+    it("shows more of who registered with the cursor (tested before the UI rebuild restyled it)", async () => {
+      serveEvent();
+      const cursors: (string | null)[] = [];
+      server.use(
+        http.get(`*/api/v1/events/${EVENT_ID}/attendees`, ({ request }) => {
+          const cursor = new URL(request.url).searchParams.get("cursor");
+          cursors.push(cursor);
+          return HttpResponse.json(
+            cursor === null
+              ? { items: [ATTENDEE], nextCursor: "a2" }
+              : {
+                  items: [
+                    {
+                      ...ATTENDEE,
+                      id: "0195f0a0-0000-7000-8000-0000000000b4",
+                      name: "Alan Turing",
+                      email: "alan@example.com",
+                    },
+                  ],
+                  nextCursor: null,
+                },
+          );
+        }),
+      );
+      renderScreen(<LaunchControlPage eventId={EVENT_ID} />, OWNER);
+      await openSetting("Audience");
+
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Show more" }),
+      );
+
+      expect(await screen.findByText("Alan Turing")).toBeInTheDocument();
+      expect(screen.getByText(ATTENDEE.name)).toBeInTheDocument();
+      expect(cursors).toContain("a2");
+      expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
     });
 
     it("lists who registered and revokes after the Manager confirms", async () => {
