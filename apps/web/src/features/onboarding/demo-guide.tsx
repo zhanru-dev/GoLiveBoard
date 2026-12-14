@@ -7,9 +7,10 @@ import {
 } from "@goliveboard/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { cn } from "cn";
-import { Check, LoaderCircle } from "lucide-react";
+import { Check, Info, LoaderCircle, X } from "lucide-react";
+import { Dialog } from "radix-ui";
+import type { RefObject } from "react";
 import { useRouter } from "next/navigation";
-import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import {
@@ -31,56 +32,27 @@ import { errorMessage } from "@/lib/errors";
 
 import { useMe } from "../shell/me-context";
 import { demoGuideSteps, type DemoStep } from "./demo-guide-steps";
-import { forget, PUBLIC, remember, useRemembered } from "./visits";
+import { forget, PUBLIC, useRemembered } from "./visits";
 
 /** The guide's steps while the demo's event is still taking part. */
 const ALL_STEPS = 5;
 
-/** Where the guide sits beside the page (Tailwind's `xl`), not above it. */
-const SIDE_BY_SIDE = "(min-width: 80rem)";
-
-function subscribeToWidth(onChange: () => void): () => void {
-  const query = window.matchMedia(SIDE_BY_SIDE);
-  query.addEventListener("change", onChange);
-  return () => {
-    query.removeEventListener("change", onChange);
-  };
-}
-
 /**
- * Whether the guide sits beside the page. The server cannot know, and
- * renders it folded: unfolding a column beside the page moves nothing,
- * folding one above it would move everything.
+ * The demo guide's steps, from the demo's events and what this browser has
+ * done: each page records its own visit (visits.ts), so the guide's ticks
+ * do not depend on the guide being open.
  */
-function useSideBySide(): boolean {
-  return useSyncExternalStore(
-    subscribeToWidth,
-    () => window.matchMedia(SIDE_BY_SIDE).matches,
-    () => false,
-  );
-}
-
-/**
- * "Try it in 2 minutes": the demo workspace's guide (docs/design/
- * learnability.md). Five steps through the real features, each ticked by
- * doing it; folded away and back with the summary, remembered. Beside the
- * page it starts open; above the page (a phone, a narrow window) it starts
- * as its one-line summary, so the page itself comes first.
- */
-export function DemoGuide({
-  compact = false,
-}: Readonly<{ compact?: boolean }> = {}) {
+export function useDemoGuideSteps(): {
+  steps: DemoStep[];
+  done: number;
+  next: DemoStep | undefined;
+} {
   const { workspaceId } = useMe().activeWorkspace;
   const events = useQuery({
     queryKey: ["demo-guide", workspaceId, "events"],
     queryFn: ({ signal }) =>
       api("/events?limit=100", { schema: EventPage, workspaceId, signal }),
   });
-  const wide = useSideBySide();
-  const sideBySide = wide && !compact;
-  const closed = useRemembered(workspaceId, "demo-guide-closed", false);
-  const opened = useRemembered(workspaceId, "demo-guide-opened", false);
-  const open = sideBySide ? !closed : opened;
   const steps = demoGuideSteps({
     events: events.data?.items,
     openedLaunchControl: useRemembered(workspaceId, "launch-control", false),
@@ -89,65 +61,126 @@ export function DemoGuide({
     triaged: useRemembered(workspaceId, "triage", false),
     openedReport: useRemembered(workspaceId, "report", false),
   });
-  const done = steps.filter((step) => step.done).length;
-  const next = steps.find((step) => !step.done);
+  return {
+    steps,
+    done: steps.filter((step) => step.done).length,
+    next: steps.find((step) => !step.done),
+  };
+}
 
+/**
+ * "Try it in 2 minutes": the demo workspace's guide (docs/design/
+ * learnability.md). Five steps through the real features, each ticked by
+ * doing it. Since the UI rebuild (docs/design/ui-rebuild) it opens on
+ * demand, in a drawer (DemoGuideDrawer), from the Demo guide button in the
+ * top bar or the Guide button of the Events page's demo notice; the
+ * notice keeps the next step one tap away (the first-use report, December
+ * 2026).
+ */
+export function DemoGuide() {
+  const { workspaceId } = useMe().activeWorkspace;
+  const { steps, done } = useDemoGuideSteps();
   return (
-    <aside
-      aria-label="Demo guide"
-      className="border-b bg-background px-4 py-4 sm:px-8 xl:col-start-2 xl:row-start-1 xl:border-b-0 xl:border-l xl:px-5 xl:py-6"
-    >
-      <details
-        open={open}
-        onToggle={(event) => {
-          const nowOpen = event.currentTarget.open;
-          if (sideBySide) {
-            (nowOpen ? forget : remember)(workspaceId, "demo-guide-closed");
-          } else {
-            (nowOpen ? remember : forget)(workspaceId, "demo-guide-opened");
-          }
-        }}
-        className="group"
-      >
-        <summary className="flex cursor-pointer list-none items-center gap-3 rounded-lg py-1 [&::-webkit-details-marker]:hidden">
-          <span className="flex-1 text-base font-bold">
-            Try it in 2 minutes
-          </span>
-          <span className="figures text-sm text-muted-foreground">
-            {done} of {steps.length}
-          </span>
-          <span
-            aria-hidden="true"
-            className="text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none"
-          >
-            ⌄
-          </span>
-        </summary>
-        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-          {steps.length === ALL_STEPS
-            ? "Five things that show what GoLiveBoard does. Each ticks itself when you have done it."
-            : "The demo's event has ended, so the steps that need it are gone. Start the demo again to try them."}
+    <div className="grid gap-3">
+      <p className="text-sm text-muted-foreground">
+        <span className="figures text-foreground">
+          {done} of {steps.length}
+        </span>{" "}
+        done.{" "}
+        {steps.length === ALL_STEPS
+          ? "Five things that show what GoLiveBoard does. Each ticks itself when you have done it."
+          : "The demo's event has ended, so the steps that need it are gone. Start the demo again to try them."}
+      </p>
+      <ol>
+        {steps.map((step, index) => (
+          <GuideStep key={step.id} step={step} number={index + 1} />
+        ))}
+      </ol>
+      <StartAgain workspaceId={workspaceId} />
+    </div>
+  );
+}
+
+/**
+ * The guide in a drawer at the side of the screen: a modal dialog, so the
+ * keyboard stays in it, Escape closes it, and focus goes back to the
+ * button that opened it.
+ */
+export function DemoGuideDrawer({
+  open,
+  onOpenChange,
+  opener,
+}: Readonly<{
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** What opened it (the top bar's button, the notice's): focus goes back there. */
+  opener?: RefObject<HTMLElement | null>;
+}>) {
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-[#0c1626a0] data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0" />
+        <Dialog.Content
+          className="fixed inset-y-0 right-0 z-50 flex w-[min(25rem,100vw)] flex-col gap-4 overflow-y-auto border-l bg-card p-6 text-card-foreground shadow-[0_20px_90px_#0e1b3a40] outline-none max-[560px]:p-4"
+          aria-describedby={undefined}
+          onCloseAutoFocus={(event) => {
+            // Opened from state, not a Radix trigger: Radix cannot know
+            // where to go back to, the shell does.
+            if (opener?.current) {
+              event.preventDefault();
+              opener.current.focus();
+            }
+          }}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <Dialog.Title className="type-h2">Try it in 2 minutes</Dialog.Title>
+            <Dialog.Close asChild>
+              <Button variant="ghost" size="icon" aria-label="Close the guide">
+                <X aria-hidden="true" />
+              </Button>
+            </Dialog.Close>
+          </div>
+          <DemoGuide />
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+/**
+ * The demo's notice on the Events page: that the workspace is shared and
+ * reset (its exact words, also in the top bar as Demo · 03:00 UK), the
+ * next step of the guide one tap away, and the guide itself.
+ */
+export function DemoNotice({
+  onOpenGuide,
+}: Readonly<{ onOpenGuide: () => void }>) {
+  const { next } = useDemoGuideSteps();
+  return (
+    <div className="flex flex-wrap items-start gap-x-4 gap-y-3 rounded-[6px] border border-l-[3px] border-l-warning bg-warning-soft px-4 py-[13px]">
+      <Info
+        aria-hidden="true"
+        className="mt-0.5 size-4.5 shrink-0 text-warning"
+      />
+      <div className="grid min-w-0 flex-1 gap-2">
+        <p role="note" className="text-sm">
+          <strong className="font-[650]">A shared demo workspace:</strong>{" "}
+          others see your changes. Resets daily at 03:00 UK time.
         </p>
-        <ol className="mt-3">
-          {steps.map((step, index) => (
-            <GuideStep key={step.id} step={step} number={index + 1} />
-          ))}
-        </ol>
-        <StartAgain workspaceId={workspaceId} />
-      </details>
-      {/* Folded above the page (a phone), the next step stays one tap
-          away (the first-use report, December 2026: the demo's event to
-          prepare was below the fold, under the filters). */}
-      {open || next === undefined ? null : (
-        <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
-          <span>
-            <span className="text-muted-foreground">Next: </span>
-            {next.title}
-          </span>
-          <NextStepLink step={next} />
-        </p>
-      )}
-    </aside>
+        {next === undefined ? null : (
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+            <span>
+              <span className="text-muted-foreground">Next: </span>
+              {next.title}
+            </span>
+            <NextStepLink step={next} />
+          </p>
+        )}
+      </div>
+      <Button variant="outline" size="sm" onClick={onOpenGuide}>
+        Guide
+      </Button>
+    </div>
   );
 }
 
@@ -296,7 +329,8 @@ function StartAgainDialog({
 function NextStepLink({ step }: Readonly<{ step: DemoStep }>) {
   const className = cn(
     buttonVariants({ size: "sm" }),
-    "h-auto min-h-9 py-1.5 whitespace-normal",
+    // Wraps, rather than run off a 320 px phone.
+    "h-auto min-h-9 max-w-full shrink py-1.5 text-left whitespace-normal",
   );
   return step.external === true ? (
     <a href={step.href} target="_blank" rel="noreferrer" className={className}>

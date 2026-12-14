@@ -23,10 +23,14 @@ describe("AppShell", () => {
 
     renderScreen(<AppShell me={demo}>Content</AppShell>);
 
-    // Short enough for two lines on a 320 px phone.
-    expect(screen.getByRole("note")).toHaveTextContent(
-      "A shared demo workspace: others see your changes. Resets daily at 03:00 UK time.",
-    );
+    // On every page, short (the design package's "Demo · 03:00 UK"), and
+    // whole for a screen reader; the Events page's notice says it in full
+    // (DemoNotice, demo-guide.test.tsx).
+    expect(screen.getByText("Demo · 03:00 UK")).toBeVisible();
+    expect(
+      screen.getByText("A shared demo workspace, reset daily at 03:00 UK time"),
+    ).toHaveClass("sr-only");
+    expect(screen.getByRole("button", { name: "Demo guide" })).toBeVisible();
   });
 
   it("links to the account from the user's menu, outside the demo (FR-AUTH-6)", async () => {
@@ -78,6 +82,8 @@ describe("AppShell", () => {
     renderScreen(<AppShell me={OWNER}>Content</AppShell>);
 
     expect(screen.queryByRole("note")).not.toBeInTheDocument();
+    expect(screen.queryByText("Demo · 03:00 UK")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Demo guide" })).toBeNull();
   });
 
   it("links to Integrations for Owners only, and to the audit trail for all", () => {

@@ -79,6 +79,21 @@ Taken in P1 (design system):
 11. A `danger` button variant (filled red) is added for confirmations that cannot be undone; each phase applies it
     to its own dialogs. `destructive` stays an outlined red button.
 
+Taken in P2a (the shell):
+
+12. The demo guide opens on demand, in a drawer, from Demo guide in the top bar or Guide in the Events page's demo
+    notice; it no longer takes a column beside every page. Its ticks are recorded by the pages, so nothing is lost
+    while it is closed. The first-use report's rule (#113) that the next step stays one tap away on a phone is kept:
+    the Events page's notice shows it, as before the guide's folded summary did.
+13. The full demo sentence ("A shared demo workspace: others see your changes. Resets daily at 03:00 UK time.") moves
+    from a banner on every page to the Events page's notice; every page keeps the short mark "Demo · 03:00 UK", with
+    the whole sentence for screen readers.
+14. At 850 px and below the navigation waits behind Menu on every page, not only an event's (the package's shell).
+15. The switch-workspace and user buttons hold only the name (WCAG 2.5.3, as before); the initials and the line
+    under the name sit outside the button, which still covers the whole box.
+16. "Help and features" keeps its name (production wording). "Account security" joins the navigation outside the
+    demo, as the user's menu's Account link already did.
+
 ## Layout tests
 
 [`layout-tests.md`](layout-tests.md) lists the end-to-end tests whose assertions depend on layout, and the rule

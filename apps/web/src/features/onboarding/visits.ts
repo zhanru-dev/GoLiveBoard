@@ -9,15 +9,12 @@ export type Visit =
   | "ops-room"
   | "public-page"
   | "dismissed"
-  // The demo guide's steps, and whether it is folded away.
+  // The demo guide's steps.
   | "launch-control"
   | "task-done"
   | "registered"
   | "triage"
-  | "report"
-  | "demo-guide-closed"
-  // Opened on a narrow screen, where it starts folded.
-  | "demo-guide-opened";
+  | "report";
 
 /** Where the public pages, outside any workspace, keep what they saw. */
 export const PUBLIC = "public";
