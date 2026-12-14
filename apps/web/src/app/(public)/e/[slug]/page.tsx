@@ -1,6 +1,7 @@
 import type { AttendeeMe, PublicEvent } from "@goliveboard/contracts";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { CalendarDays, Info } from "lucide-react";
 import { cache } from "react";
 
 import { AttendeePanel } from "@/features/public/attendee-panel";
@@ -49,6 +50,14 @@ const STATUS_NOTE = {
   CANCELLED: "This event has been cancelled.",
 } as const;
 
+/** The design package's status pill, in the public words. */
+const STATUS_PILL = {
+  UPCOMING: { label: "Upcoming", tone: "bg-canvas text-muted-foreground" },
+  LIVE: { label: "Live", tone: "bg-danger-soft text-danger" },
+  ENDED: { label: "Ended", tone: "bg-success-soft text-success" },
+  CANCELLED: { label: "Cancelled", tone: "bg-danger-soft text-danger" },
+} as const;
+
 /** The public event page (FR-AD-1), rendered on the server. */
 export default async function Page({ params }: Props) {
   const { slug } = await params;
@@ -58,23 +67,63 @@ export default async function Page({ params }: Props) {
   }
   const me = await getAttendeeMe(slug);
   const note = STATUS_NOTE[event.status];
+  const pill = STATUS_PILL[event.status];
   return (
-    <>
-      <header className="grid gap-2">
-        <p className="text-sm font-medium text-muted-foreground">GoLiveBoard</p>
-        <h1 className="text-3xl font-semibold tracking-tight">{event.title}</h1>
-        <EventTime
-          startsAt={event.startsAt}
-          endsAt={event.endsAt}
-          eventTimeZone={event.timeZone}
-        />
-        {note === null ? null : <p className="font-medium">{note}</p>}
-      </header>
-      {event.description === "" ? null : (
-        <p className="whitespace-pre-wrap">{event.description}</p>
-      )}
-      <Admission slug={slug} event={event} me={me} />
-    </>
+    // The event on the left, registration beside it (the design package's
+    // public page); one column on a phone, the event first.
+    <div
+      data-split=""
+      className="grid items-start gap-10 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]"
+    >
+      <div className="grid min-w-0 gap-5 border-t-[3px] border-primary pt-6">
+        <header className="grid gap-4">
+          <p>
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-[5px] px-2 py-[3px] text-[11px] font-bold ${pill.tone}`}
+            >
+              <span
+                aria-hidden="true"
+                className="size-1.5 rounded-full bg-current"
+              />
+              {pill.label}
+            </span>
+          </p>
+          <h1 className="text-[3.25rem] leading-[1.05] font-[750] tracking-[-0.04em] break-words max-sm:text-[2.25rem]">
+            {event.title}
+          </h1>
+          <div className="flex items-start gap-2 font-[650] [&_p]:text-foreground">
+            <CalendarDays
+              aria-hidden="true"
+              className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+            />
+            <EventTime
+              startsAt={event.startsAt}
+              endsAt={event.endsAt}
+              eventTimeZone={event.timeZone}
+            />
+          </div>
+          {note === null ? null : <p className="font-[650]">{note}</p>}
+        </header>
+        {event.description === "" ? null : (
+          <p className="text-lg leading-relaxed whitespace-pre-wrap text-muted-foreground">
+            {event.description}
+          </p>
+        )}
+        <div className="flex items-start gap-3 rounded-[6px] border border-l-[3px] border-l-primary bg-card px-4 py-[13px] text-sm">
+          <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <div className="grid gap-1">
+            <p className="font-[650]">Online event</p>
+            <p>
+              You watch it in your browser once you have registered and
+              confirmed your email address.
+            </p>
+          </div>
+        </div>
+      </div>
+      <div className="grid min-w-0 gap-4 rounded-lg border bg-card p-6 max-[560px]:p-4">
+        <Admission slug={slug} event={event} me={me} />
+      </div>
+    </div>
   );
 }
 
@@ -93,9 +142,14 @@ function Admission({
   }
   return (
     <section aria-labelledby="register-heading" className="grid gap-4">
-      <h2 id="register-heading" className="text-xl font-semibold">
-        Register
+      <h2 id="register-heading" className="type-h2">
+        Register for this event
       </h2>
+      {registration.mode === "PUBLIC" ? (
+        <p className="text-sm text-muted-foreground">
+          Registration is open to everyone.
+        </p>
+      ) : null}
       {registration.mode === "INVITE_ONLY" ? (
         <p className="text-sm text-muted-foreground">
           This event is by invitation: register with the address you were

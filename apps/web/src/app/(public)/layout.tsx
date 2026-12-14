@@ -1,4 +1,7 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
+
+import { Logo } from "@/components/logo";
 
 /**
  * Pages for attendees and the public: no staff session, no app shell, and
@@ -9,10 +12,25 @@ export default function PublicLayout({
   children,
 }: Readonly<{ children: ReactNode }>) {
   return (
-    // A page with a panel beside the picture (the watch page) marks itself
-    // `data-wide`, and gets the room for it.
-    <main className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-8 px-6 py-10 has-[[data-wide]]:max-w-6xl">
-      {children}
-    </main>
+    <>
+      {/* The mark, as the design package puts it over the event page; a
+          link home. No sign-in or demo here: attendees are the organiser's
+          guests, not GoLiveBoard's customers. */}
+      <header className="mx-auto flex w-full max-w-[1236px] items-center px-6 pt-5 [body:has([data-room])_&]:hidden">
+        <Link
+          href="/"
+          className="flex items-center gap-2.5 text-lg font-bold tracking-tight"
+        >
+          <Logo className="size-8" />
+          GoLiveBoard
+        </Link>
+      </header>
+      {/* The event page, with the form beside the event, marks itself
+          `data-split` and gets the room for it; the watch page is a room of
+          its own (`data-room`), the whole width, without this header. */}
+      <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-8 px-6 py-10 has-[[data-split]]:max-w-[1106px] has-[[data-room]]:max-w-none has-[[data-room]]:p-0">
+        {children}
+      </main>
+    </>
   );
 }

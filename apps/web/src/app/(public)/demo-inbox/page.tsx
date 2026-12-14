@@ -16,8 +16,11 @@ export default function Page() {
   }
   return (
     <Providers>
-      <h1 className="text-2xl font-semibold tracking-tight">Demo inbox</h1>
-      <p className="text-muted-foreground">
+      <div className="grid gap-1.5">
+        <p className="eyebrow text-muted-foreground">Shared demo</p>
+        <h1 className="type-h1">Demo inbox</h1>
+      </div>
+      <p className="-mt-4 text-muted-foreground">
         In the demo no email is really sent. The messages for the attendees you
         registered from this browser appear here, newest first.
       </p>
