@@ -32,6 +32,16 @@ spacing and components. Where they disagree, the behaviour stays and the differe
 | P7 Auth and marketing       | accept, forgot, home, how, request, reset, signin, signup                    | 63       | 41              | 11                                  | 11      |
 | **Total**                   | 26 routes                                                                    | **405**  | **245**         | **85**                              | **75**  |
 
+The table is the audit before the rebuild began. Once all phases were merged, every control is rebuilt and verified
+or replaced:
+
+- [Functional coverage](reports/functional-coverage.md): the control map's 405 rows, the tests written before each
+  change, and the 84 mutants killed.
+- [Visual acceptance](reports/visual-acceptance.md): each route against the package's screenshots at 1440, 390 and
+  320 px, with the decisions behind every difference.
+- [Known issues](reports/known-issues.md): what was not checked, the flakes seen, the differences kept on purpose,
+  and what remains (merging into `main` and deploying, both waiting for the owner).
+
 ## The control map
 
 [`control-map.csv`](control-map.csv) has one row per control of the package's `control-inventory.csv` (same
