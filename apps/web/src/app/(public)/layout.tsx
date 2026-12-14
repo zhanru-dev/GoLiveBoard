@@ -1,4 +1,3 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { Logo } from "@/components/logo";
@@ -17,13 +16,16 @@ export default function PublicLayout({
           link home. No sign-in or demo here: attendees are the organiser's
           guests, not GoLiveBoard's customers. */}
       <header className="mx-auto flex w-full max-w-[1236px] items-center px-6 pt-5 [body:has([data-room])_&]:hidden">
-        <Link
+        {/* A plain link, not next/link: the event page's script budget
+            (NFR-3) has no room for the router's client code. */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- NFR-3, above */}
+        <a
           href="/"
           className="flex items-center gap-2.5 text-lg font-bold tracking-tight"
         >
           <Logo className="size-8" />
           GoLiveBoard
-        </Link>
+        </a>
       </header>
       {/* The event page, with the form beside the event, marks itself
           `data-split` and gets the room for it; the watch page is a room of

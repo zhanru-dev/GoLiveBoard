@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { cn } from "cn";
 
 /**
  * A form's buttons at its foot, as the design package lays them out: a
@@ -10,11 +9,10 @@ export function FormActions({
   className,
 }: Readonly<{ children: ReactNode; className?: string }>) {
   return (
+    // No class merging (cn): the public pages use this too, and their script
+    // budget (NFR-3) has no room for tailwind-merge.
     <div
-      className={cn(
-        "mt-1 flex flex-wrap items-center justify-end gap-2 border-t pt-4",
-        className,
-      )}
+      className={`mt-1 flex flex-wrap items-center justify-end gap-2 border-t pt-4 ${className ?? ""}`}
     >
       {children}
     </div>
