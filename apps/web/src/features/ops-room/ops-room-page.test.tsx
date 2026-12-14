@@ -181,7 +181,8 @@ describe("OpsRoomPage", () => {
 
   it("shows the backup stream's state beside the main one, only when there is one (FR-ST-5)", () => {
     const source = show();
-    const figures = () => screen.getByRole("region", { name: "Figures" });
+    const figures = () =>
+      screen.getByRole("region", { name: "Stream and activity" });
     expect(within(figures()).queryAllByText("Backup stream")).toHaveLength(0);
 
     act(() => {
@@ -212,12 +213,15 @@ describe("OpsRoomPage", () => {
     expect(
       screen.getByRole("status", { name: "Connection" }),
     ).toHaveTextContent("Live");
-    const figures = screen.getByRole("region", { name: "Figures" });
-    expect(within(figures).getByText("Reachable")).toBeInTheDocument();
+    const stream = screen.getByRole("region", { name: "Stream and activity" });
+    expect(within(stream).getByText("Reachable")).toBeInTheDocument();
     expect(
-      within(figures).getByText("80 ms, checked at 17:04"),
+      within(stream).getByText("80 ms, checked at 17:04"),
     ).toBeInTheDocument();
-    expect(within(figures).getByText("Peak 3")).toBeInTheDocument();
+    const figures = screen.getByRole("region", { name: "Figures" });
+    expect(
+      within(figures).getByText("Peak concurrent").parentElement,
+    ).toHaveTextContent(/^Peak concurrent3/);
     expect(within(figures).getByText("5 registered")).toBeInTheDocument();
     // No expected attendance was set: nothing to compare with.
     expect(within(figures).queryByText(/expected/)).toBeNull();
@@ -301,7 +305,7 @@ describe("OpsRoomPage", () => {
       });
     });
 
-    const figures = screen.getByRole("region", { name: "Figures" });
+    const figures = screen.getByRole("region", { name: "Stream and activity" });
     expect(within(figures).getByText("12")).toBeInTheDocument();
     expect(within(figures).getByText("Down")).toBeInTheDocument();
     // Why, in words: down is not always unreachable (FR-ST-2).
@@ -659,6 +663,27 @@ describe("OpsRoomPage", () => {
         );
         return asked;
       }
+
+      it("keeps the stream when the operator thinks again (tested before the UI rebuild moved it)", async () => {
+        const asked = serveHold();
+        show();
+        const user = userEvent.setup();
+        const open = await screen.findByRole("button", {
+          name: "Show the holding slate",
+        });
+
+        await user.click(open);
+        const dialog = await screen.findByRole("alertdialog");
+        await user.click(
+          within(dialog).getByRole("button", { name: "Keep the stream" }),
+        );
+
+        await vi.waitFor(() => {
+          expect(screen.queryByRole("alertdialog")).toBeNull();
+        });
+        expect(asked).toEqual([]);
+        expect(open).toHaveFocus();
+      });
 
       it("puts it up after asking, and the stream back in one click", async () => {
         const asked = serveHold();

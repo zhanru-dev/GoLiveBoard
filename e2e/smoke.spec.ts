@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 
-import { expect, openAllSettings, SIGNED_IN_MS, test } from "./fixtures.js";
+import { expect, openSetting, SIGNED_IN_MS, test } from "./fixtures.js";
 
 import { E2E_TARGET, target } from "./target.js";
 
@@ -133,7 +133,9 @@ test("keeps a new session in secure, HTTP-only cookies", async ({
   await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByRole("heading", { name: "Events" })).toBeVisible({
+  await expect(
+    page.getByRole("heading", { name: "Events", exact: true }),
+  ).toBeVisible({
     timeout: SIGNED_IN_MS,
   });
 
@@ -170,7 +172,9 @@ test("keeps a new session in secure, HTTP-only cookies", async ({
 
   // The session survives a full reload, served again by the web image.
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Events" })).toBeVisible({
+  await expect(
+    page.getByRole("heading", { name: "Events", exact: true }),
+  ).toBeVisible({
     timeout: SIGNED_IN_MS,
   });
 });
@@ -218,7 +222,9 @@ test("a visitor signs in to the demo with one click", async ({ page }) => {
 
   await page.getByRole("button", { name: "Try the demo" }).click();
 
-  await expect(page.getByRole("heading", { name: "Events" })).toBeVisible({
+  await expect(
+    page.getByRole("heading", { name: "Events", exact: true }),
+  ).toBeVisible({
     timeout: SIGNED_IN_MS,
   });
   await expect(page.getByRole("note")).toContainText("shared demo workspace");
@@ -240,7 +246,9 @@ test("on a phone, the demo puts the event to prepare in the first view", async (
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/sign-in");
   await page.getByRole("button", { name: "Try the demo" }).click();
-  await expect(page.getByRole("heading", { name: "Events" })).toBeVisible({
+  await expect(
+    page.getByRole("heading", { name: "Events", exact: true }),
+  ).toBeVisible({
     timeout: SIGNED_IN_MS,
   });
 
@@ -270,7 +278,7 @@ test("a demo visitor registers for a demo event and confirms from the demo inbox
   await page
     .getByRole("link", { name: "Autumn product launch", exact: true })
     .click();
-  await openAllSettings(page);
+  await openSetting(page, "Audience");
   const audience = page.getByRole("region", { name: "Audience" });
   const publicPath =
     (await audience.getByRole("link", { name: /^\/e\// }).textContent()) ?? "";
@@ -317,7 +325,9 @@ test("at 320 x 640, a new draft's title, score summary and Start configuring sha
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/sign-in");
   await page.getByRole("button", { name: "Try the demo" }).click();
-  await expect(page.getByRole("heading", { name: "Events" })).toBeVisible({
+  await expect(
+    page.getByRole("heading", { name: "Events", exact: true }),
+  ).toBeVisible({
     timeout: SIGNED_IN_MS,
   });
 
@@ -345,6 +355,10 @@ test("at 320 x 640, a new draft's title, score summary and Start configuring sha
     }
     const button = await start.boundingBox();
     expect((button?.y ?? 640) + (button?.height ?? 0)).toBeLessThanOrEqual(640);
+    // The top bar stays one row high, however short the page (P2a: the
+    // grid's rows once shared the spare height, and the bar grew).
+    const bar = await page.getByRole("banner").boundingBox();
+    expect(bar?.height ?? 0).toBeLessThanOrEqual(64);
     expect(
       await page.evaluate(() => {
         const root = document.scrollingElement ?? document.documentElement;

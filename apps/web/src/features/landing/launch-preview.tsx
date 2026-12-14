@@ -6,9 +6,6 @@ import { type ReactNode, useState } from "react";
 
 import { previewReadiness } from "./readiness-preview";
 
-const RING_RADIUS = 52;
-const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
-
 const STAGES = [
   { name: "Draft", note: "being written" },
   { name: "Configuring", note: "scored, blockers shown" },
@@ -38,61 +35,54 @@ export function LaunchPreview({ intro }: Readonly<{ intro: ReactNode }>) {
 
         <figure
           aria-label="Launch Control preview"
-          className="min-w-0 flex-[1_1_28rem] overflow-hidden rounded-2xl border bg-card shadow-[0_24px_48px_-24px_rgb(15_23_42/0.22)]"
+          className="ink min-w-0 flex-[1_1_28rem] overflow-hidden rounded-xl bg-background text-foreground shadow-[0_24px_48px_-24px_rgb(15_23_42/0.45)]"
         >
-          <div className="flex items-center gap-3 border-b px-5 py-4">
-            <div className="flex-1">
-              <p className="text-xs font-medium text-subtle-foreground">
-                Launch Control
+          <div className="flex items-start gap-3 px-5 pt-5">
+            <div className="grid flex-1 gap-2">
+              <p className="eyebrow text-muted-foreground">Launch Control</p>
+              <p className="text-2xl font-[720] tracking-[-0.02em]">
+                Autumn product launch
               </p>
-              <p className="font-semibold">Autumn product launch</p>
             </div>
             <span
               className={cn(
-                "rounded-md px-2.5 py-1 text-xs font-semibold transition-colors motion-reduce:transition-none",
+                "flex items-center gap-1.5 rounded-[5px] px-2 py-[3px] text-[11px] font-bold transition-colors motion-reduce:transition-none",
                 ready
                   ? "bg-success-soft text-success"
                   : "bg-warning-soft text-warning",
               )}
             >
+              <span
+                aria-hidden="true"
+                className="size-1.5 rounded-full bg-current"
+              />
               {ready ? "READY" : "CONFIGURING"}
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-6 px-5 py-5">
-            <div className="relative size-30 shrink-0">
-              <svg viewBox="0 0 120 120" className="size-30" aria-hidden="true">
-                <circle
-                  cx="60"
-                  cy="60"
-                  r={RING_RADIUS}
-                  fill="none"
-                  strokeWidth="10"
-                  className="stroke-border"
-                />
-                <circle
-                  cx="60"
-                  cy="60"
-                  r={RING_RADIUS}
-                  fill="none"
-                  strokeWidth="10"
-                  strokeLinecap="round"
-                  strokeDasharray={RING_LENGTH}
-                  strokeDashoffset={RING_LENGTH * (1 - score / 100)}
-                  transform="rotate(-90 60 60)"
-                  className={cn(
-                    "transition-[stroke-dashoffset,stroke] duration-300 motion-reduce:transition-none",
-                    blockers === 0 ? "stroke-success" : "stroke-primary",
-                  )}
-                />
-              </svg>
-              <p className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="figures text-3xl font-semibold">{score}</span>
-                <span className="text-xs text-subtle-foreground">of 100</span>
-              </p>
+          <div className="grid gap-3 px-5 pt-4 pb-4">
+            <p className="flex flex-wrap items-baseline gap-x-2">
+              <span className="text-[56px] leading-none font-[760] tracking-[-0.05em] tabular-nums">
+                {score}
+              </span>
+              <span className="text-sm text-muted-foreground">
+                /100 readiness
+              </span>
+            </p>
+            <div
+              aria-hidden="true"
+              className="h-1.5 overflow-hidden rounded-full bg-border"
+            >
+              <div
+                className={cn(
+                  "h-full rounded-full transition-[width,background-color] duration-300 motion-reduce:transition-none",
+                  blockers === 0 ? "bg-success" : "bg-primary",
+                )}
+                style={{ width: `${String(score)}%` }}
+              />
             </div>
-            <div className="flex flex-[1_1_12rem] flex-col gap-1">
-              <p className="font-semibold" aria-live="polite">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <p className="font-[650]" aria-live="polite">
                 {blockers === 0
                   ? "No blockers"
                   : `${String(blockers)} hard blocker`}
@@ -101,12 +91,12 @@ export function LaunchPreview({ intro }: Readonly<{ intro: ReactNode }>) {
                 </span>
               </p>
               <p className="text-sm text-muted-foreground">
-                Stream checked <span className="figures">12</span> s ago
+                Stream checked <span className="tabular-nums">12</span> s ago
               </p>
             </div>
           </div>
 
-          <ul className="grid gap-1 px-5 pb-4 text-sm">
+          <ul className="grid px-5 pb-4 text-sm [&>li]:border-t">
             {criteria.map((criterion) =>
               criterion.name === "Critical checks" ? (
                 <li
@@ -174,7 +164,7 @@ export function LaunchPreview({ intro }: Readonly<{ intro: ReactNode }>) {
             )}
           </ul>
 
-          <div className="flex flex-wrap items-center gap-3 border-t bg-muted px-5 py-4">
+          <div className="flex flex-wrap items-center gap-3 border-t bg-card px-5 py-4">
             <p className="flex-[1_1_12rem] text-sm text-muted-foreground">
               {footNote(ready, blockers)}
             </p>
@@ -244,7 +234,7 @@ function Points({
   criterion,
 }: Readonly<{ criterion: { score: number; maxScore: number } }>) {
   return (
-    <span className="figures w-12 text-right text-muted-foreground">
+    <span className="w-12 text-right text-muted-foreground tabular-nums">
       {`${String(criterion.score)}/${String(criterion.maxScore)}`}
     </span>
   );

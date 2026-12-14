@@ -117,12 +117,16 @@ test("the golden flow works by keyboard alone, with focus always visible (NFR-6)
   );
   await typeInto(page, page.getByLabel("Password"), PASSWORD);
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { name: "Events" })).toBeVisible({
+  await expect(
+    page.getByRole("heading", { name: "Events", exact: true }),
+  ).toBeVisible({
     timeout: SIGNED_IN_MS,
   });
   // The first stop skips the header (2.4.1).
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Events" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Events", exact: true }),
+  ).toBeVisible();
   await page.keyboard.press("Tab");
   const skip = page.getByRole("link", { name: "Skip to content" });
   await expect(skip).toBeFocused();
@@ -191,8 +195,13 @@ test("the golden flow works by keyboard alone, with focus always visible (NFR-6)
     page.getByRole("img", { name: "Current holding slate" }),
   ).toBeVisible({ timeout: 15_000 });
 
-  // The other sections are under All settings.
-  await tabTo(page, page.getByRole("button", { name: "All settings" }));
+  // The other sections are among the rail's Event settings.
+  await tabTo(
+    page,
+    page
+      .getByRole("navigation", { name: "Event settings" })
+      .getByRole("button", { name: "Interaction", exact: true }),
+  );
   await page.keyboard.press("Enter");
 
   // Questions wait for a moderator.

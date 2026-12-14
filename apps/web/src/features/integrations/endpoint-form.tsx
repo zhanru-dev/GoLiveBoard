@@ -13,6 +13,7 @@ import type { z } from "zod";
 
 import { FormAlert } from "@/components/form-alert";
 import { FormField } from "@/components/form-field";
+import { FormActions } from "@/components/form-actions";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { applyApiError } from "@/lib/form-errors";
@@ -87,10 +88,15 @@ export function EndpointForm({
           errors.eventTypes === undefined ? undefined : "event-types-error"
         }
       >
-        <legend className="mb-1 text-sm font-medium">Send these events</legend>
+        <legend className="mb-1 text-sm font-[650]">Send these events</legend>
         {WebhookEventType.options.map((type) => (
-          <label key={type} className="flex items-center gap-2 text-sm">
-            <input type="checkbox" value={type} {...register("eventTypes")} />
+          <label key={type} className="flex items-center gap-2.5 text-sm">
+            <input
+              type="checkbox"
+              className="size-4 shrink-0 accent-primary"
+              value={type}
+              {...register("eventTypes")}
+            />
             {EVENT_TYPE_LABELS[type]}{" "}
             <span className="font-mono text-muted-foreground">({type})</span>
           </label>
@@ -106,9 +112,11 @@ export function EndpointForm({
         error={errors.description?.message}
         {...register("description")}
       />
-      <Button type="submit" disabled={isSubmitting} className="w-fit">
-        Add endpoint
-      </Button>
+      <FormActions>
+        <Button type="submit" disabled={isSubmitting}>
+          Add endpoint
+        </Button>
+      </FormActions>
     </form>
   );
 }

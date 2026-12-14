@@ -198,8 +198,8 @@ test("on a phone, an event's pages keep the navigation out of the way", async ({
   const event = await openEvent(page.request);
   await page.setViewportSize({ width: 390, height: 844 });
   for (const path of [
-    `/events/${event.id}/live`,
     `/events/${event.id}/report`,
+    `/events/${event.id}/audit`,
   ]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -209,8 +209,18 @@ test("on a phone, an event's pages keep the navigation out of the way", async ({
     await expect(main.getByRole("link", { name: "Events" })).toBeVisible();
   }
 
-  // The tabs keep their titles; what each is for waits for a wider screen.
+  // The operations room is a room of its own (the design package's): no
+  // workspace navigation at all, its own way back, its heading in view.
   await page.goto(`/events/${event.id}/live`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
+  await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: "Launch Control" }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Exit room" })).toBeVisible();
+
+  // The tabs keep their titles; what each is for waits for a wider screen.
+  await page.goto(`/events/${event.id}/audit`);
   const tabs = page.getByRole("navigation", { name: "Event pages" });
   await expect(
     tabs.getByRole("link", { name: "Operations room" }),
@@ -316,17 +326,15 @@ test.describe("reflow and target size at 320 CSS pixels (NFR-6)", () => {
     const event = await openEvent(page.request);
     await page.setViewportSize({ width: 240, height: 640 });
     await page.goto(`/events/${event.id}`);
-    const steps = page.getByRole("navigation", { name: "Preparation steps" });
-    await expect(
-      steps.getByRole("button", {
-        name: "Step 2 of 5: Confirm the video stream",
-      }),
-    ).toBeVisible();
-    const widths = await steps.evaluate((nav) => ({
-      nav: nav.getBoundingClientRect().width,
-      line: nav.querySelector("button")?.getBoundingClientRect().width,
+    const fold = page.getByRole("button", {
+      name: "Step 2 of 5: Confirm the video stream",
+    });
+    await expect(fold).toBeVisible();
+    const widths = await fold.evaluate((line) => ({
+      rail: line.parentElement?.getBoundingClientRect().width ?? 0,
+      line: line.getBoundingClientRect().width,
     }));
-    expect(widths.line).toBeLessThanOrEqual(widths.nav);
+    expect(widths.line).toBeLessThanOrEqual(widths.rail);
   });
 
   test("the watch page, for an attendee", async ({ page, browser }) => {

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { RequestInviteForm } from "@/features/auth/request-invite-form";
+import { AuthHeading } from "@/features/auth/auth-heading";
 
 export const metadata: Metadata = { title: "Ask for an invite code" };
 
@@ -10,9 +11,7 @@ export default function Page() {
   const codeRequired = process.env.SIGN_UP_CODE_REQUIRED === "true";
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">
-        Ask for an invite code
-      </h1>
+      <AuthHeading title="Ask for an invite code" />
       {codeRequired ? (
         <RequestInviteForm />
       ) : (

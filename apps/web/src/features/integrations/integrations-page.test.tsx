@@ -6,7 +6,7 @@ import type {
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { ANALYST, problem } from "@/testing/events";
 import { OWNER, renderScreen } from "@/testing/render";
@@ -98,6 +98,14 @@ describe("IntegrationsPage", () => {
     const notice = await screen.findByRole("alert");
     expect(within(notice).getByText("whsec_shown-once")).toBeInTheDocument();
 
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+    await user.click(within(notice).getByRole("button", { name: "Copy" }));
+    expect(writeText).toHaveBeenCalledWith("whsec_shown-once");
+
     await user.click(screen.getByRole("button", { name: "I have saved it" }));
     expect(screen.queryByText("whsec_shown-once")).toBeNull();
   });
@@ -162,6 +170,72 @@ describe("IntegrationsPage", () => {
 
     await expect.poll(() => ifMatch).toBe('"3"');
     expect(body).toEqual({ active: false });
+  });
+
+  it("sends the description given with a new endpoint (tested before the UI rebuild restyled it)", async () => {
+    serve([]);
+    let sent: unknown;
+    server.use(
+      http.post("*/api/v1/webhook-endpoints", async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json(
+          { endpoint: ENDPOINT, secret: "whsec_shown-once" },
+          { status: 201 },
+        );
+      }),
+    );
+    renderScreen(<IntegrationsPage />, OWNER);
+    const user = userEvent.setup();
+
+    await user.type(
+      screen.getByLabelText("Receiver URL"),
+      "https://hooks.example.com/goliveboard",
+    );
+    await user.click(screen.getByLabelText(/An event goes live/));
+    await user.type(
+      screen.getByLabelText("Description (optional)"),
+      "Slack bridge",
+    );
+    await user.click(screen.getByRole("button", { name: "Add endpoint" }));
+
+    await vi.waitFor(() => {
+      expect(sent).toEqual(
+        expect.objectContaining({ description: "Slack bridge" }),
+      );
+    });
+  });
+
+  it("deletes an endpoint after asking, and keeps it when told to (tested before the UI rebuild restyled it)", async () => {
+    serve();
+    const deleted: string[] = [];
+    server.use(
+      http.delete("*/api/v1/webhook-endpoints/:id", ({ params }) => {
+        deleted.push(String(params.id));
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderScreen(<IntegrationsPage />, OWNER);
+    const user = userEvent.setup();
+    const item = await screen.findByRole("listitem", { name: ENDPOINT.url });
+
+    await user.click(within(item).getByRole("button", { name: "Delete" }));
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Keep it",
+      }),
+    );
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(deleted).toEqual([]);
+
+    await user.click(within(item).getByRole("button", { name: "Delete" }));
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Delete",
+      }),
+    );
+    await vi.waitFor(() => {
+      expect(deleted).toEqual([ENDPOINT.id]);
+    });
   });
 
   it("rotates the secret after asking, and shows the new one", async () => {

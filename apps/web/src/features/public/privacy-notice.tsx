@@ -1,3 +1,5 @@
+import { DISCLOSURE, DISCLOSURE_SUMMARY } from "@/components/form-actions";
+
 /**
  * The privacy notice shown before registering (FR-AD-6). Its version is
  * recorded with the registration.
@@ -7,11 +9,11 @@ export function PrivacyNotice({
   retentionDays,
 }: Readonly<{ version: string; retentionDays: number }>) {
   return (
-    <details className="rounded-lg border p-4 text-sm">
-      <summary className="cursor-pointer font-medium">
+    <details className={DISCLOSURE}>
+      <summary className={DISCLOSURE_SUMMARY}>
         Privacy notice (version {version})
       </summary>
-      <div className="mt-3 grid gap-2 text-muted-foreground">
+      <div className="grid gap-2 text-muted-foreground">
         <p>
           The organiser uses your name and email address to run this event: to
           confirm your registration, let you in, and, if you choose, remind you

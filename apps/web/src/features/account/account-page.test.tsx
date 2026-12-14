@@ -164,6 +164,13 @@ describe("AccountPage (FR-AUTH-6)", () => {
       expect(codes.querySelectorAll("li")).toHaveLength(10);
       expect(codes).toHaveTextContent("abcde-10000");
       expect(router.refresh).toHaveBeenCalled();
+      const writeText = vi.fn(() => Promise.resolve());
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: { writeText },
+      });
+      await user.click(screen.getByRole("button", { name: "Copy the codes" }));
+      expect(writeText).toHaveBeenCalledWith(CODES.join("\n"));
       await user.click(
         screen.getByRole("button", { name: "I have kept them" }),
       );

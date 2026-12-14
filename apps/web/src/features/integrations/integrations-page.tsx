@@ -5,6 +5,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { PageHeader } from "@/components/page-header";
+import { Panel } from "@/components/panel";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 
@@ -22,53 +24,43 @@ export function IntegrationsPage() {
   const [selected, setSelected] = useState<string | undefined>();
   if (me.activeWorkspace.role !== "OWNER") {
     return (
-      <div className="grid gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">Integrations</h1>
-        <p>Only the workspace&apos;s Owners manage webhooks.</p>
+      <div className="grid gap-6">
+        <PageHeader title="Integrations" />
+        <p className="rounded-lg border bg-card p-5">
+          Only the workspace&apos;s Owners manage webhooks.
+        </p>
       </div>
     );
   }
   return (
-    <div className="grid gap-10">
-      <section aria-labelledby="endpoints-heading" className="grid gap-4">
-        <h1
-          id="endpoints-heading"
-          className="text-2xl font-semibold tracking-tight"
-        >
-          Integrations
-        </h1>
-        <p className="text-muted-foreground">
-          GoLiveBoard sends a signed POST to each endpoint when what it
-          subscribes to happens, and retries for about two hours.
-        </p>
-        {secret === undefined ? null : (
-          <SecretNotice
-            secret={secret}
-            onDone={() => {
-              setSecret(undefined);
-            }}
-          />
-        )}
+    <div className="grid gap-6">
+      <PageHeader
+        title="Integrations"
+        description="GoLiveBoard sends a signed POST to each endpoint when what it subscribes to happens, and retries for about two hours."
+      />
+      {secret === undefined ? null : (
+        <SecretNotice
+          secret={secret}
+          onDone={() => {
+            setSecret(undefined);
+          }}
+        />
+      )}
+      <Panel title="Webhook endpoints" flush>
         <EndpointsList
           selected={selected}
           onSelect={setSelected}
           onSecret={setSecret}
         />
-      </section>
+      </Panel>
       {selected === undefined ? null : (
-        <section aria-labelledby="deliveries-heading" className="grid gap-4">
-          <h2 id="deliveries-heading" className="text-lg font-semibold">
-            Deliveries
-          </h2>
+        <Panel title="Deliveries" flush>
           <Deliveries endpointId={selected} />
-        </section>
+        </Panel>
       )}
-      <section aria-labelledby="add-heading" className="grid gap-4">
-        <h2 id="add-heading" className="text-lg font-semibold">
-          Add an endpoint
-        </h2>
+      <Panel title="Add an endpoint">
         <EndpointForm onCreated={setSecret} />
-      </section>
+      </Panel>
       <PersonalData />
     </div>
   );
@@ -96,14 +88,11 @@ function PersonalData() {
     onError: (error) => toast.error(errorMessage(error)),
   });
   return (
-    <section aria-labelledby="privacy-heading" className="grid gap-2">
-      <h2 id="privacy-heading" className="text-lg font-semibold">
-        Personal data
-      </h2>
-      <label className="flex items-start gap-2">
+    <Panel title="Personal data">
+      <label className="flex items-start gap-3 text-sm">
         <input
           type="checkbox"
-          className="mt-1"
+          className="mt-0.5 size-4 shrink-0 accent-primary"
           disabled={workspace.data === undefined || change.isPending}
           checked={workspace.data?.webhooksIncludePersonalData ?? false}
           onChange={(event) => {
@@ -113,12 +102,12 @@ function PersonalData() {
         <span>
           Include the attendee&apos;s name and email address in
           attendee.registered webhooks.
-          <span className="block text-sm text-muted-foreground">
+          <span className="mt-1 block text-xs text-muted-foreground">
             Off by default. Never sent for an attendee who has asked to be
             erased.
           </span>
         </span>
       </label>
-    </section>
+    </Panel>
   );
 }

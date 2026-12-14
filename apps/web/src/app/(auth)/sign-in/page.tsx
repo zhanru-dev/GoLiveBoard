@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { DemoSignIn } from "@/features/auth/demo-sign-in";
 import { SignInForm } from "@/features/auth/sign-in-form";
+import { AuthHeading } from "@/features/auth/auth-heading";
 
 export const metadata: Metadata = { title: "Sign in" };
 
@@ -12,12 +13,12 @@ export default function Page() {
   const demoMode = process.env.DEMO_MODE === "true";
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">Sign in</h1>
-      {demoMode ? <DemoSignIn /> : null}
+      <AuthHeading title="Sign in" lead="Sign in to your workspace." />
       {/* Suspense: the form reads the URL, which is only known in the browser. */}
       <Suspense>
         <SignInForm />
       </Suspense>
+      {demoMode ? <DemoSignIn /> : null}
     </>
   );
 }

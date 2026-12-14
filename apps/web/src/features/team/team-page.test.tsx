@@ -1,5 +1,5 @@
 import type { Invitation, Member } from "@goliveboard/contracts";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
@@ -49,6 +49,67 @@ describe("TeamPage", () => {
     expect(
       screen.getByRole("combobox", { name: "Role of Grace Hopper" }),
     ).toHaveTextContent("Analyst");
+  });
+
+  it("removes a member after asking, and keeps them when told to (tested before the UI rebuild restyled it)", async () => {
+    serveTeam();
+    const removed: string[] = [];
+    server.use(
+      http.delete("*/api/v1/workspace/members/:id", ({ params }) => {
+        removed.push(String(params.id));
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderScreen(<TeamPage />, OWNER);
+    const user = userEvent.setup();
+    const row = await screen.findByRole("row", { name: /Grace Hopper/ });
+
+    await user.click(within(row).getByRole("button", { name: "Remove" }));
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Cancel",
+      }),
+    );
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(removed).toEqual([]);
+
+    await user.click(within(row).getByRole("button", { name: "Remove" }));
+    await user.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Remove",
+      }),
+    );
+    await vi.waitFor(() => {
+      expect(removed).toEqual([members[1]?.membershipId]);
+    });
+  });
+
+  it("revokes a pending invitation", async () => {
+    const pending: Invitation = {
+      id: "0195f0a0-0000-7000-8000-0000000000c9",
+      email: "linus@example.com",
+      role: "ANALYST",
+      expiresAt: "2026-11-20T09:00:00.000Z",
+      createdAt: "2026-11-13T09:00:00.000Z",
+    };
+    serveTeam([pending]);
+    const revoked: string[] = [];
+    server.use(
+      http.delete("*/api/v1/workspace/invitations/:id", ({ params }) => {
+        revoked.push(String(params.id));
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderScreen(<TeamPage />, OWNER);
+    const user = userEvent.setup();
+    const row = await screen.findByRole("row", { name: /linus@example\.com/ });
+
+    await user.click(within(row).getByRole("button", { name: "Revoke" }));
+
+    await vi.waitFor(() => {
+      expect(revoked).toEqual([pending.id]);
+    });
+    expect(await screen.findByText("Invitation revoked")).toBeInTheDocument();
   });
 
   it("lets an Owner invite someone", async () => {

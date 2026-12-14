@@ -10,6 +10,7 @@ import { z } from "zod";
 
 import { FormAlert } from "@/components/form-alert";
 import { FormField } from "@/components/form-field";
+import { PanelEmpty } from "@/components/panel";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -106,7 +107,10 @@ export function InviteForm() {
                 field.onChange(role);
               }}
             >
-              <SelectTrigger id="invite-role">
+              <SelectTrigger
+                id="invite-role"
+                className="w-full rounded-[6px] bg-card data-[size=default]:h-[39px]"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -123,7 +127,7 @@ export function InviteForm() {
       <Button
         type="submit"
         disabled={isSubmitting}
-        className="sm:mt-[1.375rem]"
+        className="sm:mt-[1.625rem]"
       >
         Send invitation
       </Button>
@@ -154,22 +158,32 @@ export function PendingInvitations() {
   });
 
   if (invitations.isPending) {
-    return <p role="status">Loading invitations…</p>;
+    return (
+      <p role="status" className="px-5 py-4">
+        Loading invitations…
+      </p>
+    );
   }
   if (invitations.isError) {
-    return <p role="alert">Could not load the invitations.</p>;
+    return (
+      <p role="alert" className="px-5 py-4">
+        Could not load the invitations.
+      </p>
+    );
   }
   if (invitations.data.length === 0) {
-    return <p className="text-muted-foreground">No pending invitations.</p>;
+    return <PanelEmpty>No pending invitations.</PanelEmpty>;
   }
   return (
-    <Table>
+    <Table scrollLabel="Pending invitations">
       <TableHeader>
-        <TableRow>
+        <TableRow className="hover:bg-transparent">
           <TableHead>Email</TableHead>
           <TableHead>Role</TableHead>
           <TableHead>Expires</TableHead>
-          <TableHead className="sr-only">Actions</TableHead>
+          <TableHead>
+            <span className="sr-only">Actions</span>
+          </TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -182,7 +196,8 @@ export function PendingInvitations() {
             </TableCell>
             <TableCell className="text-right">
               <Button
-                variant="ghost"
+                variant="outline"
+                size="sm"
                 onClick={() => {
                   revoke.mutate(invitation.id);
                 }}

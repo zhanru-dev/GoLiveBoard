@@ -8,25 +8,21 @@ import type {
   PublicEventStatus,
 } from "@goliveboard/contracts";
 import { cn } from "cn";
+import { CircleHelp } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { timeInZone } from "@/lib/time";
+import { Logo } from "@/components/logo";
+import { formatInZone, timeInZone } from "@/lib/time";
 import { useFitToScreen } from "@/lib/use-fit-to-screen";
 import { useStreamPolicy } from "@/lib/navigation";
 
 import { MinuteChart } from "../charts/minute-chart";
-import { EventTabs } from "../events/event-tabs";
 import { remember } from "../onboarding/visits";
+import { DemoPill } from "../shell/app-shell";
+import { useOpenDemoGuide } from "../shell/demo-guide-control";
 import { useMe } from "../shell/me-context";
 import { EventStatusBadge, STATUS_LABELS } from "../events/event-status";
 import { LiveDesk } from "../launch-control/live-section";
@@ -83,77 +79,127 @@ function OpsRoom({ eventId }: Readonly<{ eventId: string }>) {
   const control = useLaunchControl(eventId);
   useStreamPolicy();
   const { workspaceId } = useMe().activeWorkspace;
+  const openGuide = useOpenDemoGuide();
   // For the getting-started checklist: this browser has seen an ops room.
   useEffect(() => {
     remember(workspaceId, "ops-room");
   }, [workspaceId]);
   return (
-    // The control room is dark (docs/design/ui-direction.md): `.ink` turns
-    // every component inside it dark.
-    <div className="ink grid gap-6 rounded-3xl bg-background p-5 text-foreground sm:p-8">
-      <header className="grid gap-2">
-        {room === undefined ? (
-          <Link
-            href={`/events/${eventId}`}
-            className="text-sm text-muted-foreground hover:underline"
-          >
-            ← Launch Control
-          </Link>
-        ) : (
-          <EventTabs event={room.event} current="ops-room" />
-        )}
-        <div className="flex flex-wrap items-center gap-3">
-          {room?.event.status === "LIVE" ? (
-            <span className="flex items-center gap-2 rounded-md bg-live px-2.5 py-1 text-xs font-bold tracking-widest text-live-foreground">
-              <span
-                aria-hidden="true"
-                className="size-2 rounded-full bg-live-foreground motion-safe:animate-pulse"
-              />
-              ON AIR
-            </span>
-          ) : null}
-          <h1 className="text-2xl font-semibold tracking-tight">
-            {room === undefined
-              ? "Operations room"
-              : `Operations room: ${room.event.title}`}
-          </h1>
+    // The control room is dark and the whole width (the design package's
+    // ops room): `.ink` turns every component inside it dark, and the room
+    // has its own bar instead of the shell's (app-shell.tsx, isRoom).
+    <div className="ink min-h-dvh bg-background text-foreground">
+      <header className="flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 border-b px-6 py-3 max-[560px]:px-3">
+        <Link
+          href="/events"
+          className="flex items-center gap-2 font-bold tracking-tight"
+        >
+          {/* Lighter than the room, so the mark's square shows. */}
+          <Logo className="size-7 bg-card ring-1 ring-border" />
+          <span className="max-[560px]:sr-only">GoLiveBoard</span>
+        </Link>
+        <span aria-hidden="true" className="text-muted-foreground">
+          /
+        </span>
+        <Link
+          href={`/events/${eventId}`}
+          className="text-[13px] text-primary underline-offset-4 hover:underline"
+        >
+          <span aria-hidden="true">← </span>Launch Control
+        </Link>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {openGuide === undefined ? null : (
+            <>
+              <DemoPill />
+              <Button variant="outline" size="sm" onClick={openGuide}>
+                <CircleHelp aria-hidden="true" />
+                Demo guide
+              </Button>
+            </>
+          )}
           {room === undefined ? null : (
-            <EventStatusBadge status={room.event.status} />
+            <Button asChild variant="outline" size="sm">
+              <a href={`/e/${room.event.slug}`} target="_blank" rel="noopener">
+                Public page
+                <span className="sr-only"> (opens in a new tab)</span>
+              </a>
+            </Button>
           )}
-          {room === undefined ? null : <LiveFor room={room} />}
-          <p
-            role="status"
-            aria-label="Connection"
-            className="ml-auto text-sm text-muted-foreground"
-          >
-            {CONNECTION_TEXT[connection]}
-          </p>
-          {/* The move the event needs now, as Launch Control's card offers it. */}
-          {control.event.data === undefined ? null : (
-            <MainMove control={control} event={control.event.data} />
-          )}
+          <Button asChild variant="outline" size="sm">
+            <Link href="/events">Exit room</Link>
+          </Button>
+        </div>
+      </header>
+      <div className="mx-auto grid w-full max-w-[1500px] gap-4 px-6 py-6 max-[560px]:px-3">
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+          <div className="grid min-w-0 gap-1">
+            <h1
+              className="type-h1 break-words"
+              // Its name says which room, as before the redesign; the line
+              // under it says so on screen.
+              aria-label={
+                room === undefined
+                  ? undefined
+                  : `Operations room: ${room.event.title}`
+              }
+            >
+              {room === undefined ? "Operations room" : room.event.title}
+            </h1>
+            {room === undefined ? null : (
+              <p className="text-muted-foreground">
+                Operations room ·{" "}
+                {formatInZone(room.event.startsAt, room.event.timeZone)}
+              </p>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {room === undefined ? null : (
+              <EventStatusBadge status={room.event.status} />
+            )}
+            {room?.event.status === "LIVE" ? (
+              <span className="flex items-center gap-2 rounded-[5px] bg-live px-2 py-[3px] text-[11px] font-bold tracking-widest text-live-foreground">
+                <span
+                  aria-hidden="true"
+                  className="size-1.5 rounded-full bg-live-foreground motion-safe:animate-pulse"
+                />
+                ON AIR
+              </span>
+            ) : null}
+            {room === undefined ? null : <LiveFor room={room} />}
+            <p
+              role="status"
+              aria-label="Connection"
+              className="text-sm text-muted-foreground"
+            >
+              {CONNECTION_TEXT[connection]}
+            </p>
+            {/* The move the event needs now, as Launch Control's card offers it. */}
+            {control.event.data === undefined ? null : (
+              <MainMove control={control} event={control.event.data} />
+            )}
+          </div>
         </div>
         {control.event.data !== undefined &&
         (room?.event.status === "READY" || room?.event.status === "LIVE") ? (
           <ShareWithAttendees control={control} event={control.event.data} />
         ) : null}
-      </header>
-      {connection === "LOST" ? (
-        <Alert variant="destructive">
-          <AlertTitle>The live updates stopped</AlertTitle>
-          <AlertDescription>
-            <p>
-              You may have been signed out, or no longer have access to this
-              event.
-            </p>
-            <Button variant="outline" onClick={retry} className="mt-2 w-fit">
-              Try again
-            </Button>
-          </AlertDescription>
-        </Alert>
-      ) : null}
-      {room !== undefined ? <Room room={room} control={control} /> : null}
-      {room === undefined && connection !== "LOST" ? <p>Loading…</p> : null}
+        {connection === "LOST" ? (
+          <Alert variant="destructive">
+            <AlertTitle>The live updates stopped</AlertTitle>
+            <AlertDescription>
+              <p>
+                You may have been signed out, or no longer have access to this
+                event.
+              </p>
+              <Button variant="outline" onClick={retry} className="mt-2 w-fit">
+                Try again
+              </Button>
+            </AlertDescription>
+          </Alert>
+        ) : null}
+        {room !== undefined ? <Room room={room} control={control} /> : null}
+        {room === undefined && connection !== "LOST" ? <p>Loading…</p> : null}
+      </div>
     </div>
   );
 }
@@ -171,163 +217,204 @@ function Room({
   const event = control.event.data;
   const panel = useRef<HTMLElement>(null);
   const panelHeight = useFitToScreen(panel);
+  const expected = room.event.expectedAttendance;
   return (
-    <>
-      {/* On a wide screen the picture and the figures are on the left and
-          chat, questions and polls beside them; on a phone the panel comes
-          right after the picture, before the figures (the owner's
-          walkthrough, December 2026). */}
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,53fr)_minmax(0,47fr)] lg:grid-rows-[auto_1fr]">
-        <div className="grid min-w-0 gap-6 lg:col-start-1 lg:row-start-1">
-          {/* With none open, only screen readers hear "None"; one that
-              opens shows above the picture, and is announced at once. */}
-          <section
-            aria-labelledby="incidents-heading"
-            className={cn(
-              "grid gap-2",
-              room.incidents.length === 0 && "sr-only",
-            )}
-          >
-            <h2 id="incidents-heading" className="text-lg font-semibold">
-              Open incidents
-            </h2>
-            {/* Incidents are announced at once (docs/05, accessibility). */}
-            <div aria-live="assertive" aria-atomic="true">
-              {room.incidents.length === 0 ? (
-                <p className="text-muted-foreground">None.</p>
-              ) : (
-                <ul className="grid gap-2">
-                  {room.incidents.map((incident) => (
-                    <li key={incident.id}>
-                      <Alert variant="destructive">
-                        <AlertTitle>
-                          Stream down since{" "}
-                          {timeInZone(incident.openedAt, zone)}
-                        </AlertTitle>
-                      </Alert>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </section>
-          <ErrorBoundary what="the picture">
-            <Preview
-              room={room}
-              control={control}
-              streamUrl={event?.streamUrl ?? null}
-              backupStreamUrl={event?.backupStreamUrl ?? null}
-            />
-          </ErrorBoundary>
-        </div>
-        <aside
-          ref={panel}
-          // On a wide screen, from where it starts to the screen's bottom,
-          // so the message box is always on screen.
-          style={
-            panelHeight === undefined ? undefined : { height: panelHeight }
-          }
-          aria-label="Chat, questions and polls"
-          className="flex h-[min(36rem,80dvh)] min-w-0 flex-col gap-3 self-start rounded-2xl border p-4 lg:sticky lg:top-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:h-[calc(100dvh-2rem)]"
+    // On a wide screen the figures run across the top, the picture is on
+    // the left and chat, questions and polls beside it (the design
+    // package's room). On a phone the picture comes first, then the panel,
+    // then the figures (the owner's walkthrough, December 2026): that is
+    // the order of the page, and the wide layout only places the figures.
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <div className="grid min-w-0 gap-4 lg:col-start-1 lg:row-start-2">
+        {/* With none open, only screen readers hear "None"; one that
+            opens shows above the picture, and is announced at once. */}
+        <section
+          aria-labelledby="incidents-heading"
+          className={cn("grid gap-2", room.incidents.length === 0 && "sr-only")}
         >
-          {event === undefined ? (
-            <p role="status">Loading chat and questions…</p>
-          ) : (
-            <ErrorBoundary what="chat and questions">
-              <LiveDesk control={control} event={event} />
-            </ErrorBoundary>
-          )}
-        </aside>
-        <div className="grid min-w-0 gap-6 lg:col-start-1 lg:row-start-2">
-          <ErrorBoundary what="the figures">
-            <section aria-label="Figures" className="grid gap-3 sm:grid-cols-2">
-              <Tile title="Stream">
-                <StreamState status={room.stream} zone={zone} />
-              </Tile>
-              {room.backupStream === null ? null : (
-                <Tile title="Backup stream">
-                  <StreamState status={room.backupStream} zone={zone} />
-                </Tile>
-              )}
-              <Tile title="Watching now">
-                <p className="figures text-3xl font-semibold">
-                  {room.audience.current}
-                </p>
-                {room.event.expectedAttendance === null ? null : (
-                  <p className="text-sm text-muted-foreground">
-                    {ofExpected(
-                      room.audience.current,
-                      room.event.expectedAttendance,
-                    )}
-                  </p>
-                )}
-                <p className="text-sm text-muted-foreground">
-                  <span>Peak {room.audience.peak}</span> ·{" "}
-                  <span>{room.audience.registered} registered</span>
-                </p>
-              </Tile>
-              <Tile title="Chat">
-                <p className="figures text-3xl font-semibold">
-                  {room.rates.messagesPerMinute}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  messages a minute
-                </p>
-              </Tile>
-              <Tile title="Questions">
-                <p className="figures text-3xl font-semibold">
-                  {room.rates.questionsPerMinute}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  questions a minute
-                </p>
-              </Tile>
-            </section>
-          </ErrorBoundary>
-          <ErrorBoundary what="the audience chart">
-            <section aria-labelledby="audience-heading" className="grid gap-2">
-              <h2 id="audience-heading" className="text-lg font-semibold">
-                Audience
-              </h2>
-              <MinuteChart
-                label="Viewers per minute"
-                unit={{ one: "viewer", other: "viewers" }}
-                timeZone={zone}
-                points={room.audience.series.map(({ minute, viewers }) => ({
-                  minute,
-                  value: viewers,
-                }))}
-              />
-            </section>
-          </ErrorBoundary>
-          <ErrorBoundary what="the timeline">
-            <section aria-labelledby="timeline-heading" className="grid gap-2">
-              <h2 id="timeline-heading" className="text-lg font-semibold">
-                Timeline
-              </h2>
-              {room.timeline.length === 0 ? (
-                <p className="text-muted-foreground">Nothing yet.</p>
-              ) : (
-                <ol className="grid gap-1">
-                  {room.timeline.map((moment, index) => (
-                    // The timeline only grows at its end.
-                    <li key={index}>
-                      <time
-                        dateTime={moment.at}
-                        className="figures mr-2 text-muted-foreground"
-                      >
-                        {timeInZone(moment.at, zone)}
-                      </time>{" "}
-                      {describe(moment)}
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </section>
-          </ErrorBoundary>
-        </div>
+          <h2 id="incidents-heading" className="type-h3">
+            Open incidents
+          </h2>
+          {/* Incidents are announced at once (docs/05, accessibility). */}
+          <div aria-live="assertive" aria-atomic="true">
+            {room.incidents.length === 0 ? (
+              <p className="text-muted-foreground">None.</p>
+            ) : (
+              <ul className="grid gap-2">
+                {room.incidents.map((incident) => (
+                  <li key={incident.id}>
+                    <Alert variant="destructive">
+                      <AlertTitle>
+                        Stream down since {timeInZone(incident.openedAt, zone)}
+                      </AlertTitle>
+                    </Alert>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
+        <ErrorBoundary what="the picture">
+          <Preview
+            room={room}
+            control={control}
+            streamUrl={event?.streamUrl ?? null}
+            backupStreamUrl={event?.backupStreamUrl ?? null}
+          />
+        </ErrorBoundary>
       </div>
-    </>
+      <aside
+        ref={panel}
+        // On a wide screen, from where it starts to the screen's bottom,
+        // so the message box is always on screen.
+        style={panelHeight === undefined ? undefined : { height: panelHeight }}
+        aria-label="Chat, questions and polls"
+        className="flex h-[min(36rem,80dvh)] min-w-0 flex-col gap-3 self-start rounded-lg border bg-card p-4 lg:sticky lg:top-4 lg:col-start-2 lg:row-span-2 lg:row-start-2 lg:h-[calc(100dvh-2rem)]"
+      >
+        {event === undefined ? (
+          <p role="status">Loading chat and questions…</p>
+        ) : (
+          <ErrorBoundary what="chat and questions">
+            <LiveDesk control={control} event={event} />
+          </ErrorBoundary>
+        )}
+      </aside>
+      <ErrorBoundary what="the figures">
+        <section
+          aria-label="Figures"
+          className="grid min-w-0 grid-cols-2 gap-3 lg:col-span-2 lg:row-start-1 lg:grid-cols-4"
+        >
+          <Tile title="Watching now" value={room.audience.current}>
+            {expected === null
+              ? "Current concurrent viewers"
+              : ofExpected(room.audience.current, expected)}
+          </Tile>
+          <Tile title="Peak concurrent" value={room.audience.peak}>
+            {room.audience.registered} registered
+          </Tile>
+          <Tile title="Expected attendance" value={expected ?? "—"}>
+            {expected === null ? "Not set" : "Set in Launch Control"}
+          </Tile>
+          <Tile title="Open incidents" value={room.incidents.length}>
+            {/* The time is in the incident's alert, above the picture. */}
+            {room.incidents.length === 0 ? "None open" : "Stream down"}
+          </Tile>
+        </section>
+      </ErrorBoundary>
+      <div className="grid min-w-0 gap-4 lg:col-start-1 lg:row-start-3">
+        <ErrorBoundary what="the stream and activity">
+          <section
+            aria-label="Stream and activity"
+            className="grid gap-4 sm:grid-cols-2"
+          >
+            <Panel title="Stream & connection">
+              <div className="grid gap-3">
+                <div className="grid gap-1">
+                  <p className="text-[13px] text-muted-foreground">Stream</p>
+                  <StreamState status={room.stream} zone={zone} />
+                </div>
+                {room.backupStream === null ? null : (
+                  <div className="grid gap-1 border-t pt-3">
+                    <p className="text-[13px] text-muted-foreground">
+                      Backup stream
+                    </p>
+                    <StreamState status={room.backupStream} zone={zone} />
+                  </div>
+                )}
+              </div>
+            </Panel>
+            <Panel title="Audience activity">
+              <dl className="grid grid-cols-2 gap-3">
+                <div>
+                  <dt className="text-[13px] text-muted-foreground">Chat</dt>
+                  <dd>
+                    <span className="figures text-[1.375rem] font-bold">
+                      {room.rates.messagesPerMinute}
+                    </span>{" "}
+                    <span className="text-xs text-muted-foreground">
+                      messages a minute
+                    </span>
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[13px] text-muted-foreground">
+                    Questions
+                  </dt>
+                  <dd>
+                    <span className="figures text-[1.375rem] font-bold">
+                      {room.rates.questionsPerMinute}
+                    </span>{" "}
+                    <span className="text-xs text-muted-foreground">
+                      questions a minute
+                    </span>
+                  </dd>
+                </div>
+              </dl>
+            </Panel>
+          </section>
+        </ErrorBoundary>
+        <ErrorBoundary what="the audience chart">
+          <section
+            aria-labelledby="audience-heading"
+            className="grid gap-2 rounded-lg border bg-card p-5"
+          >
+            <h2 id="audience-heading" className="type-h3">
+              Audience
+            </h2>
+            <MinuteChart
+              label="Viewers per minute"
+              unit={{ one: "viewer", other: "viewers" }}
+              timeZone={zone}
+              points={room.audience.series.map(({ minute, viewers }) => ({
+                minute,
+                value: viewers,
+              }))}
+            />
+          </section>
+        </ErrorBoundary>
+        <ErrorBoundary what="the timeline">
+          <section
+            aria-labelledby="timeline-heading"
+            className="grid gap-2 rounded-lg border bg-card p-5"
+          >
+            <h2 id="timeline-heading" className="type-h3">
+              Timeline
+            </h2>
+            {room.timeline.length === 0 ? (
+              <p className="text-muted-foreground">Nothing yet.</p>
+            ) : (
+              <ol className="grid divide-y">
+                {room.timeline.map((moment, index) => (
+                  // The timeline only grows at its end.
+                  <li key={index} className="py-2 first:pt-0">
+                    <time
+                      dateTime={moment.at}
+                      className="figures mr-2 text-muted-foreground"
+                    >
+                      {timeInZone(moment.at, zone)}
+                    </time>{" "}
+                    {describe(moment)}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+        </ErrorBoundary>
+      </div>
+    </div>
+  );
+}
+
+/** A card of the room's: a title, then what it holds. */
+function Panel({
+  title,
+  children,
+}: Readonly<{ title: string; children: React.ReactNode }>) {
+  return (
+    <section className="grid content-start gap-3 rounded-lg border bg-card p-5">
+      <h2 className="type-h3">{title}</h2>
+      {children}
+    </section>
   );
 }
 
@@ -363,25 +450,21 @@ function Preview({
   const watched = room.event.onBackup ? backupStreamUrl : streamUrl;
   const testStream = useShowsTestStream({ streamUrl });
   return (
-    <section aria-labelledby="picture-heading" className="grid gap-2">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="picture-heading" className="text-lg font-semibold">
+    // The design package's preview: a panel with its heading, the picture,
+    // and under it the controls of what attendees see. Ending the event is
+    // the room's main move, in its header, apart from these (decision 6).
+    <section
+      aria-labelledby="picture-heading"
+      className="grid min-w-0 overflow-hidden rounded-lg border bg-card"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b px-5 py-4 max-[560px]:px-4">
+        <h2 id="picture-heading" className="type-h3">
           What attendees see
         </h2>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Muted, a few seconds behind the stream
         </p>
       </div>
-      {live ? (
-        <HoldSwitch
-          control={control}
-          eventId={room.event.id}
-          onHold={room.event.onHold}
-        />
-      ) : null}
-      {live && backupStreamUrl !== null ? (
-        <BackupSwitch control={control} room={room} />
-      ) : null}
       <Player
         status={PUBLIC_STATUS[room.event.status]}
         onHold={live && room.event.onHold}
@@ -390,8 +473,20 @@ function Preview({
         slate={null}
         title={room.event.title}
       />
+      {live ? (
+        <div className="grid gap-3 border-t px-4 py-3">
+          <HoldSwitch
+            control={control}
+            eventId={room.event.id}
+            onHold={room.event.onHold}
+          />
+          {backupStreamUrl === null ? null : (
+            <BackupSwitch control={control} room={room} />
+          )}
+        </div>
+      ) : null}
       {testStream ? (
-        <p className="rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning">
+        <p className="border-t bg-warning-soft px-4 py-2 text-sm text-warning">
           <strong className="font-medium">Test stream.</strong>{" "}
           {TEST_STREAM_IN_USE}
         </p>
@@ -507,16 +602,19 @@ function StreamState({
 
 function Tile({
   title,
+  value,
   children,
-}: Readonly<{ title: string; children: React.ReactNode }>) {
+}: Readonly<{
+  title: string;
+  value: number | string;
+  children: React.ReactNode;
+}>) {
   return (
-    <Card>
-      <CardHeader>
-        <CardDescription>{title}</CardDescription>
-        <CardTitle className="sr-only">{title}</CardTitle>
-      </CardHeader>
-      <CardContent>{children}</CardContent>
-    </Card>
+    <div className="grid min-w-0 content-start gap-1 rounded-lg border bg-card px-4 py-3.5">
+      <p className="text-[13px] text-muted-foreground">{title}</p>
+      <p className="figures text-[1.375rem] leading-tight font-bold">{value}</p>
+      <p className="text-xs text-muted-foreground">{children}</p>
+    </div>
   );
 }
 

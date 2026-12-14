@@ -178,7 +178,9 @@ function AttendeeList({
                 <TableHead>Status</TableHead>
                 <TableHead>Registered</TableHead>
                 {isManager ? (
-                  <TableHead className="sr-only">Actions</TableHead>
+                  <TableHead>
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
                 ) : null}
               </TableRow>
             </TableHeader>
@@ -302,7 +304,7 @@ function Invitations({
 
   return (
     <div className="grid gap-3">
-      <h3 className="font-medium">Invitations</h3>
+      <h3 className="type-h3">Invitations</h3>
       <p className="text-sm text-muted-foreground">
         For an invitation-only event: only invited addresses can register.
         Revoking an invitation also revokes whoever registered with it.

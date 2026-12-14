@@ -87,29 +87,42 @@ test("the operations room puts chat, questions and polls beside what attendees s
     [1920, 1080],
   ] as const) {
     await page.setViewportSize({ width, height });
+    // Both bounds in one poll: the desk fits itself to the screen after a
+    // resize, so a box measured on the way there can pass the first bound
+    // alone (it failed that way once on CI, 14 December).
     await expect
-      .poll(() =>
-        desk.evaluate((element) => element.getBoundingClientRect().bottom),
-      )
-      .toBeLessThanOrEqual(height - 15);
-    expect(
-      await desk.evaluate((element) => element.getBoundingClientRect().bottom),
-    ).toBeGreaterThan(height - 20);
+      .poll(async () => {
+        const bottom = await desk.evaluate(
+          (element) => element.getBoundingClientRect().bottom,
+        );
+        return bottom > height - 20 && bottom <= height - 15
+          ? "fits"
+          : `bottom at ${String(bottom)}`;
+      })
+      .toBe("fits");
   }
 
-  // On a phone, right after the picture and before the figures.
+  // On a phone, right after the picture and before the figures. Measured
+  // once the new width is laid out: right after the resize the boxes can
+  // still be the desktop's (it failed once that way on CI, 14 December).
   await page.setViewportSize({ width: 390, height: 844 });
   const figures = page.getByRole("region", { name: "Figures" });
-  const [top, middle, bottom] = await Promise.all([
-    picture.boundingBox(),
-    desk.boundingBox(),
-    figures.boundingBox(),
-  ]);
-  if (top === null || middle === null || bottom === null) {
-    throw new Error("The picture, the desk and the figures are on the page.");
-  }
-  expect(middle.y).toBeGreaterThanOrEqual(top.y + top.height);
-  expect(bottom.y).toBeGreaterThanOrEqual(middle.y + middle.height);
+  await expect
+    .poll(async () => {
+      const [top, middle, bottom] = await Promise.all([
+        picture.boundingBox(),
+        desk.boundingBox(),
+        figures.boundingBox(),
+      ]);
+      if (top === null || middle === null || bottom === null) {
+        return "missing";
+      }
+      return middle.y >= top.y + top.height &&
+        bottom.y >= middle.y + middle.height
+        ? "in order"
+        : "out of order";
+    })
+    .toBe("in order");
 
   // Moderated from there.
   await desk.getByRole("tab", { name: /^Q&A/ }).click();

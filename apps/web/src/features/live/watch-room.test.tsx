@@ -519,8 +519,9 @@ describe("WatchRoom (FR-RN-1)", () => {
     expect(picture.compareDocumentPosition(panel)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
-    // The page asks for the room beside the picture.
-    expect(panel.closest("[data-wide]")).not.toBeNull();
+    // The page is a room of its own, the whole width (the design package's
+    // watch page): the public layout steps aside for it.
+    expect(panel.closest("[data-room]")).not.toBeNull();
 
     await user.click(await within(tabs).findByRole("tab", { name: "Q&A 1" }));
 

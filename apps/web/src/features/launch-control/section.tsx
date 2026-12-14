@@ -26,17 +26,18 @@ export function Section({
     <section
       id={id}
       aria-labelledby={`${id}-heading`}
-      className="grid scroll-mt-6 gap-4 rounded-2xl border bg-card p-5 sm:p-6"
+      // In the editor's panel, which is the card: no box of its own.
+      className="grid min-w-0 scroll-mt-6 gap-5"
     >
-      <div className="grid gap-1">
+      <div className="grid gap-1.5">
         <div className="flex flex-wrap items-center">
-          <h2 id={`${id}-heading`} className="text-lg font-semibold">
+          <h2 id={`${id}-heading`} className="type-h2">
             {title}
           </h2>
           {term === undefined ? null : <Term term={term} label={title} />}
         </div>
         {description === undefined ? null : (
-          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+          <p className="max-w-prose leading-relaxed text-muted-foreground">
             {description}
           </p>
         )}

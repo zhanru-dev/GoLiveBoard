@@ -16,6 +16,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -88,30 +89,50 @@ export function MembersTable() {
   });
 
   if (members.isPending) {
-    return <p role="status">Loading members…</p>;
+    return (
+      <p role="status" className="px-5 py-4">
+        Loading members…
+      </p>
+    );
   }
   if (members.isError) {
     return (
-      <p role="alert">
+      <p role="alert" className="px-5 py-4">
         Could not load the members. {errorMessage(members.error)}
       </p>
     );
   }
   return (
-    <Table>
+    <Table scrollLabel="Members">
       <TableHeader>
-        <TableRow>
+        <TableRow className="hover:bg-transparent">
           <TableHead>Name</TableHead>
           <TableHead>Email</TableHead>
           <TableHead>Role</TableHead>
-          {isOwner ? <TableHead className="sr-only">Actions</TableHead> : null}
+          {isOwner ? (
+            <TableHead>
+              <span className="sr-only">Actions</span>
+            </TableHead>
+          ) : null}
         </TableRow>
       </TableHeader>
       <TableBody>
         {members.data.map((member) => (
           <TableRow key={member.membershipId}>
-            <TableCell>{member.name}</TableCell>
-            <TableCell>{member.email}</TableCell>
+            <TableCell>
+              <span className="flex items-center gap-2.5 font-[650]">
+                <span
+                  aria-hidden="true"
+                  className="flex size-8 shrink-0 items-center justify-center rounded-[6px] bg-secondary text-xs font-bold text-secondary-foreground"
+                >
+                  {initials(member.name)}
+                </span>
+                {member.name}
+              </span>
+            </TableCell>
+            <TableCell className="text-muted-foreground">
+              {member.email}
+            </TableCell>
             <TableCell>
               {isOwner ? (
                 <Select
@@ -138,14 +159,16 @@ export function MembersTable() {
                   </SelectContent>
                 </Select>
               ) : (
-                ROLE_LABELS[member.role]
+                <Badge variant="outline">{ROLE_LABELS[member.role]}</Badge>
               )}
             </TableCell>
             {isOwner ? (
               <TableCell className="text-right">
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
-                    <Button variant="ghost">Remove</Button>
+                    <Button variant="destructive" size="sm">
+                      Remove
+                    </Button>
                   </AlertDialogTrigger>
                   <AlertDialogContent>
                     <AlertDialogHeader>
@@ -174,4 +197,14 @@ export function MembersTable() {
       </TableBody>
     </Table>
   );
+}
+
+/** "AL" for "Ada Lovelace": the first letters of the first two words. */
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter((word) => word !== "")
+    .slice(0, 2)
+    .map((word) => word.charAt(0).toUpperCase())
+    .join("");
 }

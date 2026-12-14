@@ -8,6 +8,11 @@ import { z } from "zod";
 
 import { FormAlert } from "@/components/form-alert";
 import { FormField } from "@/components/form-field";
+import {
+  DISCLOSURE,
+  DISCLOSURE_SUMMARY,
+  FormActions,
+} from "@/components/form-actions";
 import { Button } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
@@ -239,17 +244,7 @@ function StreamUrlForm({
           : a sample video, to see the checks and the watch page work.
         </p>
       ) : null}
-      <div className="flex gap-2">
-        {demoStreamUrl === null ? null : (
-          <Button
-            type="submit"
-            disabled={save.isPending || check.isPending || checking}
-          >
-            {demoStreamUrl === undefined
-              ? "Save and check link"
-              : "Check the sample video"}
-          </Button>
-        )}
+      <FormActions>
         {event.streamUrl === null ? null : (
           <Button
             type="button"
@@ -262,7 +257,17 @@ function StreamUrlForm({
             {checking ? "Checking…" : "Check now"}
           </Button>
         )}
-      </div>
+        {demoStreamUrl === null ? null : (
+          <Button
+            type="submit"
+            disabled={save.isPending || check.isPending || checking}
+          >
+            {demoStreamUrl === undefined
+              ? "Save and check link"
+              : "Check the sample video"}
+          </Button>
+        )}
+      </FormActions>
     </form>
   );
 }
@@ -278,8 +283,8 @@ function StreamLinkHelp({ title }: Readonly<{ title: string }>) {
     }
   }
   return (
-    <details className="text-sm">
-      <summary className="w-fit cursor-pointer py-3 font-medium text-primary">
+    <details className={DISCLOSURE}>
+      <summary className={DISCLOSURE_SUMMARY}>
         Where do I get this link?
       </summary>
       <p>
@@ -358,7 +363,7 @@ export function RecentChecks({
           {formatInZone(open[0]?.openedAt ?? "", event.timeZone)}
         </p>
       ) : null}
-      <h3 className="font-medium">Recent checks</h3>
+      <h3 className="type-h3">Recent checks</h3>
       {checks.isSuccess && checks.data.items.length === 0 ? (
         <p className="text-muted-foreground">Not checked yet.</p>
       ) : null}

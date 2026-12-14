@@ -5,6 +5,7 @@ import { type SyntheticEvent, useId, useState } from "react";
 import { postPublic } from "@/lib/public-api";
 
 import { PUBLIC, remember } from "../onboarding/visits";
+import { FormActions } from "@/components/form-actions";
 import { PublicButton, PublicField, PublicNotice } from "./public-ui";
 
 type Fields = "name" | "email" | "consent";
@@ -147,7 +148,7 @@ export function RegistrationForm({
           <input
             type="checkbox"
             name="consent"
-            className="mt-1"
+            className="mt-0.5 size-4 shrink-0 accent-primary"
             aria-invalid={errors.consent !== undefined}
             aria-describedby={
               errors.consent === undefined ? undefined : consentErrorId
@@ -166,13 +167,18 @@ export function RegistrationForm({
           type="checkbox"
           name="remindersOptIn"
           defaultChecked
-          className="mt-1"
+          className="mt-0.5 size-4 shrink-0 accent-primary"
         />
         Remind me a day and an hour before it starts.
       </label>
-      <PublicButton type="submit" disabled={busy}>
-        Register
-      </PublicButton>
+      <p className="text-xs text-muted-foreground">
+        Your email confirmation is needed before you can join.
+      </p>
+      <FormActions>
+        <PublicButton type="submit" disabled={busy}>
+          Register
+        </PublicButton>
+      </FormActions>
     </form>
   );
 }

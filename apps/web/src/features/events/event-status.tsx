@@ -17,17 +17,19 @@ export const STATUS_LABELS: Readonly<Record<EventStatus, string>> = {
 export const STATUSES = Object.keys(STATUS_LABELS) as EventStatus[];
 
 /**
- * Status colours (docs/design/ui-direction.md): amber while being prepared,
- * green when ready, broadcast red only while live, grey otherwise.
+ * Status colours (docs/design/ui-rebuild: the status pill): amber while
+ * being prepared, green when ready or done, red while live or cancelled,
+ * neutral otherwise. The word is always there: colour is never the only
+ * signal.
  */
 export const STATUS_STYLES: Readonly<Record<EventStatus, string>> = {
-  DRAFT: "border-border bg-background text-muted-foreground",
+  DRAFT: "border-border bg-canvas text-foreground",
   CONFIGURING: "border-transparent bg-warning-soft text-warning",
   READY: "border-transparent bg-success-soft text-success",
-  LIVE: "border-transparent bg-live text-live-foreground",
-  COMPLETED: "border-transparent bg-secondary text-secondary-foreground",
-  ARCHIVED: "border-border bg-background text-subtle-foreground",
-  CANCELLED: "border-border bg-background text-subtle-foreground",
+  LIVE: "border-transparent bg-danger-soft text-danger",
+  COMPLETED: "border-transparent bg-success-soft text-success",
+  ARCHIVED: "border-border bg-canvas text-muted-foreground",
+  CANCELLED: "border-transparent bg-danger-soft text-danger",
 };
 
 /** The status as text in a badge: colour is never the only signal. */
@@ -35,16 +37,14 @@ export function EventStatusBadge({
   status,
 }: Readonly<{ status: EventStatus }>) {
   return (
-    <Badge
-      variant="outline"
-      className={cn("gap-1.5 font-semibold", STATUS_STYLES[status])}
-    >
-      {status === "LIVE" ? (
-        <span
-          aria-hidden="true"
-          className="size-1.5 rounded-full bg-live-foreground motion-safe:animate-pulse"
-        />
-      ) : null}
+    <Badge variant="outline" className={STATUS_STYLES[status]}>
+      <span
+        aria-hidden="true"
+        className={cn(
+          "size-1.5 rounded-full bg-current",
+          status === "LIVE" && "motion-safe:animate-pulse",
+        )}
+      />
       {STATUS_LABELS[status]}
     </Badge>
   );

@@ -2,9 +2,11 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { EventOwner } from "@goliveboard/contracts";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 
+import { FormActions } from "@/components/form-actions";
 import { FormAlert } from "@/components/form-alert";
 import { FormField } from "@/components/form-field";
 import { FormTextarea } from "@/components/form-textarea";
@@ -33,6 +35,8 @@ interface EventFormProps {
    * there: its first field takes the focus (All settings, `data-focus-first`).
    */
   readonly timesId?: string;
+  /** Where Cancel leads, if the form offers it. */
+  readonly cancelHref?: string;
 }
 
 /** The event's details, used to create an event and to edit one. */
@@ -43,6 +47,7 @@ export function EventForm({
   owners,
   disabled = false,
   timesId,
+  cancelHref,
 }: EventFormProps) {
   const zones = useMemo(() => timeZones(), []);
   const [formError, setFormError] = useState("");
@@ -172,13 +177,16 @@ export function EventForm({
             ))}
           </NativeSelect>
         )}
-        <Button
-          type="submit"
-          disabled={isSubmitting}
-          className="justify-self-start"
-        >
-          {submitLabel}
-        </Button>
+        <FormActions>
+          {cancelHref === undefined ? null : (
+            <Button asChild variant="outline">
+              <Link href={cancelHref}>Cancel</Link>
+            </Button>
+          )}
+          <Button type="submit" disabled={isSubmitting}>
+            {submitLabel}
+          </Button>
+        </FormActions>
       </fieldset>
     </form>
   );

@@ -16,6 +16,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { PanelEmpty } from "@/components/panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
@@ -84,35 +85,54 @@ export function EndpointsList({
   });
 
   if (endpoints.isPending) {
-    return <p>Loading…</p>;
+    return <p className="px-5 py-4">Loading…</p>;
   }
   if (endpoints.isError) {
-    return <p role="alert">{errorMessage(endpoints.error)}</p>;
+    return (
+      <p role="alert" className="px-5 py-4">
+        {errorMessage(endpoints.error)}
+      </p>
+    );
   }
   if (endpoints.data.length === 0) {
-    return <p className="text-muted-foreground">No endpoints yet.</p>;
+    return <PanelEmpty>No endpoints yet.</PanelEmpty>;
   }
   return (
-    <ul className="grid gap-3">
+    <ul className="grid">
       {endpoints.data.map((endpoint) => (
         <li
           key={endpoint.id}
           aria-label={endpoint.url}
-          className="grid gap-2 rounded-lg border p-4"
+          className="grid gap-3 border-b px-5 py-4 last:border-0 max-[560px]:px-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-6"
         >
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-sm break-all">{endpoint.url}</span>
-            <Badge variant={endpoint.active ? "secondary" : "outline"}>
-              {endpoint.active ? "Active" : "Paused"}
-            </Badge>
+          <div className="grid min-w-0 gap-1.5">
+            {endpoint.description === "" ? null : (
+              <p className="font-[650]">{endpoint.description}</p>
+            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[13px] break-all">
+                {endpoint.url}
+              </span>
+              <Badge
+                variant="outline"
+                className={
+                  endpoint.active
+                    ? "border-transparent bg-success-soft text-success"
+                    : "bg-canvas text-muted-foreground"
+                }
+              >
+                <span
+                  aria-hidden="true"
+                  className="size-1.5 rounded-full bg-current"
+                />
+                {endpoint.active ? "Active" : "Paused"}
+              </Badge>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {endpoint.eventTypes.join(", ")}
+            </p>
           </div>
-          {endpoint.description === "" ? null : (
-            <p className="text-sm">{endpoint.description}</p>
-          )}
-          <p className="text-sm text-muted-foreground">
-            {endpoint.eventTypes.join(", ")}
-          </p>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 lg:justify-end">
             <Button
               variant="outline"
               size="sm"
@@ -142,6 +162,7 @@ export function EndpointsList({
               }}
             />
             <Confirm
+              destructive
               label="Delete"
               title="Delete this endpoint?"
               description="Its deliveries are deleted with it. This cannot be undone."
@@ -157,11 +178,14 @@ export function EndpointsList({
 }
 
 function Confirm({
+  destructive = false,
   label,
   title,
   description,
   onConfirm,
 }: Readonly<{
+  /** What it does cannot be undone: the trigger is red. */
+  destructive?: boolean;
   label: string;
   title: string;
   description: string;
@@ -170,7 +194,7 @@ function Confirm({
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button variant="outline" size="sm">
+        <Button variant={destructive ? "destructive" : "outline"} size="sm">
           {label}
         </Button>
       </AlertDialogTrigger>

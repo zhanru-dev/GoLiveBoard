@@ -7,7 +7,7 @@ import Link from "next/link";
 import { api } from "@/lib/api";
 
 import { eventKeys } from "../events/event-keys";
-import { EventTabs } from "../events/event-tabs";
+import { EventPageHeader } from "../events/event-page-header";
 import { useMe } from "../shell/me-context";
 import { AuditTrail } from "./audit-page";
 
@@ -26,20 +26,23 @@ export function EventAuditPage({ eventId }: Readonly<{ eventId: string }>) {
   return (
     <div className="grid gap-6">
       {event.data === undefined ? (
-        <Link
-          href={`/events/${eventId}`}
-          className="text-sm text-muted-foreground hover:underline"
-        >
-          ← Launch Control
-        </Link>
+        <>
+          <Link
+            href={`/events/${eventId}`}
+            className="text-sm text-muted-foreground hover:underline"
+          >
+            ← Launch Control
+          </Link>
+          <h1 className="type-h1">Audit trail</h1>
+        </>
       ) : (
-        <EventTabs event={event.data} current="audit" />
+        <EventPageHeader
+          event={event.data}
+          current="audit"
+          label={`Audit trail: ${event.data.title}`}
+          subtitle="Every change to this event: who made it, and when."
+        />
       )}
-      <h1 className="text-2xl font-semibold tracking-tight">
-        {event.data === undefined
-          ? "Audit trail"
-          : `Audit trail: ${event.data.title}`}
-      </h1>
       <AuditTrail eventId={eventId} />
     </div>
   );

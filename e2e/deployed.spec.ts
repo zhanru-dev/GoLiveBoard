@@ -66,7 +66,9 @@ test("a visitor can try the demo, when it is on", async ({ page }) => {
 
   await demo.click();
 
-  await expect(page.getByRole("heading", { name: "Events" })).toBeVisible({
+  await expect(
+    page.getByRole("heading", { name: "Events", exact: true }),
+  ).toBeVisible({
     timeout: 15_000,
   });
   await expect(
