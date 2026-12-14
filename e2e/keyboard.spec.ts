@@ -117,12 +117,16 @@ test("the golden flow works by keyboard alone, with focus always visible (NFR-6)
   );
   await typeInto(page, page.getByLabel("Password"), PASSWORD);
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { name: "Events" })).toBeVisible({
+  await expect(
+    page.getByRole("heading", { name: "Events", exact: true }),
+  ).toBeVisible({
     timeout: SIGNED_IN_MS,
   });
   // The first stop skips the header (2.4.1).
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Events" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Events", exact: true }),
+  ).toBeVisible();
   await page.keyboard.press("Tab");
   const skip = page.getByRole("link", { name: "Skip to content" });
   await expect(skip).toBeFocused();

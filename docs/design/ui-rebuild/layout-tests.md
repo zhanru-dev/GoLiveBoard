@@ -29,6 +29,7 @@ still cannot. Each change is listed below with the old and new assertion and the
 
 ## Changes
 
-| Phase | Test | Old assertion | New assertion | Why |
-| ----- | ---- | ------------- | ------------- | --- |
-|       |      |               |               |     |
+| Phase | Test                                                                                                         | Old assertion     | New assertion                     | Why                                                                                                             |
+| ----- | ------------------------------------------------------------------------------------------------------------ | ----------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| P2a   | `smoke.spec.ts`: at 320 x 640, a new draft's title, score summary and Start configuring share the first view | (none on the bar) | the top bar is at most 64 px high | Added, stricter: CI caught the bar growing to 133 px on a short page (the grid's rows shared the spare height). |
+| P2b   | the 13 `getByRole("heading", { name: "Events" })` in seven specs                                             | substring match   | `exact: true`                     | Stricter: the panel's new heading "All events" also contains "Events". Nothing else changed.                    |

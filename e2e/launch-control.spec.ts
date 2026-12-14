@@ -239,7 +239,9 @@ test("a Manager prepares an event in Launch Control until only the stream blocks
   await page.getByLabel("Email address").fill(`launch-${unique()}@example.com`);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByRole("heading", { name: "Events" })).toBeVisible({
+  await expect(
+    page.getByRole("heading", { name: "Events", exact: true }),
+  ).toBeVisible({
     timeout: SIGNED_IN_MS,
   });
   await expect(page.getByText("No events yet.")).toBeVisible();

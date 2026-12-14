@@ -133,7 +133,9 @@ test("keeps a new session in secure, HTTP-only cookies", async ({
   await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByRole("heading", { name: "Events" })).toBeVisible({
+  await expect(
+    page.getByRole("heading", { name: "Events", exact: true }),
+  ).toBeVisible({
     timeout: SIGNED_IN_MS,
   });
 
@@ -170,7 +172,9 @@ test("keeps a new session in secure, HTTP-only cookies", async ({
 
   // The session survives a full reload, served again by the web image.
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Events" })).toBeVisible({
+  await expect(
+    page.getByRole("heading", { name: "Events", exact: true }),
+  ).toBeVisible({
     timeout: SIGNED_IN_MS,
   });
 });
@@ -218,7 +222,9 @@ test("a visitor signs in to the demo with one click", async ({ page }) => {
 
   await page.getByRole("button", { name: "Try the demo" }).click();
 
-  await expect(page.getByRole("heading", { name: "Events" })).toBeVisible({
+  await expect(
+    page.getByRole("heading", { name: "Events", exact: true }),
+  ).toBeVisible({
     timeout: SIGNED_IN_MS,
   });
   await expect(page.getByRole("note")).toContainText("shared demo workspace");
@@ -240,7 +246,9 @@ test("on a phone, the demo puts the event to prepare in the first view", async (
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/sign-in");
   await page.getByRole("button", { name: "Try the demo" }).click();
-  await expect(page.getByRole("heading", { name: "Events" })).toBeVisible({
+  await expect(
+    page.getByRole("heading", { name: "Events", exact: true }),
+  ).toBeVisible({
     timeout: SIGNED_IN_MS,
   });
 
@@ -317,7 +325,9 @@ test("at 320 x 640, a new draft's title, score summary and Start configuring sha
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/sign-in");
   await page.getByRole("button", { name: "Try the demo" }).click();
-  await expect(page.getByRole("heading", { name: "Events" })).toBeVisible({
+  await expect(
+    page.getByRole("heading", { name: "Events", exact: true }),
+  ).toBeVisible({
     timeout: SIGNED_IN_MS,
   });
 

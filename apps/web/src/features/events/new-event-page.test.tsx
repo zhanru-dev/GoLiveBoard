@@ -85,6 +85,22 @@ describe("NewEventPage", () => {
     expect(posts).toBe(1);
   });
 
+  it("leads back to the events with Cancel and All events, sending nothing", () => {
+    renderScreen(<NewEventPage />, OWNER);
+
+    expect(
+      screen.getByRole("heading", { name: "New event" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Cancel" })).toHaveAttribute(
+      "href",
+      "/events",
+    );
+    expect(screen.getByRole("link", { name: "All events" })).toHaveAttribute(
+      "href",
+      "/events",
+    );
+  });
+
   it("retries with the same key after a failure, so nothing is created twice", async () => {
     const keys: (string | null)[] = [];
     server.use(

@@ -332,7 +332,9 @@ test.describe("observability (NFR-7, docs/06 section 7)", () => {
       .fill(`traced-${unique()}@example.com`);
     await page.getByLabel("Password").fill(PASSWORD);
     await page.getByRole("button", { name: "Create account" }).click();
-    await expect(page.getByRole("heading", { name: "Events" })).toBeVisible({
+    await expect(
+      page.getByRole("heading", { name: "Events", exact: true }),
+    ).toBeVisible({
       timeout: SIGNED_IN_MS,
     });
     await page.getByRole("link", { name: "New event" }).click();

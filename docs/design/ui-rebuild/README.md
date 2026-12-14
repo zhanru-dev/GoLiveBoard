@@ -94,6 +94,23 @@ Taken in P2a (the shell):
 16. "Help and features" keeps its name (production wording). "Account security" joins the navigation outside the
     demo, as the user's menu's Account link already did.
 
+Taken in P2b (Events and New event):
+
+17. The priority row shows only events the API returns as live (`GET /events?status=LIVE&limit=5`), whatever the list
+    is filtered to, as "Live now" with Open operations room. The package's "Needs your attention" for a Configuring
+    event is left out: nothing in the data says which one needs attention (as decision 4). In the demo, the notice's
+    next step already points at the event to prepare.
+18. "All events" says how many are loaded ("17 shown", "25 shown, more to load"), never a total; Load more keeps the
+    API's cursor.
+19. Production wording stays for named controls (decision 7): Search titles, Starting from, Until, Search (not Search,
+    Starts from, Starts to, Apply); the page is "New event" and its button "Create event" (not "Create event" and
+    "Create draft"). Added from the package: the title placeholder, Clear, Clear filters when nothing matches, Cancel
+    and All events on New event.
+20. On a phone the filters stay behind Search and filter (the first-use report, December 2026), where the package
+    shows them open; the table scrolls sideways inside its panel, as the package's does.
+21. The New event side panel names Launch Control's real sections (who can register, the stream, the holding slate,
+    the checklist), not the package's "video link" and "waiting image".
+
 ## Layout tests
 
 [`layout-tests.md`](layout-tests.md) lists the end-to-end tests whose assertions depend on layout, and the rule
