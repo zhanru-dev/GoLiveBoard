@@ -1,5 +1,6 @@
 "use client";
 
+import { DISCLOSURE, DISCLOSURE_SUMMARY } from "@/components/form-actions";
 import { Button } from "@/components/ui/button";
 import { SAMPLE_STREAMS } from "@/lib/sample-streams";
 
@@ -12,8 +13,8 @@ export function SampleStreams({
   onUseBackup: (url: string) => void;
 }>) {
   return (
-    <details className="text-sm">
-      <summary className="w-fit cursor-pointer py-3 font-medium text-primary">
+    <details className={DISCLOSURE}>
+      <summary className={DISCLOSURE_SUMMARY}>
         Just testing? Use a sample stream
       </summary>
       <p className="text-muted-foreground">

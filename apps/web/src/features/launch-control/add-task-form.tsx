@@ -6,6 +6,7 @@ import { type SubmitEvent, useState } from "react";
 
 import { FormAlert } from "@/components/form-alert";
 import { FormField } from "@/components/form-field";
+import { FormActions } from "@/components/form-actions";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
@@ -95,14 +96,11 @@ export function AddTaskForm({
         onChange={setPlan}
         dueError={dueError}
       />
-      <Button
-        type="submit"
-        variant="outline"
-        disabled={add.isPending}
-        className="justify-self-start"
-      >
-        Add task
-      </Button>
+      <FormActions>
+        <Button type="submit" variant="outline" disabled={add.isPending}>
+          Add task
+        </Button>
+      </FormActions>
     </form>
   );
 }

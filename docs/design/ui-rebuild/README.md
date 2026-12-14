@@ -131,6 +131,14 @@ Taken in P3a (Launch Control's frame; asked and agreed with the owner, 14 Decemb
 27. Fixed on the way (P2a): the switch-workspace and user buttons showed no focus ring; the keyboard test found it
     once a Tab path crossed the sidebar.
 
+Taken in P3b (Launch Control's sections):
+
+28. Each section sits in the editor's panel without a box of its own; its title is an H2 of the type scale. Every
+    form ends with the package's foot: a rule, the buttons on the right, the main one last (Check now, then Save and
+    check link). Explanations that open in place (Where do I get this link?, the privacy notice version, the test
+    streams) are bordered boxes. The task card and an opened step use the same panel. The section titles keep their
+    production names (Details, not Event details, inside the panel).
+
 ## Layout tests
 
 [`layout-tests.md`](layout-tests.md) lists the end-to-end tests whose assertions depend on layout, and the rule

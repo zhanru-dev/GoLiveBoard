@@ -9,6 +9,11 @@ import { FormAlert } from "@/components/form-alert";
 import { FormField } from "@/components/form-field";
 import { FormTextarea } from "@/components/form-textarea";
 import { NativeSelect } from "@/components/native-select";
+import {
+  DISCLOSURE,
+  DISCLOSURE_SUMMARY,
+  FormActions,
+} from "@/components/form-actions";
 import { Button } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
@@ -243,8 +248,8 @@ function PolicyForm({
       {/* A first policy needs only the choice; once set, the notice's
           version can be changed too, in a step opened from the list. */}
       {onDirtyChange === undefined || current !== null ? (
-        <details className="text-sm">
-          <summary className="cursor-pointer text-muted-foreground">
+        <details className={DISCLOSURE}>
+          <summary className={DISCLOSURE_SUMMARY}>
             Privacy notice version: {notice === "" ? "none" : notice}
           </summary>
           <div className="mt-3">
@@ -259,13 +264,11 @@ function PolicyForm({
           </div>
         </details>
       ) : null}
-      <Button
-        type="submit"
-        disabled={save.isPending}
-        className="justify-self-start"
-      >
-        {onDirtyChange ? "Save registration rules" : "Save access policy"}
-      </Button>
+      <FormActions>
+        <Button type="submit" disabled={save.isPending}>
+          {onDirtyChange ? "Save registration rules" : "Save access policy"}
+        </Button>
+      </FormActions>
     </form>
   );
 }

@@ -73,7 +73,7 @@ export function PollsPanel({
 
   return (
     <div className="grid gap-3">
-      <h3 className="font-medium">Polls</h3>
+      <h3 className="type-h3">Polls</h3>
       {canEdit && open ? (
         <NewPoll
           eventId={eventId}

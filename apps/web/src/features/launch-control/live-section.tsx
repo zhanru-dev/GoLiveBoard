@@ -251,7 +251,7 @@ function LiveRoom({
   );
   const questionsList = (
     <div className="grid gap-3">
-      {tabbed ? null : <h3 className="font-medium">Questions</h3>}
+      {tabbed ? null : <h3 className="type-h3">Questions</h3>}
       {qa.questions.length === 0 ? (
         <p className="text-sm text-muted-foreground">No questions yet.</p>
       ) : (
