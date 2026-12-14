@@ -3,92 +3,103 @@
 @import "shadcn/tailwind.css";
 
 /*
- * Design tokens: the "control room" direction (docs/design/ui-direction.md).
- * Components use the Tailwind names (bg-background, text-success, …), never
- * raw colours, so a theme change happens here only. Each colour has one job:
- * signal blue for actions; green, amber and red for status only; broadcast
- * red only while an event is LIVE. Text tokens keep a contrast ratio of at
- * least 4.5:1 against the surfaces they are used on (WCAG 2.2 AA);
- * tokens.test.ts checks every pair.
+ * Design tokens: "Broadcast Operations" (docs/design/ui-rebuild, design
+ * package v1.1, design-system/tokens.json). Components use the Tailwind
+ * names (bg-background, text-success, …), never raw colours, so a theme
+ * change happens here only. Each colour has one job: blue for actions;
+ * green, amber and red for status only. Text tokens keep a contrast ratio of
+ * at least 4.5:1 against the surfaces they are used on (WCAG 2.2 AA);
+ * tokens.test.ts checks every pair. One departure from the package: its
+ * field border (#b9c5d2) is 1.75:1 against white, under the 3:1 WCAG 1.4.11
+ * asks of what identifies a field, so --input is darker (#7d8c9d, 3.4:1).
  */
 :root {
+  /* The page behind the panels of the workspace; panels are --card. */
+  --canvas: #f4f6f8;
   --background: #ffffff;
-  --foreground: #0f172a;
+  --foreground: #152435;
   --card: #ffffff;
-  --card-foreground: #0f172a;
+  --card-foreground: #152435;
   --popover: #ffffff;
-  --popover-foreground: #0f172a;
+  --popover-foreground: #152435;
   --primary: #2447d6;
   --primary-foreground: #ffffff;
-  --secondary: #f1f5f9;
-  --secondary-foreground: #0f172a;
-  --muted: #f8fafc;
-  --muted-foreground: #475569;
+  --secondary: #f4f6f8;
+  --secondary-foreground: #152435;
+  --muted: #f4f6f8;
+  --muted-foreground: #536476;
   /* Secondary text: the lightest grey allowed for words. */
-  --subtle-foreground: #64748b;
-  --accent: #eef2ff;
-  --accent-foreground: #1e3a8a;
-  --destructive: #b91c1c;
-  --border: #e2e8f0;
+  --subtle-foreground: #536476;
+  --accent: #edf1ff;
+  --accent-foreground: #2447d6;
+  --destructive: #b42340;
+  --border: #dbe2e9;
   /* What identifies a field, and the focus ring, at 3:1 or more against
      the background (WCAG 1.4.11); the ring is used half opaque. */
-  --input: #64748b;
-  --ring: #0f172a;
+  --input: #7d8c9d;
+  --ring: #152435;
   /* Status: text on its soft background. */
-  --success: #166534;
-  --success-soft: #dcfce7;
-  --warning: #92400e;
-  --warning-soft: #fef3c7;
-  --danger: #991b1b;
-  --danger-soft: #fee2e2;
+  --success: #08754e;
+  --success-soft: #e7f5ed;
+  --warning: #94540b;
+  --warning-soft: #fff2dc;
+  --danger: #b42340;
+  --danger-soft: #fce8eb;
+  /* The filled button that confirms what cannot be undone. */
+  --danger-fill: #b42340;
+  --danger-fill-foreground: #ffffff;
   --live: #e11d48;
   --live-foreground: #ffffff;
-  /* The dark surfaces: the ops room, the sign-in panel. */
-  --ink: #0a0f1c;
-  --ink-panel: #111827;
-  --ink-border: #1f2a44;
-  --ink-foreground: #e2e8f0;
-  --ink-muted: #94a3b8;
-  --radius: 0.625rem;
+  /* The dark surfaces: the operations room, the sign-in panel. */
+  --ink: #101923;
+  --ink-panel: #182531;
+  --ink-border: #334656;
+  --ink-foreground: #f0f4f8;
+  --ink-muted: #a8b7c6;
+  /* Panels 8px; fields 6px, buttons 7px, dialogs 12px (see the utilities). */
+  --radius: 0.5rem;
 }
 
 /*
- * The dark "control room" surface (the ops room): the same names, so every
- * component inside `.ink` turns dark without its own dark variants.
- * tokens.test.ts checks these pairs too.
+ * The dark operator surface (the operations room, the watch page): the same
+ * names, so every component inside `.ink` turns dark without its own dark
+ * variants. tokens.test.ts checks these pairs too.
  */
 .ink {
-  --background: #0a0f1c;
-  --foreground: #e2e8f0;
-  --card: #111827;
-  --card-foreground: #e2e8f0;
-  --popover: #111827;
-  --popover-foreground: #e2e8f0;
-  --primary: #93b4ff;
-  --primary-foreground: #0a0f1c;
-  --secondary: #1e293b;
-  --secondary-foreground: #e2e8f0;
-  --muted: #111827;
-  --muted-foreground: #94a3b8;
-  --subtle-foreground: #94a3b8;
-  --accent: #1e293b;
-  --accent-foreground: #c7d2fe;
-  --destructive: #fda4af;
-  --border: #1f2a44;
+  --canvas: #101923;
+  --background: #101923;
+  --foreground: #f0f4f8;
+  --card: #182531;
+  --card-foreground: #f0f4f8;
+  --popover: #182531;
+  --popover-foreground: #f0f4f8;
+  --primary: #a9baff;
+  --primary-foreground: #101923;
+  --secondary: #182531;
+  --secondary-foreground: #f0f4f8;
+  --muted: #182531;
+  --muted-foreground: #a8b7c6;
+  --subtle-foreground: #a8b7c6;
+  --accent: #293953;
+  --accent-foreground: #a9baff;
+  --destructive: #ff9ca8;
+  --border: #334656;
   --input: #64748b;
-  --ring: #e2e8f0;
-  --success: #4ade80;
-  --success-soft: #052e16;
-  --warning: #fbbf24;
-  --warning-soft: #2a1a05;
-  --danger: #fda4af;
-  --danger-soft: #2a0a12;
+  --ring: #f0f4f8;
+  --success: #91e1b7;
+  --success-soft: #173c31;
+  --warning: #ffd28d;
+  --warning-soft: #45341f;
+  --danger: #ff9ca8;
+  --danger-soft: #532737;
+  --danger-fill: #9f2740;
 }
 
 @theme inline {
   --font-sans: var(--font-sans);
   --font-heading: var(--font-sans);
   --font-mono: var(--font-mono);
+  --color-canvas: var(--canvas);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -114,6 +125,8 @@
   --color-warning-soft: var(--warning-soft);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
+  --color-danger-fill: var(--danger-fill);
+  --color-danger-fill-foreground: var(--danger-fill-foreground);
   --color-live: var(--live);
   --color-live-foreground: var(--live-foreground);
   --color-ink: var(--ink);
@@ -131,9 +144,44 @@
   * {
     @apply border-border outline-ring/50;
   }
+  /* Body text 14/21.7 (the package's type scale). */
   body {
     @apply bg-background text-foreground font-sans antialiased;
+    font-size: 0.875rem;
+    line-height: 1.55;
   }
+}
+
+/* The package's type scale, for pages to use: H1 32 (27 on a phone), H2 20,
+   H3 15, eyebrow 10 upper case. */
+@utility type-h1 {
+  font-size: 2rem;
+  line-height: 1.15;
+  letter-spacing: -0.072rem;
+  font-weight: 720;
+  @media (width <= 850px) {
+    font-size: 1.6875rem;
+    letter-spacing: -0.044rem;
+  }
+}
+@utility type-h2 {
+  font-size: 1.25rem;
+  line-height: 1.3;
+  letter-spacing: -0.026rem;
+  font-weight: 650;
+}
+@utility type-h3 {
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  letter-spacing: -0.0075rem;
+  font-weight: 650;
+}
+@utility eyebrow {
+  font-size: 0.625rem;
+  font-weight: 750;
+  letter-spacing: 0.1rem;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
 }
 
 /* Figures (scores, counts, times) line up: monospace, tabular digits. */
