@@ -345,6 +345,10 @@ test("at 320 x 640, a new draft's title, score summary and Start configuring sha
     }
     const button = await start.boundingBox();
     expect((button?.y ?? 640) + (button?.height ?? 0)).toBeLessThanOrEqual(640);
+    // The top bar stays one row high, however short the page (P2a: the
+    // grid's rows once shared the spare height, and the bar grew).
+    const bar = await page.getByRole("banner").boundingBox();
+    expect(bar?.height ?? 0).toBeLessThanOrEqual(64);
     expect(
       await page.evaluate(() => {
         const root = document.scrollingElement ?? document.documentElement;

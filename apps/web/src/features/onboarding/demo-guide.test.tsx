@@ -1,13 +1,14 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OWNER, renderScreen } from "@/testing/render";
 import { router } from "@/testing/setup";
 import { server } from "@/testing/server";
 
-import { DemoGuide, RESET_POLL_MS } from "./demo-guide";
+import { AppShell } from "../shell/app-shell";
+import { DemoGuide, DemoNotice, RESET_POLL_MS } from "./demo-guide";
 import { PUBLIC, remember } from "./visits";
 
 const DEMO = {
@@ -104,57 +105,35 @@ describe("DemoGuide", () => {
     expect(
       screen.queryByRole("link", { name: /Open the public page/ }),
     ).toBeNull();
-    // Folded, the next step is the report, not a link to the events list.
-    expect(
-      screen.getByText("Next:").parentElement?.parentElement,
-    ).toHaveTextContent("Next: Read last week's report");
+    // The Events page's notice names the report next, not the events list.
+    renderScreen(<DemoNotice onOpenGuide={vi.fn()} />, DEMO);
+    await waitFor(() => {
+      expect(
+        screen.getByText("Next:").parentElement?.parentElement,
+      ).toHaveTextContent("Next: Read last week's report");
+    });
   });
 
-  describe("where it starts", () => {
-    afterEach(() => {
-      vi.restoreAllMocks();
-    });
+  describe("on demand (the UI rebuild: the guide opens in a drawer)", () => {
+    it("says in the Events page's notice that the demo is shared and reset, in full", () => {
+      renderScreen(<DemoNotice onOpenGuide={vi.fn()} />, DEMO);
 
-    /** A screen where the guide sits beside the page (`xl`), or not. */
-    function screenIsWide(wide: boolean) {
-      vi.spyOn(window, "matchMedia").mockImplementation(
-        (query: string) =>
-          ({
-            matches: wide && query === "(min-width: 80rem)",
-            media: query,
-            onchange: null,
-            addEventListener: () => undefined,
-            removeEventListener: () => undefined,
-            dispatchEvent: () => false,
-          }) as Partial<MediaQueryList> as MediaQueryList,
+      expect(screen.getByRole("note")).toHaveTextContent(
+        "A shared demo workspace: others see your changes. Resets daily at 03:00 UK time.",
       );
-    }
-    const guide = () =>
-      screen.getByText("Try it in 2 minutes").closest("details");
-
-    it("starts as its one-line summary above the page, on a phone", async () => {
-      screenIsWide(false);
-      renderScreen(<DemoGuide />, DEMO);
-
-      await screen.findByText("0 of 5");
-      expect(guide()).not.toHaveAttribute("open");
     });
 
-    it("keeps the next step one tap away while folded on a phone (the first-use report, December 2026)", async () => {
-      screenIsWide(false);
-      renderScreen(<DemoGuide />, DEMO);
+    it("keeps the next step one tap away in that notice (the first-use report, December 2026)", async () => {
+      renderScreen(<DemoNotice onOpenGuide={vi.fn()} />, DEMO);
 
       // Once the events have loaded, the event to prepare is named.
-      await screen.findAllByRole("link", { name: /^Continue preparing / });
-      const line = screen.getByText("Next:").closest("p");
-      const next = within(line as HTMLElement).getByRole("link", {
+      const next = await screen.findByRole("link", {
         name: /^Continue preparing /,
       });
       expect(next).toHaveAttribute(
         "href",
         "/events/0195f0a0-0000-7000-8000-0000000000e1",
       );
-      expect(next.closest("details")).toBeNull();
       expect(next.parentElement).toHaveTextContent(
         "Next: Open an event's Launch Control",
       );
@@ -167,29 +146,43 @@ describe("DemoGuide", () => {
       ).toHaveTextContent("Next: Clear a blocker");
     });
 
-    it("says no next step where the steps are listed: opened, or beside the page", async () => {
-      screenIsWide(true);
+    it("opens the guide from the notice", async () => {
+      const open = vi.fn();
+      renderScreen(<DemoNotice onOpenGuide={open} />, DEMO);
+
+      await userEvent.click(screen.getByRole("button", { name: "Guide" }));
+      expect(open).toHaveBeenCalledOnce();
+    });
+
+    it("lists every step in the guide itself, with no folded summary", async () => {
       renderScreen(<DemoGuide />, DEMO);
 
       await screen.findByText("0 of 5");
+      expect(screen.getAllByRole("listitem")).toHaveLength(5);
       expect(screen.queryByText("Next:")).toBeNull();
+      expect(document.querySelector("details")).toBeNull();
     });
 
-    it("starts open beside the page, on a wide screen", async () => {
-      screenIsWide(true);
-      renderScreen(<DemoGuide />, DEMO);
+    it("opens as a drawer, which Escape closes, giving focus back to the button", async () => {
+      const user = userEvent.setup();
+      renderScreen(
+        <AppShell me={DEMO}>
+          <p>Page</p>
+        </AppShell>,
+      );
 
-      await screen.findByText("0 of 5");
-      expect(guide()).toHaveAttribute("open");
-    });
+      const button = screen.getByRole("button", { name: "Demo guide" });
+      await user.click(button);
+      const drawer = await screen.findByRole("dialog", {
+        name: "Try it in 2 minutes",
+      });
+      expect(await within(drawer).findByText("0 of 5")).toBeInTheDocument();
 
-    it("stays open on a phone once it has been opened there", async () => {
-      screenIsWide(false);
-      remember(DEMO.activeWorkspace.workspaceId, "demo-guide-opened");
-      renderScreen(<DemoGuide />, DEMO);
-
-      await screen.findByText("0 of 5");
-      expect(guide()).toHaveAttribute("open");
+      await user.keyboard("{Escape}");
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog")).toBeNull();
+      });
+      expect(button).toHaveFocus();
     });
   });
 });
@@ -222,7 +215,6 @@ describe("starting the demo again", () => {
         return HttpResponse.json({ resetAt });
       }),
     );
-    remember(DEMO.activeWorkspace.workspaceId, "demo-guide-opened");
     remember(DEMO.activeWorkspace.workspaceId, "task-done");
     remember(PUBLIC, "registered");
     renderScreen(<DemoGuide />, DEMO);
