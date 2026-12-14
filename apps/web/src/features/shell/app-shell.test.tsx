@@ -1,8 +1,11 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
 import { OWNER, renderScreen } from "@/testing/render";
+import { server } from "@/testing/server";
+import { router } from "@/testing/setup";
 
 import { AppShell, isCurrent, isEventPage } from "./app-shell";
 
@@ -126,5 +129,108 @@ describe("AppShell", () => {
     const button = screen.getByRole("button", { name: /^Switch workspace/ });
     expect(button).toHaveTextContent(/^Ada's workspace$/);
     expect(button).toHaveAccessibleName("Switch workspace: Ada's workspace");
+  });
+
+  describe("switching workspace and signing out (tested before the UI rebuild moved them)", () => {
+    const OTHER = {
+      workspaceId: "0195f0a0-0000-7000-8000-0000000000bb",
+      workspaceName: "Bletchley events",
+      role: "MANAGER" as const,
+      isDemo: false,
+    };
+    const TWO = { ...OWNER, memberships: [...OWNER.memberships, OTHER] };
+
+    it("moves the session to the workspace chosen, then has the page rendered again", async () => {
+      let asked: unknown;
+      server.use(
+        http.put("*/api/v1/me/active-workspace", async ({ request }) => {
+          asked = await request.json();
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      renderScreen(<AppShell me={TWO}>Content</AppShell>);
+
+      await userEvent.click(
+        screen.getByRole("button", { name: /Switch workspace/ }),
+      );
+      expect(
+        await screen.findByRole("menuitem", {
+          name: OWNER.activeWorkspace.workspaceName,
+        }),
+      ).toHaveAttribute("aria-disabled", "true");
+      await userEvent.click(
+        screen.getByRole("menuitem", { name: "Bletchley events" }),
+      );
+
+      await waitFor(() => {
+        expect(router.refresh).toHaveBeenCalled();
+      });
+      expect(asked).toEqual({ workspaceId: OTHER.workspaceId });
+    });
+
+    it("says so, and stays, when the workspace cannot be switched", async () => {
+      server.use(
+        http.put("*/api/v1/me/active-workspace", () =>
+          HttpResponse.json({ title: "No" }, { status: 500 }),
+        ),
+      );
+      renderScreen(<AppShell me={TWO}>Content</AppShell>);
+
+      await userEvent.click(
+        screen.getByRole("button", { name: /Switch workspace/ }),
+      );
+      await userEvent.click(
+        await screen.findByRole("menuitem", { name: "Bletchley events" }),
+      );
+
+      expect(
+        await screen.findByText(
+          "Could not switch workspace. Please try again.",
+        ),
+      ).toBeInTheDocument();
+      expect(router.refresh).not.toHaveBeenCalled();
+      expect(screen.getByText("Content")).toBeInTheDocument();
+    });
+
+    it("signs out, then goes to sign-in", async () => {
+      let signedOut = false;
+      server.use(
+        http.post("*/api/v1/auth/sign-out", () => {
+          signedOut = true;
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      renderScreen(<AppShell me={OWNER}>Content</AppShell>);
+
+      await userEvent.click(
+        screen.getByRole("button", { name: OWNER.user.name }),
+      );
+      await userEvent.click(
+        await screen.findByRole("menuitem", { name: "Sign out" }),
+      );
+
+      await waitFor(() => {
+        expect(router.replace).toHaveBeenCalledWith("/sign-in");
+      });
+      expect(signedOut).toBe(true);
+    });
+
+    it("goes to sign-in even when the API cannot sign the session out", async () => {
+      server.use(
+        http.post("*/api/v1/auth/sign-out", () => HttpResponse.error()),
+      );
+      renderScreen(<AppShell me={OWNER}>Content</AppShell>);
+
+      await userEvent.click(
+        screen.getByRole("button", { name: OWNER.user.name }),
+      );
+      await userEvent.click(
+        await screen.findByRole("menuitem", { name: "Sign out" }),
+      );
+
+      await waitFor(() => {
+        expect(router.replace).toHaveBeenCalledWith("/sign-in");
+      });
+    });
   });
 });
