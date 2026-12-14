@@ -5,9 +5,9 @@ import { describe, expect, it } from "vitest";
 
 import { OWNER, renderScreen } from "@/testing/render";
 import { server } from "@/testing/server";
-import { router } from "@/testing/setup";
+import { pathname, router } from "@/testing/setup";
 
-import { AppShell, isCurrent, isEventPage } from "./app-shell";
+import { AppShell, isCurrent, isEventPage, isRoom } from "./app-shell";
 
 describe("AppShell", () => {
   it("warns that the demo workspace is shared and reset every night", () => {
@@ -127,6 +127,26 @@ describe("AppShell", () => {
     expect(isEventPage("/events/new")).toBe(false);
     expect(isEventPage("/events/0195f0a0/elsewhere")).toBe(false);
     expect(isEventPage("/reports")).toBe(false);
+  });
+
+  it("leaves the operations room a room of its own: no sidebar, no top bar", () => {
+    expect(isRoom("/events/0195f0a0/live")).toBe(true);
+    expect(isRoom("/events/0195f0a0/live/")).toBe(true);
+    expect(isRoom("/events/0195f0a0")).toBe(false);
+    expect(isRoom("/events/0195f0a0/live/elsewhere")).toBe(false);
+    pathname.current = "/events/0195f0a0/live";
+    try {
+      renderScreen(
+        <AppShell me={OWNER}>
+          <p>The room</p>
+        </AppShell>,
+      );
+      expect(screen.getByRole("main")).toHaveTextContent("The room");
+      expect(screen.queryByRole("navigation", { name: "Main" })).toBeNull();
+      expect(screen.queryByRole("banner")).toBeNull();
+    } finally {
+      pathname.current = "/";
+    }
   });
 
   it("shows only the workspace's name on its switch button, which its accessible name contains (WCAG 2.5.3)", () => {

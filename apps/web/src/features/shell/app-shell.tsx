@@ -180,6 +180,36 @@ export function AppShell({
     );
   };
 
+  const guide = demo ? (
+    <DemoGuideDrawer
+      open={guideOpen}
+      onOpenChange={setGuideOpen}
+      opener={guideOpener}
+    />
+  ) : null;
+  // The operations room is a room of its own, the whole width, dark, with
+  // its own bar (the design package's ops room): no sidebar or top bar.
+  if (isRoom(pathname)) {
+    return (
+      <MeProvider value={me}>
+        <DemoGuideControlProvider value={demo ? openGuide : undefined}>
+          <main
+            id="content"
+            tabIndex={-1}
+            key={me.activeWorkspace.workspaceId}
+            className="min-h-dvh min-w-0 outline-none"
+          >
+            {switching || refreshing ? (
+              <p role="status">Switching workspace…</p>
+            ) : (
+              children
+            )}
+          </main>
+          {guide}
+        </DemoGuideControlProvider>
+      </MeProvider>
+    );
+  }
   return (
     <MeProvider value={me}>
       <DemoGuideControlProvider value={demo ? openGuide : undefined}>
@@ -397,13 +427,7 @@ export function AppShell({
             )}
           </main>
         </div>
-        {demo ? (
-          <DemoGuideDrawer
-            open={guideOpen}
-            onOpenChange={setGuideOpen}
-            opener={guideOpener}
-          />
-        ) : null}
+        {guide}
       </DemoGuideControlProvider>
     </MeProvider>
   );
@@ -414,7 +438,7 @@ export function AppShell({
  * short on screen, the whole sentence for a screen reader; the Events page
  * says it in full.
  */
-function DemoPill() {
+export function DemoPill() {
   return (
     <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-warning-soft px-2 py-[3px] text-[11px] font-bold whitespace-nowrap text-warning max-[400px]:px-1.5 max-[400px]:text-[10px]">
       <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
@@ -424,6 +448,11 @@ function DemoPill() {
       </span>
     </span>
   );
+}
+
+/** The operations room's page: a room of its own, without the shell. */
+export function isRoom(pathname: string): boolean {
+  return /^\/events\/[^/]+\/live\/?$/.test(pathname);
 }
 
 /** The page's name in the breadcrumb, from its path. */
