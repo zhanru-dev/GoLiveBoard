@@ -71,7 +71,7 @@ services:
 
   # Catches every email the app sends; read them at http://localhost:8036.
   mailpit:
-    image: axllent/mailpit:v1.34.0
+    image: axllent/mailpit:v1.34.1
     ports:
       - "127.0.0.1:${MAILPIT_SMTP_PORT:-1036}:1025"
       - "127.0.0.1:${MAILPIT_UI_PORT:-8036}:8025"
@@ -88,7 +88,7 @@ services:
   # go to Mailpit.
   lgtm:
     profiles: [observability]
-    image: grafana/otel-lgtm:0.41.1@sha256:1b852b77d7bcadb7699bfe7c78a51d059dff85168de674728cf7abf4474645e5
+    image: grafana/otel-lgtm:0.41.2@sha256:79dbbe04d810bfe93fd0310610a1643ba4ed420e7432143a810e71e9cba2541e
     environment:
       OTELCOL_EXTRA_ARGS: --config=file:/goliveboard/otelcol-readiness.yaml
       # The API runs on this machine in development.
@@ -117,7 +117,7 @@ services:
   # S3-compatible object storage for uploads (holding slates). Production
   # uses Amazon S3; the API creates the bucket and its CORS rule locally.
   s3:
-    image: chrislusf/seaweedfs:4.55
+    image: chrislusf/seaweedfs:4.56
     command:
       - server
       - -s3
