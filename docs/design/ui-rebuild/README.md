@@ -1,0 +1,74 @@
+# UI rebuild (design package v1.1)
+
+The design reference is in [`reference/`](reference/): ChatGPT's package _GoLiveBoard UI Rebuild v1.1_, copied
+verbatim (Prettier leaves it alone). Start with [`reference/REVISION-v1.1.md`](reference/REVISION-v1.1.md), then
+[`reference/codex-handoff.md`](reference/codex-handoff.md). Open [`reference/PREVIEW.html`](reference/PREVIEW.html)
+in a browser to see it. Its screenshots (38 MB) are not copied; they stay with the package.
+
+**What decides what.** The code and its tests decide behaviour; the package decides layout, type, colour,
+spacing and components. Where they disagree, the behaviour stays and the difference is recorded here.
+
+## How it is delivered
+
+- `ui/rebuild` is the integration branch, cut from `main` at `c041516` (the package's audit baseline: no code has
+  changed since). Each phase is a pull request into it; CI runs on every pull request (`ci.yml`: `pull_request`).
+- Nothing reaches `main`, and so nothing is deployed, until the owner approves: a merge to `main` deploys.
+- Each phase: its controls rebuilt, its tests run (unit, the affected end-to-end specs, accessibility), and
+  screenshots of the local stack at 1440 × 1000, 390 × 844 and 320 × 640 compared with the reference.
+- Compared: tokens, spacing, layout, responsive behaviour and hierarchy. Not compared pixel by pixel: the
+  reference was drawn without Geist and with the browser's US date widgets; production keeps Geist, its own
+  logo and its en-GB formatting.
+
+## Phases
+
+| Phase                       | Pages                                                                        | Controls | Named in a test | Component tested, control not named | No test |
+| --------------------------- | ---------------------------------------------------------------------------- | -------- | --------------- | ----------------------------------- | ------- |
+| P1 Design system            | tokens, primitives (no controls of its own)                                  | 0        |                 |                                     |         |
+| P2 shell and Events         | events, new                                                                  | 24       | 18              | 3                                   | 3       |
+| P3 Launch Control           | control                                                                      | 136      | 85              | 17                                  | 34      |
+| P4 Operations room          | ops                                                                          | 77       | 44              | 19                                  | 14      |
+| P5 Attendee                 | inbox, public, unsubscribe, verify, watch                                    | 26       | 11              | 11                                  | 4       |
+| P6 Reports, audit, settings | account, admin, audit, eventaudit, help, integrations, report, reports, team | 79       | 46              | 24                                  | 9       |
+| P7 Auth and marketing       | accept, forgot, home, how, request, reset, signin, signup                    | 63       | 41              | 11                                  | 11      |
+| **Total**                   | 26 routes                                                                    | **405**  | **245**         | **85**                              | **75**  |
+
+## The control map
+
+[`control-map.csv`](control-map.csv) has one row per control of the package's `control-inventory.csv` (same
+`GLB-` IDs), mapped to the current code in Phase 0 by [`tools/map_controls.py`](tools/map_controls.py)
+(`python3 tools/map_controls.py <package> <repo> control-map.csv`; re-run it after a phase moves code):
+
+- `current_source`: the file and line of the control today. All 405 were confirmed at `c041516`: the
+  binding is within 15 lines of the line the package names.
+- `unit_tests`, `e2e_tests`: tests that use the control's label. For generic labels (Input, Cancel, Delete…) only
+  the component's own tests and its feature folder count. A match means a test touches the label, **not** that
+  the control is verified.
+- `component_tests`: tests that import the control's component.
+- `status`: _label exercised by tests_, _component tested, this control not by name: add an assertion_, or _no
+  test found: add one in its phase_.
+- `rebuilt_in`, `verified_by`: empty until a phase rebuilds the control and a named test, run, proves it. Only
+  then is a control done.
+
+Before a phase changes a control with no test, it adds one against the current UI and sees it pass, so the
+rebuild is checked against the old behaviour, not against itself.
+
+## Decisions taken before Phase 1
+
+From the review of v1.0 and v1.1 (the owner's rule: do what is recommended, leave out what is not):
+
+1. Events shows no aggregate counts: the list is paginated by cursor, so a count would be of the loaded page only.
+2. The demo indicator keeps the exact reset time ("03:00 UK"); the schedule itself is unchanged.
+3. Event navigation keeps each tab's explanation, and the Report tab's reason ("Once the event has ended") stays
+   visible on phones and to the keyboard.
+4. No fixed readiness threshold: readiness is decided by the server's hard blockers and the lifecycle.
+5. The production logo, Geist and en-GB dates stay.
+6. In the operations room on a phone, ending the event is set apart from the other controls (the reference puts
+   End event beside Switch to backup).
+7. Production wording wins over the reference's where they name the same control ("Show the holding slate", not
+   "Show holding image"; "Turn the sound on", not "Unmute preview").
+8. At 320 px the event tabs scroll sideways rather than wrap onto two lines.
+
+## Layout tests
+
+[`layout-tests.md`](layout-tests.md) lists the end-to-end tests whose assertions depend on layout, and the rule
+for changing them.
