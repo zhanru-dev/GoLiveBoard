@@ -1,5 +1,6 @@
 "use client";
 
+import { DISCLOSURE, DISCLOSURE_SUMMARY } from "@/components/form-actions";
 import { DemoInbox as DemoInboxBody } from "@goliveboard/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { Fragment } from "react";
@@ -38,9 +39,9 @@ export function DemoInbox() {
   return (
     <ol className="grid gap-4" aria-label="Messages">
       {inbox.data.messages.map((message) => (
-        <li key={message.id} className="rounded-lg border p-4">
+        <li key={message.id} className="rounded-lg border bg-card p-6">
           <article aria-label={message.subject} className="grid gap-2">
-            <h2 className="font-semibold">{message.subject}</h2>
+            <h2 className="type-h3">{message.subject}</h2>
             <p className="text-sm text-muted-foreground">
               {formatInZone(message.receivedAt, zone)}
             </p>
@@ -111,9 +112,9 @@ function FullLinks({ text }: Readonly<{ text: string }>) {
     return null;
   }
   return (
-    <details className="text-sm text-muted-foreground">
-      <summary className="cursor-pointer">Show the full links</summary>
-      <ul className="mt-2 grid gap-1">
+    <details className={DISCLOSURE}>
+      <summary className={DISCLOSURE_SUMMARY}>Show the full links</summary>
+      <ul className="grid gap-1 text-muted-foreground">
         {links.map((link) => (
           <li key={link} className="font-mono break-all">
             {link}

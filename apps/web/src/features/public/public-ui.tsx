@@ -44,7 +44,7 @@ export function PublicField({
     <div className="grid gap-2">
       <label
         htmlFor={id}
-        className="flex items-center gap-2 text-sm leading-none font-medium select-none"
+        className="flex items-center gap-2 text-sm leading-none font-[650] select-none"
       >
         {label}
       </label>
@@ -53,7 +53,8 @@ export function PublicField({
         aria-invalid={error !== undefined}
         aria-describedby={error === undefined ? undefined : errorId}
         className={clsx(
-          "h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30",
+          // The design package's field: 39 px, 6 px corners, the field edge.
+          "min-h-[39px] w-full min-w-0 rounded-[6px] border border-input bg-card px-[11px] py-[9px] text-sm transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 max-[850px]:min-h-11",
           className,
         )}
         {...input}
@@ -76,8 +77,10 @@ export function PublicNotice({
     <div
       role={role}
       className={clsx(
-        "grid w-full gap-2 rounded-lg border bg-card px-2.5 py-2 text-left text-sm [&_a]:underline [&_a]:underline-offset-3",
-        role === "alert" ? "text-destructive" : "text-card-foreground",
+        "grid w-full gap-2 rounded-[6px] border border-l-[3px] px-4 py-[13px] text-left text-sm [&_a]:underline [&_a]:underline-offset-3",
+        role === "alert"
+          ? "border-l-danger bg-danger-soft text-danger"
+          : "border-l-primary bg-card text-card-foreground",
       )}
     >
       {children}

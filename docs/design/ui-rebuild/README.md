@@ -156,6 +156,20 @@ Taken in P4 (the operations room):
     the room's main move in its header, apart from those switches (decision 6). Production wording stays ("What
     attendees see", "Show the holding slate", "Turn the sound on", "Complete event early").
 
+Taken in P5 (the attendee pages):
+
+33. The public pages carry the mark (a link home) at the top, without the package's How it's built, Sign in and Try
+    the demo: attendees are the organiser's guests, not GoLiveBoard's customers.
+34. The event page is the package's two columns: the event (its public status as a pill, the title, the time, the
+    description, an "Online event" note) and beside it registration in a card. There is no organiser line: the
+    public event does not carry the workspace's name. The privacy notice stays readable in full before the box is
+    ticked (FR-AD-6), and the production wording stays (Name, "I have read the privacy notice and agree to it",
+    Register).
+35. Confirming a registration and stopping reminders are cards in the middle; the demo inbox has the package's
+    heading, its messages in cards.
+36. The watch page is a dark room the whole width with its own bar (the mark, Event information, the status), as the
+    operations room is. It has no "Northwind Events · time" line: the watch information carries neither.
+
 ## Layout tests
 
 [`layout-tests.md`](layout-tests.md) lists the end-to-end tests whose assertions depend on layout, and the rule
