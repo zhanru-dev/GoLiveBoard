@@ -1,5 +1,6 @@
 "use client";
 
+import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -12,27 +13,47 @@ import { useMe } from "../shell/me-context";
 import { EventFilters } from "./event-filters";
 import type { EventListFilters } from "./event-list-filters";
 import { EventsTable } from "./events-table";
+import { LiveNow } from "./live-now";
 
 /** FR-EV-3: the workspace's events, searchable and filterable. */
 export function EventsPage() {
   const { role } = useMe().activeWorkspace;
   const [filters, setFilters] = useState<EventListFilters>({});
+  // Clearing from the list's empty state also empties the fields.
+  const [filtersKey, setFiltersKey] = useState(0);
   // In the demo: that it is shared and reset, its next step, its guide.
   const openGuide = useOpenDemoGuide();
   return (
-    <div className="grid gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">Events</h1>
+    <div className="grid gap-4">
+      <div className="mb-1 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+        <div className="grid gap-2">
+          <h1 className="type-h1">Events</h1>
+          <p className="text-muted-foreground">
+            Prepare upcoming events, operate live broadcasts and review
+            completed sessions.
+          </p>
+        </div>
         {role === "ANALYST" ? null : (
-          <Button asChild>
-            <Link href="/events/new">New event</Link>
+          <Button asChild className="max-[850px]:w-full">
+            <Link href="/events/new">
+              <Plus aria-hidden="true" />
+              New event
+            </Link>
           </Button>
         )}
       </div>
       {openGuide === undefined ? null : <DemoNotice onOpenGuide={openGuide} />}
       <GettingStarted />
-      <EventFilters onChange={setFilters} />
-      <EventsTable filters={filters} />
+      <LiveNow />
+      <EventsTable
+        filters={filters}
+        onClearFilters={() => {
+          setFilters({});
+          setFiltersKey((key) => key + 1);
+        }}
+      >
+        <EventFilters key={filtersKey} onChange={setFilters} />
+      </EventsTable>
     </div>
   );
 }

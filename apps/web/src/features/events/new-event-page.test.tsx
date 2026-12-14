@@ -55,6 +55,52 @@ describe("NewEventPage", () => {
     expect(key).toMatch(/^[0-9a-f-]{36}$/);
   });
 
+  it("keeps Create event disabled while it saves, so a second click sends nothing (tested before the UI rebuild moved it)", async () => {
+    let posts = 0;
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.post("*/api/v1/events", async () => {
+        posts += 1;
+        await held;
+        return HttpResponse.json(anEvent(), { status: 201 });
+      }),
+    );
+    renderScreen(<NewEventPage />, OWNER);
+    const user = await fillForm();
+    const create = screen.getByRole("button", { name: "Create event" });
+
+    await user.click(create);
+    await vi.waitFor(() => {
+      expect(create).toBeDisabled();
+    });
+    await user.click(create);
+    release();
+
+    await vi.waitFor(() => {
+      expect(router.push).toHaveBeenCalledWith(`/events/${anEvent().id}`);
+    });
+    expect(posts).toBe(1);
+  });
+
+  it("leads back to the events with Cancel and All events, sending nothing", () => {
+    renderScreen(<NewEventPage />, OWNER);
+
+    expect(
+      screen.getByRole("heading", { name: "New event" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Cancel" })).toHaveAttribute(
+      "href",
+      "/events",
+    );
+    expect(screen.getByRole("link", { name: "All events" })).toHaveAttribute(
+      "href",
+      "/events",
+    );
+  });
+
   it("retries with the same key after a failure, so nothing is created twice", async () => {
     const keys: (string | null)[] = [];
     server.use(

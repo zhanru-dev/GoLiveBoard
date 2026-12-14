@@ -69,6 +69,44 @@ describe("EventsPage", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("keeps Load more disabled, and says so, while the next page loads (tested before the UI rebuild moved it)", async () => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.get("*/api/v1/events", async ({ request }) => {
+        if (new URL(request.url).searchParams.get("cursor") === "c1") {
+          await held;
+          return HttpResponse.json({
+            items: [
+              anEvent({
+                id: "0195f0a0-0000-7000-8000-0000000000e2",
+                title: "Second",
+              }),
+            ],
+            nextCursor: null,
+          });
+        }
+        return HttpResponse.json({
+          items: [anEvent({ title: "First" })],
+          nextCursor: "c1",
+        });
+      }),
+    );
+    renderScreen(<EventsPage />, OWNER);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Load more" }));
+
+    const loading = await screen.findByRole("button", { name: "Loading…" });
+    expect(loading).toBeDisabled();
+    release();
+    expect(
+      await screen.findByRole("link", { name: "Second" }),
+    ).toBeInTheDocument();
+  });
+
   it("keeps search and filters behind one button on a phone (the first-use report, December 2026)", async () => {
     serveEvents({ "": { items: [], nextCursor: null } });
     renderScreen(<EventsPage />, OWNER);
@@ -155,6 +193,145 @@ describe("EventsPage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Could not load the events.",
     );
+  });
+
+  it("clears the fields and the filters with Clear", async () => {
+    serveEvents({ "": { items: [], nextCursor: null } });
+    renderScreen(<EventsPage />, OWNER);
+    const user = userEvent.setup();
+    await screen.findByText(/No events yet/);
+    await user.type(screen.getByLabelText("Search titles"), "launch");
+    await user.selectOptions(screen.getByLabelText("Status"), "READY");
+    await user.click(screen.getByRole("button", { name: "Search" }));
+    await screen.findByText("No events match these filters.");
+
+    await user.click(screen.getByRole("button", { name: "Clear" }));
+
+    expect(await screen.findByText(/No events yet/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Search titles")).toHaveValue("");
+    expect(screen.getByLabelText("Status")).toHaveValue("");
+    // "No events yet" is the unfiltered list (served from the cache).
+  });
+
+  it("offers Clear filters when nothing matches, and empties the fields too", async () => {
+    serveEvents({ "": { items: [], nextCursor: null } });
+    renderScreen(<EventsPage />, OWNER);
+    const user = userEvent.setup();
+    await screen.findByText(/No events yet/);
+    await user.type(screen.getByLabelText("Search titles"), "launch");
+    await user.click(screen.getByRole("button", { name: "Search" }));
+
+    await user.click(
+      await screen.findByRole("button", { name: "Clear filters" }),
+    );
+
+    expect(await screen.findByText(/No events yet/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Search titles")).toHaveValue("");
+  });
+
+  it("says how many are loaded, never a total the API has not given", async () => {
+    serveEvents({
+      "": { items: [anEvent({ title: "First" })], nextCursor: "c1" },
+      c1: {
+        items: [
+          anEvent({
+            id: "0195f0a0-0000-7000-8000-0000000000e2",
+            title: "Second",
+          }),
+        ],
+        nextCursor: null,
+      },
+    });
+    renderScreen(<EventsPage />, OWNER);
+    const user = userEvent.setup();
+
+    expect(
+      await screen.findByText("1 shown, more to load"),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Load more" }));
+    expect(await screen.findByText("2 shown")).toBeInTheDocument();
+    expect(
+      screen.getByRole("columnheader", { name: "Starts (event time zone)" }),
+    ).toBeInTheDocument();
+  });
+
+  describe("live now", () => {
+    function serveLive(live: EventPage, list: EventPage) {
+      const requests: URL[] = [];
+      server.use(
+        http.get("*/api/v1/events", ({ request }) => {
+          const url = new URL(request.url);
+          requests.push(url);
+          return HttpResponse.json(
+            url.searchParams.get("status") === "LIVE" ? live : list,
+          );
+        }),
+      );
+      return requests;
+    }
+    const PARTNER = anEvent({
+      id: "0195f0a0-0000-7000-8000-0000000000e3",
+      title: "Partner briefing",
+      status: "LIVE",
+      startsAt: "2026-12-14T19:00:00.000Z",
+      timeZone: "Europe/London",
+    });
+
+    it("puts a live event first, one step from its operations room, whatever the list shows", async () => {
+      const requests = serveLive(
+        { items: [PARTNER], nextCursor: null },
+        { items: [anEvent()], nextCursor: null },
+      );
+      renderScreen(<EventsPage />, OWNER);
+
+      const row = await screen.findByRole("region", { name: "Live now" });
+      expect(row).toHaveTextContent("Partner briefing");
+      expect(row).toHaveTextContent("Mon, 14 Dec 2026, 19:00 GMT");
+      expect(
+        screen.getByRole("link", { name: "Open operations room" }),
+      ).toHaveAttribute("href", `/events/${PARTNER.id}/live`);
+      expect(
+        requests.some(
+          (url) =>
+            url.searchParams.get("status") === "LIVE" &&
+            url.searchParams.get("limit") === "5",
+        ),
+      ).toBe(true);
+    });
+
+    it("says how many more are live", async () => {
+      serveLive(
+        {
+          items: [
+            PARTNER,
+            anEvent({
+              id: "0195f0a0-0000-7000-8000-0000000000e4",
+              status: "LIVE",
+            }),
+          ],
+          nextCursor: null,
+        },
+        { items: [], nextCursor: null },
+      );
+      renderScreen(<EventsPage />, OWNER);
+
+      expect(
+        await screen.findByText("1 more event is live."),
+      ).toBeInTheDocument();
+    });
+
+    it("shows nothing when no event is live", async () => {
+      serveLive(
+        { items: [], nextCursor: null },
+        { items: [anEvent()], nextCursor: null },
+      );
+      renderScreen(<EventsPage />, OWNER);
+
+      await screen.findByRole("link", { name: "Product launch" });
+      expect(
+        screen.queryByRole("region", { name: "Live now" }),
+      ).not.toBeInTheDocument();
+    });
   });
 
   it("offers New event to Managers and Owners, not Analysts", () => {

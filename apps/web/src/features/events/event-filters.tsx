@@ -44,8 +44,17 @@ export function EventFilters({
     });
   }
 
+  function clear() {
+    setQ("");
+    setStatus("");
+    setFromDay("");
+    setToDay("");
+    setError("");
+    onChange({});
+  }
+
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-3 border-b px-5 py-4">
       <Button
         type="button"
         variant="outline"
@@ -67,15 +76,16 @@ export function EventFilters({
         role="search"
         onSubmit={apply}
         className={cn(
-          "grid gap-4 sm:grid-cols-[1fr_10rem_9rem_9rem_auto] sm:items-end",
+          "grid gap-x-3 gap-y-4 min-[640px]:grid-cols-2 min-[640px]:items-end min-[1151px]:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))_auto]",
           !shown && "max-sm:hidden",
         )}
       >
-        <div className="sm:col-span-5">
+        <div className="empty:hidden min-[640px]:col-span-full">
           <FormAlert message={error} />
         </div>
         <FormField
           label="Search titles"
+          placeholder="Search by title"
           value={q}
           onChange={(event) => {
             setQ(event.target.value);
@@ -111,9 +121,14 @@ export function EventFilters({
             setToDay(event.target.value);
           }}
         />
-        <Button type="submit" variant="outline">
-          Search
-        </Button>
+        <div className="flex gap-2 min-[640px]:col-span-full min-[1151px]:col-span-1">
+          <Button type="submit" variant="outline">
+            Search
+          </Button>
+          <Button type="button" variant="ghost" onClick={clear}>
+            Clear
+          </Button>
+        </div>
       </form>
     </div>
   );

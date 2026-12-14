@@ -27,7 +27,9 @@ async function signIn(page: Page, email: string) {
   await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("heading", { name: "Events" })).toBeVisible({
+  await expect(
+    page.getByRole("heading", { name: "Events", exact: true }),
+  ).toBeVisible({
     timeout: SIGNED_IN_MS,
   });
   await page.getByRole("link", { name: "Team" }).click();
@@ -40,7 +42,9 @@ async function signUp(page: Page, name: string, email: string) {
   await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByRole("heading", { name: "Events" })).toBeVisible({
+  await expect(
+    page.getByRole("heading", { name: "Events", exact: true }),
+  ).toBeVisible({
     timeout: SIGNED_IN_MS,
   });
   await page.getByRole("link", { name: "Team" }).click();
@@ -187,7 +191,9 @@ test.describe("a crafted next parameter", () => {
       await page.getByLabel("Password").fill(PASSWORD);
       await page.getByRole("button", { name: "Sign in" }).click();
 
-      await expect(page.getByRole("heading", { name: "Events" })).toBeVisible({
+      await expect(
+        page.getByRole("heading", { name: "Events", exact: true }),
+      ).toBeVisible({
         timeout: SIGNED_IN_MS,
       });
       expect(new URL(page.url()).origin).toBe(new URL(baseURL ?? "").origin);
