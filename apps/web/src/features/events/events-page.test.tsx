@@ -69,6 +69,44 @@ describe("EventsPage", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("keeps Load more disabled, and says so, while the next page loads (tested before the UI rebuild moved it)", async () => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.get("*/api/v1/events", async ({ request }) => {
+        if (new URL(request.url).searchParams.get("cursor") === "c1") {
+          await held;
+          return HttpResponse.json({
+            items: [
+              anEvent({
+                id: "0195f0a0-0000-7000-8000-0000000000e2",
+                title: "Second",
+              }),
+            ],
+            nextCursor: null,
+          });
+        }
+        return HttpResponse.json({
+          items: [anEvent({ title: "First" })],
+          nextCursor: "c1",
+        });
+      }),
+    );
+    renderScreen(<EventsPage />, OWNER);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Load more" }));
+
+    const loading = await screen.findByRole("button", { name: "Loading…" });
+    expect(loading).toBeDisabled();
+    release();
+    expect(
+      await screen.findByRole("link", { name: "Second" }),
+    ).toBeInTheDocument();
+  });
+
   it("keeps search and filters behind one button on a phone (the first-use report, December 2026)", async () => {
     serveEvents({ "": { items: [], nextCursor: null } });
     renderScreen(<EventsPage />, OWNER);
