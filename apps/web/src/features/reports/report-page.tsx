@@ -5,8 +5,10 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect } from "react";
 
-import { EventTabs } from "../events/event-tabs";
+import { Download } from "lucide-react";
 import { toast } from "sonner";
+
+import { Panel } from "@/components/panel";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -16,7 +18,8 @@ import { saveFile } from "@/lib/save-file";
 import { formatInZone, timeInZone } from "@/lib/time";
 
 import { MinuteChart } from "../charts/minute-chart";
-import { Figure, ofExpected, share } from "./figures";
+import { EventPageHeader } from "../events/event-page-header";
+import { Figure, FigureRow, ofExpected, share } from "./figures";
 import { remember } from "../onboarding/visits";
 import { StreamAfterEndNotice } from "./stream-after-end";
 import { useMe } from "../shell/me-context";
@@ -51,20 +54,49 @@ export function ReportPage({ eventId }: Readonly<{ eventId: string }>) {
   });
 
   return (
-    <div className="grid gap-8">
+    <div className="grid gap-6">
       {report.data === undefined ? (
-        <Link
-          href={`/events/${eventId}`}
-          className="text-sm text-muted-foreground hover:underline"
-        >
-          ← Launch Control
-        </Link>
+        <>
+          <Link
+            href={`/events/${eventId}`}
+            className="text-sm text-muted-foreground hover:underline"
+          >
+            ← Launch Control
+          </Link>
+          <h1 className="type-h1">Report</h1>
+        </>
       ) : (
-        <EventTabs event={report.data.event} current="report" />
+        <EventPageHeader
+          event={report.data.event}
+          current="report"
+          label={`Report: ${report.data.event.title}`}
+          subtitle={
+            <>
+              {formatInZone(
+                report.data.event.startsAt,
+                report.data.event.timeZone,
+              )}{" "}
+              –{" "}
+              {formatInZone(
+                report.data.event.endsAt,
+                report.data.event.timeZone,
+              )}
+            </>
+          }
+          actions={
+            <Button
+              variant="outline"
+              disabled={download.isPending}
+              onClick={() => {
+                download.mutate(report.data.event.slug);
+              }}
+            >
+              <Download aria-hidden="true" />
+              Download CSV
+            </Button>
+          }
+        />
       )}
-      {report.data === undefined ? (
-        <h1 className="text-2xl font-semibold tracking-tight">Report</h1>
-      ) : null}
       {report.isPending ? <p>Loading…</p> : null}
       {report.isError ? <NoReport error={report.error} /> : null}
       {report.data === undefined ? null : (
@@ -74,15 +106,7 @@ export function ReportPage({ eventId }: Readonly<{ eventId: string }>) {
           zone={report.data.event.timeZone}
         />
       )}
-      {report.data === undefined ? null : (
-        <Report
-          report={report.data}
-          downloading={download.isPending}
-          onDownload={() => {
-            download.mutate(report.data.event.slug);
-          }}
-        />
-      )}
+      {report.data === undefined ? null : <Report report={report.data} />}
     </div>
   );
 }
@@ -104,43 +128,16 @@ function NoReport({ error }: Readonly<{ error: Error }>) {
   );
 }
 
-function Report({
-  report,
-  downloading,
-  onDownload,
-}: Readonly<{
-  report: EventReport;
-  downloading: boolean;
-  onDownload: () => void;
-}>) {
+function Report({ report }: Readonly<{ report: EventReport }>) {
   const { event, funnel, audience, questions, chat, incidents } = report;
   const zone = event.timeZone;
   return (
     <>
-      <header className="grid gap-2">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight">
-            Report: {event.title}
-          </h1>
-          <Button
-            variant="outline"
-            className="ml-auto"
-            disabled={downloading}
-            onClick={onDownload}
-          >
-            Download CSV
-          </Button>
-        </div>
-        <p className="text-muted-foreground">
-          {formatInZone(event.startsAt, zone)} –{" "}
-          {formatInZone(event.endsAt, zone)}
-        </p>
-      </header>
-      <section aria-labelledby="funnel-heading" className="grid gap-2">
-        <h2 id="funnel-heading" className="text-lg font-semibold">
+      <section aria-labelledby="funnel-heading" className="grid gap-3">
+        <h2 id="funnel-heading" className="type-h3 font-[650]">
           Registration
         </h2>
-        <dl className="grid gap-2 sm:grid-cols-3">
+        <dl className="grid gap-4 sm:grid-cols-3">
           <Figure
             term="Registered"
             value={funnel.registered}
@@ -159,91 +156,92 @@ function Report({
           />
         </dl>
       </section>
-      <section aria-labelledby="audience-heading" className="grid gap-2">
-        <h2 id="audience-heading" className="text-lg font-semibold">
-          Audience
-        </h2>
-        <dl className="grid gap-2 sm:grid-cols-3">
-          <Figure term="Peak" value={audience.peak} />
-          <Figure term="Average" value={audience.average} />
-        </dl>
-        <MinuteChart
-          label="Viewers per minute, with incidents shaded"
-          unit={{ one: "viewer", other: "viewers" }}
-          timeZone={zone}
-          points={audience.series.map((point) => ({
-            minute: point.minute,
-            value: point.viewers,
-            marked: point.incident,
-          }))}
-        />
-      </section>
-      <section aria-labelledby="interaction-heading" className="grid gap-2">
-        <h2 id="interaction-heading" className="text-lg font-semibold">
-          Interaction
-        </h2>
-        <dl className="grid gap-2 sm:grid-cols-3">
-          <Figure term="Questions asked" value={questions.asked} />
-          <Figure
-            term="Questions answered"
-            value={questions.answered}
-            share={share(questions.answered, questions.asked)}
+      <Panel title="Audience">
+        <div className="grid gap-5">
+          <dl className="flex flex-wrap gap-x-12 gap-y-4">
+            <Figure bare term="Peak" value={audience.peak} />
+            <Figure bare term="Average" value={audience.average} />
+          </dl>
+          <MinuteChart
+            label="Viewers per minute, with incidents shaded"
+            unit={{ one: "viewer", other: "viewers" }}
+            timeZone={zone}
+            points={audience.series.map((point) => ({
+              minute: point.minute,
+              value: point.viewers,
+              marked: point.incident,
+            }))}
           />
-          <Figure term="Chat messages" value={chat.messages} />
-        </dl>
-      </section>
-      <section aria-labelledby="incidents-heading" className="grid gap-2">
-        <h2 id="incidents-heading" className="text-lg font-semibold">
-          Incidents
-        </h2>
-        {incidents.length === 0 && report.backupPeriods.length === 0 ? (
-          <p className="text-muted-foreground">None.</p>
-        ) : (
-          <ul className="grid gap-1">
-            {streamHistory(report).map((line) => (
-              <li key={line.key}>
-                {line.kind === "INCIDENT"
-                  ? `Stream down from ${timeInZone(line.from, zone)} ${
-                      line.to === null
-                        ? "until the end"
-                        : `to ${timeInZone(line.to, zone)}`
-                    }`
-                  : `Attendees watched the backup stream from ${timeInZone(line.from, zone)} to ${timeInZone(line.to, zone)} (${
-                      line.automatic
-                        ? "moved automatically"
-                        : "moved by the team"
-                    })`}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+        </div>
+      </Panel>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Panel title="Interaction">
+          <dl className="grid">
+            <FigureRow term="Questions asked" value={questions.asked} />
+            <FigureRow
+              term="Questions answered"
+              value={questions.answered}
+              share={share(questions.answered, questions.asked)}
+            />
+            <FigureRow term="Chat messages" value={chat.messages} />
+          </dl>
+        </Panel>
+        <Panel title="Incidents">
+          {incidents.length === 0 && report.backupPeriods.length === 0 ? (
+            <p className="text-muted-foreground">None.</p>
+          ) : (
+            <ul className="grid text-sm">
+              {streamHistory(report).map((line) => (
+                <li
+                  key={line.key}
+                  className="border-b py-3 first:pt-0 last:border-0 last:pb-0"
+                >
+                  {line.kind === "INCIDENT"
+                    ? `Stream down from ${timeInZone(line.from, zone)} ${
+                        line.to === null
+                          ? "until the end"
+                          : `to ${timeInZone(line.to, zone)}`
+                      }`
+                    : `Attendees watched the backup stream from ${timeInZone(line.from, zone)} to ${timeInZone(line.to, zone)} (${
+                        line.automatic
+                          ? "moved automatically"
+                          : "moved by the team"
+                      })`}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      </div>
       {report.polls.length === 0 ? null : (
-        <section aria-labelledby="polls-heading" className="grid gap-3">
-          <h2 id="polls-heading" className="text-lg font-semibold">
-            Polls
-          </h2>
-          {report.polls.map((poll) => (
-            <div key={poll.id} className="grid gap-1.5 rounded-lg border p-4">
-              <h3 className="font-medium">{poll.question}</h3>
-              <ul className="grid gap-1 text-sm">
-                {poll.options.map((option) => (
-                  <li key={option.label} className="flex gap-2">
-                    <span className="grow">{option.label}</span>
-                    <span className="figures">
-                      {option.votes} {share(option.votes, poll.totalVotes)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <p className="text-sm text-muted-foreground">
-                {poll.totalVotes} {poll.totalVotes === 1 ? "answer" : "answers"}
-              </p>
-            </div>
-          ))}
-        </section>
+        <Panel title="Polls">
+          <div className="grid gap-6">
+            {report.polls.map((poll) => (
+              <div key={poll.id} className="grid gap-2">
+                <h3 className="font-[650]">{poll.question}</h3>
+                <ul className="grid text-sm">
+                  {poll.options.map((option) => (
+                    <li
+                      key={option.label}
+                      className="flex gap-2 border-b py-2.5 last:border-0"
+                    >
+                      <span className="grow">{option.label}</span>
+                      <span className="tabular-nums">
+                        {option.votes} {share(option.votes, poll.totalVotes)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-xs text-muted-foreground">
+                  {poll.totalVotes}{" "}
+                  {poll.totalVotes === 1 ? "answer" : "answers"}
+                </p>
+              </div>
+            ))}
+          </div>
+        </Panel>
       )}
-      <p className="text-sm text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         Audience figures as of {formatInZone(report.generatedAt, zone)}.
       </p>
     </>

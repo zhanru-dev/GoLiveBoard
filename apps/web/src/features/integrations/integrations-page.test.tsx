@@ -98,6 +98,14 @@ describe("IntegrationsPage", () => {
     const notice = await screen.findByRole("alert");
     expect(within(notice).getByText("whsec_shown-once")).toBeInTheDocument();
 
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+    await user.click(within(notice).getByRole("button", { name: "Copy" }));
+    expect(writeText).toHaveBeenCalledWith("whsec_shown-once");
+
     await user.click(screen.getByRole("button", { name: "I have saved it" }));
     expect(screen.queryByText("whsec_shown-once")).toBeNull();
   });

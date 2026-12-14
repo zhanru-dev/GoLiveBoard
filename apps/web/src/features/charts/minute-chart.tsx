@@ -1,4 +1,5 @@
 import { timeInZone } from "@/lib/time";
+import { DISCLOSURE, DISCLOSURE_SUMMARY } from "@/components/form-actions";
 
 export interface MinutePoint {
   readonly minute: string;
@@ -140,8 +141,8 @@ export function MinuteChart({
       <figcaption className="text-sm text-muted-foreground">
         {summary}
       </figcaption>
-      <details className="text-sm">
-        <summary className="cursor-pointer">Show the figures</summary>
+      <details className={DISCLOSURE}>
+        <summary className={DISCLOSURE_SUMMARY}>Show the figures</summary>
         <table className="mt-2 w-full text-left">
           <thead>
             <tr>

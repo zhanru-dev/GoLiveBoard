@@ -98,6 +98,10 @@ describe("AuditPage", () => {
     );
     await user.type(within(filters).getByLabelText("Action"), "event.created");
     await user.type(within(filters).getByLabelText("From"), "2026-11-16T09:00");
+    await user.type(
+      within(filters).getByLabelText("Before"),
+      "2026-11-17T18:00",
+    );
     await user.click(within(filters).getByRole("button", { name: "Search" }));
 
     await expect.poll(() => queries.length).toBe(2);
@@ -106,6 +110,9 @@ describe("AuditPage", () => {
     expect(searched?.get("action")).toBe("event.created");
     expect(searched?.get("from")).toBe(
       new Date("2026-11-16T09:00").toISOString(),
+    );
+    expect(searched?.get("to")).toBe(
+      new Date("2026-11-17T18:00").toISOString(),
     );
     expect(await screen.findByText("Nothing matches.")).toBeInTheDocument();
   });

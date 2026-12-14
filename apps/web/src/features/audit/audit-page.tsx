@@ -9,6 +9,8 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { z } from "zod";
 
+import { PageHeader } from "@/components/page-header";
+import { PanelEmpty } from "@/components/panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -46,7 +48,10 @@ const NONE: Filters = { actorId: "", action: "", from: "", to: "" };
 export function AuditPage() {
   return (
     <div className="grid gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Audit trail</h1>
+      <PageHeader
+        title="Audit trail"
+        description="Who changed what in this workspace, and when."
+      />
       <AuditTrail eventId="" />
     </div>
   );
@@ -85,107 +90,111 @@ export function AuditTrail({ eventId }: Readonly<{ eventId: string }>) {
   const items = entries.data?.pages.flatMap((page) => page.items) ?? [];
 
   return (
-    <div className="grid gap-6">
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          setFilters(draft);
-        }}
-        aria-label="Filters"
-        className="grid gap-4 sm:grid-cols-[1fr_1fr_1fr_1fr_auto] sm:items-end"
-      >
-        <div className="grid gap-2">
-          <Label htmlFor="audit-actor">Who</Label>
-          <select
-            id="audit-actor"
-            className="h-9 rounded-md border bg-background px-2 text-sm"
-            value={draft.actorId}
-            onChange={(event) => {
-              setDraft({ ...draft, actorId: event.target.value });
-            }}
-          >
-            <option value="">Anyone</option>
-            {(members.data ?? []).map((member) => (
-              <option key={member.userId} value={member.userId}>
-                {member.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="audit-action">Action</Label>
-          <Input
-            id="audit-action"
-            placeholder="event.transitioned"
-            value={draft.action}
-            onChange={(event) => {
-              setDraft({ ...draft, action: event.target.value.trim() });
-            }}
-          />
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="audit-from">From</Label>
-          <Input
-            id="audit-from"
-            type="datetime-local"
-            value={draft.from}
-            onChange={(event) => {
-              setDraft({ ...draft, from: event.target.value });
-            }}
-          />
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="audit-to">Before</Label>
-          <Input
-            id="audit-to"
-            type="datetime-local"
-            value={draft.to}
-            onChange={(event) => {
-              setDraft({ ...draft, to: event.target.value });
-            }}
-          />
-        </div>
-        <Button type="submit">Search</Button>
-      </form>
-      {entries.isError ? (
-        <p role="alert" className="text-destructive">
-          {errorMessage(entries.error)}
-        </p>
-      ) : null}
-      {entries.isPending ? <p>Loading…</p> : null}
-      {entries.isSuccess && items.length === 0 ? (
-        <p className="text-muted-foreground">Nothing matches.</p>
-      ) : null}
-      {items.length === 0 ? null : (
-        <Table scrollLabel="Audit entries">
-          <TableHeader>
-            <TableRow>
-              <TableHead>When</TableHead>
-              <TableHead>Who</TableHead>
-              <TableHead>Action</TableHead>
-              <TableHead>Change</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {items.map((entry) => (
-              <TableRow key={entry.id}>
-                <TableCell className="whitespace-nowrap">
-                  <time dateTime={entry.occurredAt}>
-                    {timeFormat.format(new Date(entry.occurredAt))}
-                  </time>
-                </TableCell>
-                <TableCell>{actorName(entry)}</TableCell>
-                <TableCell className="font-mono text-sm whitespace-normal">
-                  {entry.action}
-                </TableCell>
-                <TableCell className="max-w-md text-sm break-words whitespace-normal">
-                  {change(entry)}
-                </TableCell>
+    <div className="grid gap-4">
+      <div className="overflow-hidden rounded-lg border bg-card">
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            setFilters(draft);
+          }}
+          aria-label="Filters"
+          className="grid gap-3 border-b p-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end"
+        >
+          <div className="grid gap-2">
+            <Label htmlFor="audit-actor">Who</Label>
+            <select
+              id="audit-actor"
+              className="min-h-[39px] w-full rounded-[6px] border border-input bg-card px-[11px] py-[9px] text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm"
+              value={draft.actorId}
+              onChange={(event) => {
+                setDraft({ ...draft, actorId: event.target.value });
+              }}
+            >
+              <option value="">Anyone</option>
+              {(members.data ?? []).map((member) => (
+                <option key={member.userId} value={member.userId}>
+                  {member.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="audit-action">Action</Label>
+            <Input
+              id="audit-action"
+              placeholder="event.transitioned"
+              value={draft.action}
+              onChange={(event) => {
+                setDraft({ ...draft, action: event.target.value.trim() });
+              }}
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="audit-from">From</Label>
+            <Input
+              id="audit-from"
+              type="datetime-local"
+              value={draft.from}
+              onChange={(event) => {
+                setDraft({ ...draft, from: event.target.value });
+              }}
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="audit-to">Before</Label>
+            <Input
+              id="audit-to"
+              type="datetime-local"
+              value={draft.to}
+              onChange={(event) => {
+                setDraft({ ...draft, to: event.target.value });
+              }}
+            />
+          </div>
+          <Button type="submit" className="max-lg:w-full sm:max-lg:col-span-2">
+            Search
+          </Button>
+        </form>
+        {entries.isError ? (
+          <p role="alert" className="px-5 py-4 text-destructive">
+            {errorMessage(entries.error)}
+          </p>
+        ) : null}
+        {entries.isPending ? <p className="px-5 py-4">Loading…</p> : null}
+        {entries.isSuccess && items.length === 0 ? (
+          <PanelEmpty>Nothing matches.</PanelEmpty>
+        ) : null}
+        {items.length === 0 ? null : (
+          <Table scrollLabel="Audit entries">
+            <TableHeader>
+              <TableRow>
+                <TableHead>When</TableHead>
+                <TableHead>Who</TableHead>
+                <TableHead>Action</TableHead>
+                <TableHead>Change</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
+            </TableHeader>
+            <TableBody>
+              {items.map((entry) => (
+                <TableRow key={entry.id}>
+                  <TableCell className="whitespace-nowrap">
+                    <time dateTime={entry.occurredAt}>
+                      {timeFormat.format(new Date(entry.occurredAt))}
+                    </time>
+                  </TableCell>
+                  <TableCell>{actorName(entry)}</TableCell>
+                  <TableCell className="font-mono text-sm whitespace-normal">
+                    {entry.action}
+                  </TableCell>
+                  <TableCell className="max-w-md text-sm break-words whitespace-normal">
+                    {change(entry)}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </div>
       {entries.hasNextPage ? (
         <Button
           variant="outline"

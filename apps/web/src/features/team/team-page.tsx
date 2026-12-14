@@ -1,5 +1,8 @@
 "use client";
 
+import { PageHeader } from "@/components/page-header";
+import { Panel } from "@/components/panel";
+
 import { useMe } from "../shell/me-context";
 import { InviteForm, PendingInvitations } from "./invitations";
 import { MembersTable } from "./members-table";
@@ -8,25 +11,23 @@ export function TeamPage() {
   const me = useMe();
   const isOwner = me.activeWorkspace.role === "OWNER";
   return (
-    <div className="grid gap-10">
-      <section aria-labelledby="members-heading" className="grid gap-4">
-        <h1
-          id="members-heading"
-          className="text-2xl font-semibold tracking-tight"
-        >
-          Team
-        </h1>
+    <div className="grid gap-6">
+      <PageHeader
+        title="Team"
+        description="Who belongs to this workspace, and what each of them may do."
+      />
+      <Panel title="Members" flush>
         <MembersTable />
-      </section>
+      </Panel>
       {isOwner ? (
-        <section aria-labelledby="invite-heading" className="grid gap-4">
-          <h2 id="invite-heading" className="text-lg font-semibold">
-            Invite someone
-          </h2>
-          <InviteForm />
-          <h2 className="text-lg font-semibold">Pending invitations</h2>
-          <PendingInvitations />
-        </section>
+        <>
+          <Panel title="Invite someone">
+            <InviteForm />
+          </Panel>
+          <Panel title="Pending invitations" flush>
+            <PendingInvitations />
+          </Panel>
+        </>
       ) : null}
     </div>
   );

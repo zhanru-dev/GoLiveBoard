@@ -167,6 +167,13 @@ describe("InvitesPage (FR-ADM-1)", () => {
     expect(shown).toHaveTextContent("it is shown only once");
     expect(screen.getByLabelText("Who it is for")).toHaveValue("");
 
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+    await user.click(within(shown).getByRole("button", { name: "Copy code" }));
+    expect(writeText).toHaveBeenCalledWith("K7QX2-9MDTR-4WZB8-HNC3P");
     await user.click(within(shown).getByRole("button", { name: "Done" }));
     expect(screen.queryByText("K7QX2-9MDTR-4WZB8-HNC3P")).toBeNull();
   });
@@ -227,6 +234,18 @@ describe("InvitesPage (FR-ADM-1)", () => {
 
     await user.click(
       await screen.findByRole("button", {
+        name: "Withdraw the code for acme-interview",
+      }),
+    );
+    await user.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Keep it",
+      }),
+    );
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(withdrawn).toEqual([]);
+    await user.click(
+      screen.getByRole("button", {
         name: "Withdraw the code for acme-interview",
       }),
     );
@@ -310,5 +329,14 @@ describe("InvitesPage (FR-ADM-1)", () => {
     expect(
       await screen.findByText("A code is on its way to grace@example.com"),
     ).toBeInTheDocument();
+    // The answered ones, out of the way until asked for.
+    const answered = screen.getByText("Answered requests");
+    expect(
+      screen.getByText("Ada Byron (ada@example.com): declined"),
+    ).not.toBeVisible();
+    await user.click(answered);
+    expect(
+      screen.getByText("Ada Byron (ada@example.com): declined"),
+    ).toBeVisible();
   });
 });

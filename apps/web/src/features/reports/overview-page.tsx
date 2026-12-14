@@ -6,6 +6,10 @@ import Link from "next/link";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 
+import { Download } from "lucide-react";
+
+import { PageHeader } from "@/components/page-header";
+import { Panel } from "@/components/panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -80,17 +84,20 @@ export function OverviewPage() {
   const valid = from !== "" && to !== "" && from <= to;
 
   return (
-    <div className="grid gap-8">
-      <header className="grid max-w-3xl gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">Reports</h1>
-        <p className="text-muted-foreground">
-          Every completed event over a span, and how they compare. Each
-          event&apos;s own report has its audience minute by minute.
-        </p>
-      </header>
+    <div className="grid gap-6">
+      <PageHeader
+        title="Reports"
+        description={
+          <>
+            Every completed event over a span, and how they compare. Each
+            event&apos;s own report has its audience minute by minute.
+          </>
+        }
+      />
 
       <form
-        className="flex flex-wrap items-end gap-3"
+        aria-label="Reporting period"
+        className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-4"
         onSubmit={(submitted) => {
           submitted.preventDefault();
           if (valid) {
@@ -98,7 +105,7 @@ export function OverviewPage() {
           }
         }}
       >
-        <div className="grid gap-1.5">
+        <div className="grid min-w-[10rem] flex-1 gap-2">
           <Label htmlFor={fromId}>From</Label>
           <Input
             id={fromId}
@@ -112,7 +119,7 @@ export function OverviewPage() {
             }}
           />
         </div>
-        <div className="grid gap-1.5">
+        <div className="grid min-w-[10rem] flex-1 gap-2">
           <Label htmlFor={toId}>To</Label>
           <Input
             id={toId}
@@ -123,7 +130,7 @@ export function OverviewPage() {
             }}
           />
         </div>
-        <Button type="submit" variant="outline" disabled={!valid}>
+        <Button type="submit" disabled={!valid} className="max-[560px]:w-full">
           Show
         </Button>
       </form>
@@ -170,6 +177,7 @@ function Overview({
           disabled={downloading}
           onClick={onDownload}
         >
+          <Download aria-hidden="true" />
           Download CSV
         </Button>
       </div>
@@ -184,11 +192,11 @@ function Overview({
         </p>
       ) : (
         <>
-          <section aria-labelledby="totals-heading" className="grid gap-2">
-            <h2 id="totals-heading" className="text-lg font-semibold">
+          <section aria-labelledby="totals-heading" className="grid gap-3">
+            <h2 id="totals-heading" className="type-h3 font-[650]">
               In total
             </h2>
-            <dl className="grid gap-2 sm:grid-cols-3">
+            <dl className="grid gap-4 sm:grid-cols-3">
               <Figure term="Registered" value={totals.registered} />
               <Figure
                 term="Attended"
@@ -208,10 +216,7 @@ function Overview({
               <Figure term="Incidents" value={totals.incidents} />
             </dl>
           </section>
-          <section aria-labelledby="months-heading" className="grid gap-2">
-            <h2 id="months-heading" className="text-lg font-semibold">
-              By month
-            </h2>
+          <Panel title="By month">
             <MonthBars
               label="Attendees per month"
               unit="attendees"
@@ -220,11 +225,8 @@ function Overview({
                 value: attended,
               }))}
             />
-          </section>
-          <section aria-labelledby="events-heading" className="grid gap-2">
-            <h2 id="events-heading" className="text-lg font-semibold">
-              Events
-            </h2>
+          </Panel>
+          <Panel title="Events" flush>
             <Table scrollLabel="Completed events">
               <TableHeader>
                 <TableRow>
@@ -268,7 +270,7 @@ function Overview({
                 ))}
               </TableBody>
             </Table>
-          </section>
+          </Panel>
         </>
       )}
     </>

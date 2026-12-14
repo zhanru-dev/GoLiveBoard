@@ -18,6 +18,9 @@ import { FormAlert } from "@/components/form-alert";
 import { FormField } from "@/components/form-field";
 import { PasswordField } from "@/components/password-field";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { FormActions } from "@/components/form-actions";
+import { PageHeader } from "@/components/page-header";
+import { Panel } from "@/components/panel";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
@@ -29,25 +32,20 @@ import { useMe } from "../shell/me-context";
 export function AccountPage() {
   const me = useMe();
   return (
-    <div className="grid max-w-xl gap-10">
-      <section aria-labelledby="account-heading" className="grid gap-2">
-        <h1
-          id="account-heading"
-          className="text-2xl font-semibold tracking-tight"
-        >
-          Account
-        </h1>
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+    <div className="mx-auto grid w-full max-w-[916px] gap-6">
+      <PageHeader
+        title="Account security"
+        description="Your sign-in: the password, and two-step verification."
+      />
+      <Panel title="Your details">
+        <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
           <dt className="text-muted-foreground">Name</dt>
-          <dd>{me.user.name}</dd>
+          <dd className="font-[650]">{me.user.name}</dd>
           <dt className="text-muted-foreground">Email</dt>
-          <dd>{me.user.email}</dd>
+          <dd className="break-all">{me.user.email}</dd>
         </dl>
-      </section>
-      <section aria-labelledby="password-heading" className="grid gap-4">
-        <h2 id="password-heading" className="text-lg font-semibold">
-          Change password
-        </h2>
+      </Panel>
+      <Panel title="Change password">
         {me.activeWorkspace.isDemo ? (
           <p className="text-sm text-muted-foreground">
             Everyone shares the demo&apos;s accounts, so their passwords cannot
@@ -56,14 +54,11 @@ export function AccountPage() {
         ) : (
           <ChangePasswordForm />
         )}
-      </section>
+      </Panel>
       {me.activeWorkspace.isDemo ? null : (
-        <section aria-labelledby="two-step-heading" className="grid gap-4">
-          <h2 id="two-step-heading" className="text-lg font-semibold">
-            Two-step verification
-          </h2>
+        <Panel title="Two-step verification">
           <TwoStep on={me.user.twoStep} />
-        </section>
+        </Panel>
       )}
     </div>
   );
@@ -99,9 +94,9 @@ function TwoStep({ on }: Readonly<{ on: boolean }>) {
   }
   if (now) {
     return (
-      <div className="grid gap-3">
-        <p>
-          <strong className="font-medium">On.</strong> Each sign-in asks for the
+      <div className="grid gap-4">
+        <p className="text-sm">
+          <strong className="font-[650]">On.</strong> Each sign-in asks for the
           code from your authenticator app after your password.
         </p>
         <CodeForm
@@ -221,7 +216,7 @@ function CodeForm({
       method="post"
       onSubmit={(event) => void onSubmit(event)}
       noValidate
-      className="grid max-w-sm gap-4"
+      className="grid gap-4"
     >
       <FormAlert message={formError} />
       <FormField
@@ -237,14 +232,11 @@ function CodeForm({
         error={errors.password?.message}
         {...register("password")}
       />
-      <Button
-        type="submit"
-        variant={variant}
-        className="justify-self-start"
-        disabled={isSubmitting}
-      >
-        {submitLabel}
-      </Button>
+      <FormActions>
+        <Button type="submit" variant={variant} disabled={isSubmitting}>
+          {submitLabel}
+        </Button>
+      </FormActions>
     </form>
   );
 }
@@ -357,13 +349,11 @@ function ChangePasswordForm() {
         error={errors.newPassword?.message}
         {...register("newPassword")}
       />
-      <Button
-        type="submit"
-        className="justify-self-start"
-        disabled={isSubmitting}
-      >
-        Change password
-      </Button>
+      <FormActions>
+        <Button type="submit" disabled={isSubmitting}>
+          Change password
+        </Button>
+      </FormActions>
     </form>
   );
 }

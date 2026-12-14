@@ -84,6 +84,34 @@ describe("TeamPage", () => {
     });
   });
 
+  it("revokes a pending invitation", async () => {
+    const pending: Invitation = {
+      id: "0195f0a0-0000-7000-8000-0000000000c9",
+      email: "linus@example.com",
+      role: "ANALYST",
+      expiresAt: "2026-11-20T09:00:00.000Z",
+      createdAt: "2026-11-13T09:00:00.000Z",
+    };
+    serveTeam([pending]);
+    const revoked: string[] = [];
+    server.use(
+      http.delete("*/api/v1/workspace/invitations/:id", ({ params }) => {
+        revoked.push(String(params.id));
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderScreen(<TeamPage />, OWNER);
+    const user = userEvent.setup();
+    const row = await screen.findByRole("row", { name: /linus@example\.com/ });
+
+    await user.click(within(row).getByRole("button", { name: "Revoke" }));
+
+    await vi.waitFor(() => {
+      expect(revoked).toEqual([pending.id]);
+    });
+    expect(await screen.findByText("Invitation revoked")).toBeInTheDocument();
+  });
+
   it("lets an Owner invite someone", async () => {
     serveTeam();
     let sent: unknown;
