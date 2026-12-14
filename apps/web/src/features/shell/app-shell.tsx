@@ -196,7 +196,7 @@ export function AppShell({
             below, the top bar alone, with the navigation behind Menu, on
             every page, so the page itself comes first. */}
         <div className="grid min-h-dvh grid-cols-[minmax(0,1fr)] content-start bg-canvas min-[851px]:grid-cols-[196px_minmax(0,1fr)] min-[851px]:grid-rows-[auto_1fr] min-[1151px]:grid-cols-[224px_minmax(0,1fr)]">
-          <header className="flex min-h-16 min-w-0 items-center gap-3 border-b bg-card px-4 min-[851px]:col-start-2 min-[851px]:row-start-1 min-[851px]:px-6 min-[1151px]:px-8">
+          <header className="flex min-h-16 min-w-0 items-center gap-3 border-b max-[400px]:gap-2 max-[400px]:px-3 bg-card px-4 min-[851px]:col-start-2 min-[851px]:row-start-1 min-[851px]:px-6 min-[1151px]:px-8">
             <Button
               variant="outline"
               size="icon"
@@ -238,14 +238,17 @@ export function AppShell({
                 )}
               </ol>
             </nav>
-            <div className="ml-auto flex shrink-0 items-center gap-2">
+            <div className="ml-auto flex min-w-0 items-center gap-2 max-[400px]:gap-1.5">
               {demo ? (
                 <>
                   <DemoPill />
                   <Button
                     variant="outline"
                     size="sm"
-                    className="max-[400px]:px-2"
+                    // Two lines on the smallest phones, as the package draws
+                    // it, so the bar never pushes the page sideways (CI's
+                    // Linux fonts ran 6 px past 320).
+                    className="max-[400px]:w-[3.75rem] max-[400px]:px-2 max-[400px]:text-center max-[400px]:leading-tight max-[400px]:whitespace-normal"
                     onClick={openGuide}
                   >
                     <CircleHelp
