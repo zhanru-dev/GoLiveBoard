@@ -24,11 +24,16 @@ export function RegistrationForm({
   slug,
   privacyNoticeVersion,
   demoMode,
+  allowedDomains = [],
 }: Readonly<{
   slug: string;
   privacyNoticeVersion: string;
   demoMode: boolean;
+  /** The event admits addresses at these domains only (FR-AD-2). */
+  allowedDomains?: readonly string[];
 }>) {
+  const domains =
+    allowedDomains.length === 0 ? undefined : either(allowedDomains);
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState("");
@@ -48,6 +53,13 @@ export function RegistrationForm({
     const found: Errors = {
       ...(name === "" && { name: "Enter your name" }),
       ...(email === "" && { email: "Enter your email address" }),
+      // The event's domains are on its page, so saying so before sending
+      // tells nobody more; the API alone would answer as for any address.
+      ...(email !== "" &&
+        domains !== undefined &&
+        !atAllowedDomain(email, allowedDomains) && {
+          email: `That address is not at ${domains}`,
+        }),
       ...(!consent && { consent: "Agree to the privacy notice to register" }),
     };
     setErrors(found);
@@ -141,6 +153,14 @@ export function RegistrationForm({
         type="email"
         autoComplete="email"
         maxLength={254}
+        placeholder={
+          allowedDomains[0] === undefined
+            ? undefined
+            : `name@${allowedDomains[0]}`
+        }
+        hint={
+          domains === undefined ? undefined : `Use an address at ${domains}.`
+        }
         error={errors.email}
       />
       <div className="grid gap-1">
@@ -181,4 +201,24 @@ export function RegistrationForm({
       </FormActions>
     </form>
   );
+}
+
+/**
+ * Whether the API would admit the address at an event open to `domains`
+ * only: the part after its last @, in lower case, is one of them, as
+ * apps/api/src/attendees/domain/admission.ts decides. Here, not from the
+ * contracts, for the public page's script budget (NFR-3).
+ */
+function atAllowedDomain(email: string, domains: readonly string[]): boolean {
+  return domains.includes(
+    email.slice(email.lastIndexOf("@") + 1).toLowerCase(),
+  );
+}
+
+/** "a", "a or b", "a, b or c". */
+function either(domains: readonly string[]): string {
+  const last = domains.at(-1) ?? "";
+  return domains.length < 2
+    ? last
+    : `${domains.slice(0, -1).join(", ")} or ${last}`;
 }

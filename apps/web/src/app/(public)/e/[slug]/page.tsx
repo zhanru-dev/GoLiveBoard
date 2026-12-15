@@ -157,8 +157,14 @@ function Admission({
         </p>
       ) : null}
       {registration.mode === "EMAIL_DOMAIN" ? (
-        <p className="text-sm text-muted-foreground">
-          Open to addresses at {registration.allowedDomains.join(", ")}.
+        // Plain to see: an address elsewhere gets nothing, and is told
+        // nothing (the owner's check of the demo, 15 December 2026).
+        <p className="rounded-[6px] border border-l-4 border-l-primary bg-card px-3 py-2.5 text-sm">
+          Open to addresses at{" "}
+          <strong className="font-[650]">
+            {registration.allowedDomains.join(", ")}
+          </strong>
+          .
         </p>
       ) : null}
       <PrivacyNotice
@@ -169,6 +175,11 @@ function Admission({
         slug={slug}
         privacyNoticeVersion={registration.privacyNoticeVersion}
         demoMode={process.env.DEMO_MODE === "true"}
+        allowedDomains={
+          registration.mode === "EMAIL_DOMAIN"
+            ? registration.allowedDomains
+            : undefined
+        }
       />
     </section>
   );
