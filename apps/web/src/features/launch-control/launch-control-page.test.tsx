@@ -126,8 +126,9 @@ function serveEvent(
     http.get(`*/api/v1/events/${EVENT_ID}/runbook-tasks`, () =>
       HttpResponse.json([TASK]),
     ),
-    http.get(`*/api/v1/events/${EVENT_ID}/access-policy`, () =>
-      HttpResponse.json(problem(404, "NOT_FOUND"), { status: 404 }),
+    http.get(
+      `*/api/v1/events/${EVENT_ID}/access-policy`,
+      () => new HttpResponse(null, { status: 204 }),
     ),
     http.get(`*/api/v1/events/${EVENT_ID}/stream/checks`, () =>
       HttpResponse.json({ items: [], nextCursor: null }),
@@ -135,8 +136,9 @@ function serveEvent(
     http.get(`*/api/v1/events/${EVENT_ID}/incidents`, () =>
       HttpResponse.json([]),
     ),
-    http.get(`*/api/v1/events/${EVENT_ID}/assets/holding-slate`, () =>
-      HttpResponse.json(problem(404, "NOT_FOUND"), { status: 404 }),
+    http.get(
+      `*/api/v1/events/${EVENT_ID}/assets/holding-slate`,
+      () => new HttpResponse(null, { status: 204 }),
     ),
     http.get("*/api/v1/workspace/members", () => HttpResponse.json([])),
     http.get(`*/api/v1/events/${EVENT_ID}/attendees`, () =>
@@ -816,7 +818,7 @@ describe("LaunchControlPage", () => {
     server.use(
       http.get(`*/api/v1/events/${EVENT_ID}/access-policy`, () =>
         stored === null
-          ? HttpResponse.json(problem(404, "NOT_FOUND"), { status: 404 })
+          ? new HttpResponse(null, { status: 204 })
           : HttpResponse.json(policy()),
       ),
       http.put(
@@ -1001,6 +1003,8 @@ describe("LaunchControlPage", () => {
     expect(screen.queryByLabelText("New check")).not.toBeInTheDocument();
     await openStep("Add the image attendees see before the start");
     expect(screen.queryByLabelText("Upload an image")).not.toBeInTheDocument();
+    // None uploaded (the API has no content): said so, not an error.
+    expect(await screen.findByText("No holding slate yet.")).toBeVisible();
     await openSetting("Event details");
     expect(
       await screen.findByRole("button", { name: "Save details" }),

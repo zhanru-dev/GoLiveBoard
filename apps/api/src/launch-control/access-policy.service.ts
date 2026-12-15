@@ -41,18 +41,19 @@ export class AccessPolicyService {
     private readonly signals: RealtimeSignals,
   ) {}
 
-  /** @throws DomainError `NOT_FOUND` when the event has no policy yet */
-  async get(actor: Actor, eventId: string): Promise<AccessPolicy> {
+  /**
+   * The event's policy, or `null` while none has been set: an expected
+   * state of a new event, not an error.
+   *
+   * @throws DomainError `NOT_FOUND` for an event outside the workspace
+   */
+  async find(actor: Actor, eventId: string): Promise<AccessPolicy | null> {
+    await this.assertEventVisible(actor, eventId);
     const row = await this.prisma.accessPolicy.findFirst({
       where: { eventId, event: { workspaceId: actor.workspaceId } },
       select: POLICY_SELECT,
     });
-    if (row === null) {
-      throw new DomainError("NOT_FOUND", {
-        detail: "No access policy has been set for this event.",
-      });
-    }
-    return toAccessPolicy(row);
+    return row === null ? null : toAccessPolicy(row);
   }
 
   /**
@@ -125,5 +126,16 @@ export class AccessPolicyService {
       ...(before !== undefined && { before: snapshot(before) }),
       after: snapshot(after),
     });
+  }
+
+  /** @throws DomainError `NOT_FOUND` for an event outside the workspace */
+  private async assertEventVisible(actor: Actor, eventId: string) {
+    const event = await this.prisma.event.findFirst({
+      where: { id: eventId, workspaceId: actor.workspaceId },
+      select: { id: true },
+    });
+    if (event === null) {
+      throw new DomainError("NOT_FOUND");
+    }
   }
 }

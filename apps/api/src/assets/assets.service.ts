@@ -276,7 +276,11 @@ export class AssetsService {
   }
 
   /** The most recently verified slate, with a short-lived link to view it. */
-  async getHoldingSlate(actor: Actor, eventId: string): Promise<HoldingSlate> {
+  async findHoldingSlate(
+    actor: Actor,
+    eventId: string,
+  ): Promise<HoldingSlate | null> {
+    await this.assertEventVisible(actor, eventId);
     const row = await this.prisma.asset.findFirst({
       where: {
         eventId,
@@ -288,9 +292,7 @@ export class AssetsService {
       select: ASSET_SELECT,
     });
     if (row === null) {
-      throw new DomainError("NOT_FOUND", {
-        detail: "No holding slate has been uploaded for this event.",
-      });
+      return null;
     }
     const downloadUrl = await this.storage.presignDownload(
       row.storageKey,
@@ -383,5 +385,16 @@ export class AssetsService {
       where: { id: assetId },
       select: ASSET_SELECT,
     });
+  }
+
+  /** @throws DomainError `NOT_FOUND` for an event outside the workspace */
+  private async assertEventVisible(actor: Actor, eventId: string) {
+    const event = await this.prisma.event.findFirst({
+      where: { id: eventId, workspaceId: actor.workspaceId },
+      select: { id: true },
+    });
+    if (event === null) {
+      throw new DomainError("NOT_FOUND");
+    }
   }
 }

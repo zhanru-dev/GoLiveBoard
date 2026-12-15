@@ -739,11 +739,12 @@ export const ROUTES: readonly RouteSpec[] = [
     path: "/events/{eventId}/access-policy",
     operationId: "getAccessPolicy",
     tag: "Launch Control",
-    summary: "Who may register; 404 until set",
+    summary: "Who may register",
     access: ANALYST,
     params: ids("eventId"),
     status: 200,
     response: AccessPolicy,
+    otherResponses: { 204: { description: "None set yet" } },
   },
   {
     method: "put",
@@ -842,6 +843,7 @@ export const ROUTES: readonly RouteSpec[] = [
     params: ids("eventId"),
     status: 200,
     response: HoldingSlate,
+    otherResponses: { 204: { description: "None uploaded yet" } },
   },
   {
     method: "post",
@@ -1153,6 +1155,7 @@ export const ROUTES: readonly RouteSpec[] = [
     params: ids("eventId"),
     status: 200,
     response: TriageRun,
+    otherResponses: { 204: { description: "Never triaged" } },
   },
   {
     method: "get",

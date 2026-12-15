@@ -6,7 +6,9 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Res,
 } from "@nestjs/common";
+import type { Response } from "express";
 import {
   TriageDecisionRequest,
   type TriageRun,
@@ -32,11 +34,18 @@ export class TriageController {
   }
 
   @Get("events/:eventId/question-triage-runs/latest")
-  latest(
+  async latest(
     @CurrentActor() actor: Actor,
     @Param("eventId", ParseUUIDPipe) eventId: string,
-  ): Promise<TriageRun> {
-    return this.triage.latest(actor, eventId);
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<TriageRun | undefined> {
+    const run = await this.triage.latest(actor, eventId);
+    if (run === null) {
+      // Never triaged: no content, not an error.
+      response.status(204);
+      return undefined;
+    }
+    return run;
   }
 
   @Get("question-triage-runs/:runId")

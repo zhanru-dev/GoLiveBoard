@@ -6,7 +6,9 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Res,
 } from "@nestjs/common";
+import type { Response } from "express";
 import {
   type Asset,
   type AssetUpload,
@@ -33,11 +35,18 @@ export class AssetsController {
   }
 
   @Get("events/:eventId/assets/holding-slate")
-  getHoldingSlate(
+  async getHoldingSlate(
     @CurrentActor() actor: Actor,
     @Param("eventId", ParseUUIDPipe) eventId: string,
-  ): Promise<HoldingSlate> {
-    return this.assets.getHoldingSlate(actor, eventId);
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<HoldingSlate | undefined> {
+    const slate = await this.assets.findHoldingSlate(actor, eventId);
+    if (slate === null) {
+      // None uploaded yet: no content, not an error.
+      response.status(204);
+      return undefined;
+    }
+    return slate;
   }
 
   @Post("assets/:assetId/complete")

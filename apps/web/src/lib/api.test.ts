@@ -7,6 +7,7 @@ import { server } from "@/testing/server";
 import {
   api,
   ApiError,
+  apiOptional,
   apiText,
   refreshSession,
   SignedOutError,
@@ -180,5 +181,38 @@ describe("api", () => {
       "goliveboard:refresh-session",
       expect.any(Function),
     );
+  });
+});
+
+describe("apiOptional", () => {
+  const Thing = z.object({ name: z.string() });
+
+  it("gives what the API returns", async () => {
+    server.use(
+      http.get("*/api/v1/things/1", () => HttpResponse.json({ name: "one" })),
+    );
+
+    expect(await apiOptional("/things/1", { schema: Thing })).toEqual({
+      name: "one",
+    });
+  });
+
+  it("gives null when the API has no content: not there yet, not an error", async () => {
+    server.use(
+      http.get(
+        "*/api/v1/things/1",
+        () => new HttpResponse(null, { status: 204 }),
+      ),
+    );
+
+    expect(await apiOptional("/things/1", { schema: Thing })).toBeNull();
+  });
+
+  it("still throws on an error, a 404 included", async () => {
+    server.use(http.get("*/api/v1/things/1", () => problem(404, "NOT_FOUND")));
+
+    await expect(
+      apiOptional("/things/1", { schema: Thing }),
+    ).rejects.toBeInstanceOf(ApiError);
   });
 });

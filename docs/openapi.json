@@ -2065,7 +2065,7 @@
         "tags": [
           "Launch Control"
         ],
-        "summary": "Who may register; 404 until set",
+        "summary": "Who may register",
         "description": "Any member of the workspace.",
         "security": [
           {
@@ -2097,6 +2097,9 @@
                 }
               }
             }
+          },
+          "204": {
+            "description": "None set yet"
           },
           "default": {
             "$ref": "#/components/responses/Problem"
@@ -2498,6 +2501,9 @@
                 }
               }
             }
+          },
+          "204": {
+            "description": "None uploaded yet"
           },
           "default": {
             "$ref": "#/components/responses/Problem"
@@ -3813,6 +3819,9 @@
                 }
               }
             }
+          },
+          "204": {
+            "description": "Never triaged"
           },
           "default": {
             "$ref": "#/components/responses/Problem"

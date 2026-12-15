@@ -157,6 +157,22 @@ export async function api<T = undefined>(
   return options.schema.parse(await response.json());
 }
 
+/**
+ * Like `api`, for something that may not exist yet (an event's access
+ * policy, its holding slate, its latest triage run): the API answers `204`
+ * then, and this gives `null`. Any error, `404` included, still throws.
+ */
+export async function apiOptional<T>(
+  path: string,
+  options: RequestOptions<T> & { readonly schema: z.ZodType<T> },
+): Promise<T | null> {
+  const response = await request(path, options);
+  if (response.status === 204) {
+    return null;
+  }
+  return options.schema.parse(await response.json());
+}
+
 /** Like `api`, for an answer that is text (a CSV export, say). */
 export async function apiText(
   path: string,

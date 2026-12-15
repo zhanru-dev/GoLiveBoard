@@ -11,7 +11,7 @@ import { toast } from "sonner";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, apiOptional } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 
 import { remember } from "../onboarding/visits";
@@ -76,20 +76,13 @@ export function TriagePanel({
   // still there when the moderator comes back.
   const latest = useQuery({
     queryKey: ["triage-run-latest", workspaceId, eventId],
-    queryFn: async ({ signal }) => {
-      try {
-        return await api(`/events/${eventId}/question-triage-runs/latest`, {
-          schema: TriageRun,
-          workspaceId,
-          signal,
-        });
-      } catch (error) {
-        if (error instanceof ApiError && error.problem.status === 404) {
-          return null;
-        }
-        throw error;
-      }
-    },
+    // Never triaged: the API has no content, and this gives null.
+    queryFn: ({ signal }) =>
+      apiOptional(`/events/${eventId}/question-triage-runs/latest`, {
+        schema: TriageRun,
+        workspaceId,
+        signal,
+      }),
     retry: false,
   });
   const resumable =

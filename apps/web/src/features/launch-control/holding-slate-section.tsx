@@ -16,7 +16,7 @@ import { toast } from "sonner";
 import { FormAlert } from "@/components/form-alert";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, apiOptional } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 
 import { eventKeys } from "../events/event-keys";
@@ -150,20 +150,13 @@ export function HoldingSlateEditor({
   const [error, setError] = useState("");
   const slate = useQuery({
     queryKey: eventKeys.holdingSlate(control.workspaceId, eventId),
-    queryFn: async ({ signal }) => {
-      try {
-        return await api(`/events/${eventId}/assets/holding-slate`, {
-          schema: HoldingSlate,
-          workspaceId: control.workspaceId,
-          signal,
-        });
-      } catch (failure) {
-        if (failure instanceof ApiError && failure.problem.status === 404) {
-          return null;
-        }
-        throw failure;
-      }
-    },
+    // None uploaded yet: the API has no content, and this gives null.
+    queryFn: ({ signal }) =>
+      apiOptional(`/events/${eventId}/assets/holding-slate`, {
+        schema: HoldingSlate,
+        workspaceId: control.workspaceId,
+        signal,
+      }),
   });
   const upload = useMutation({
     networkMode: "always",
