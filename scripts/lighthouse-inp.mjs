@@ -39,7 +39,17 @@ async function measure() {
     await flow.navigate(url);
     await flow.startTimespan();
     await page.type('input[name="name"]', "Ada Lovelace");
-    await page.type('input[name="email"]', "ada@example.com");
+    // An address the event admits, so the form sends it and the API answers:
+    // an event open to some domains only names one in the placeholder
+    // ("name@northwind.example"), and stops any other before sending.
+    const placeholder = await page.$eval(
+      'input[name="email"]',
+      (input) => input.placeholder,
+    );
+    const domain = placeholder.startsWith("name@")
+      ? placeholder.slice("name@".length)
+      : "example.com";
+    await page.type('input[name="email"]', `ada@${domain}`);
     await page.click('input[name="consent"]');
     await page.click('input[name="remindersOptIn"]');
     await page.click('button[type="submit"]');
