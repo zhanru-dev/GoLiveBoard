@@ -15,7 +15,7 @@ import {
   FormActions,
 } from "@/components/form-actions";
 import { Button } from "@/components/ui/button";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, apiOptional } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 
 import { eventKeys } from "../events/event-keys";
@@ -61,21 +61,13 @@ export function AccessPolicySection({
 export function useAccessPolicy(workspaceId: string, eventId: string) {
   return useQuery({
     queryKey: eventKeys.accessPolicy(workspaceId, eventId),
-    queryFn: async ({ signal }) => {
-      try {
-        return await api(`/events/${eventId}/access-policy`, {
-          schema: AccessPolicy,
-          workspaceId,
-          signal,
-        });
-      } catch (error) {
-        // Not set yet: an expected state, not a failure.
-        if (error instanceof ApiError && error.problem.status === 404) {
-          return null;
-        }
-        throw error;
-      }
-    },
+    // Not set yet: the API has no content, and this gives null.
+    queryFn: ({ signal }) =>
+      apiOptional(`/events/${eventId}/access-policy`, {
+        schema: AccessPolicy,
+        workspaceId,
+        signal,
+      }),
   });
 }
 

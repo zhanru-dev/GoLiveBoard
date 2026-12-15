@@ -130,19 +130,18 @@ export class TriageService {
   /**
    * The event's most recent run, so a moderator who comes back finds it.
    *
-   * @throws DomainError `NOT_FOUND` for an event outside the workspace, or
-   * one never triaged
+   * `null` for an event never triaged: an expected state, not an error.
+   *
+   * @throws DomainError `NOT_FOUND` for an event outside the workspace
    */
-  async latest(actor: Actor, eventId: string): Promise<TriageRun> {
+  async latest(actor: Actor, eventId: string): Promise<TriageRun | null> {
+    await this.assertEventVisible(actor, eventId);
     const row = await this.prisma.triageRun.findFirst({
       where: { eventId, event: { workspaceId: actor.workspaceId } },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       select: TRIAGE_RUN_SELECT,
     });
-    if (row === null) {
-      throw new DomainError("NOT_FOUND");
-    }
-    return toTriageRun(row);
+    return row === null ? null : toTriageRun(row);
   }
 
   /** @throws DomainError `NOT_FOUND` */

@@ -1184,6 +1184,11 @@ describe("AI question triage (FR-RN-6, ADR-0012)", { timeout: 60_000 }, () => {
       owner,
       `/events/${event.id}/question-triage-runs/latest`,
     );
+    const stranger = await client.newOwner("stranger");
+    const elsewhere = await client.get(
+      stranger,
+      `/events/${event.id}/question-triage-runs/latest`,
+    );
     model.answer = () =>
       Promise.resolve(answered({ groups: [], answer_order: [] }));
     const first = await triaged(client, owner, event.id);
@@ -1195,7 +1200,11 @@ describe("AI question triage (FR-RN-6, ADR-0012)", { timeout: 60_000 }, () => {
       `/events/${event.id}/question-triage-runs/latest`,
     );
 
-    expect(none.status).toBe(404);
+    // Never triaged: no content, not an error; another workspace still
+    // learns nothing about the event.
+    expect(none.status).toBe(204);
+    expect(none.text).toBe("");
+    expect(elsewhere.status).toBe(404);
     expect(TriageRun.parse(latest.body)).toMatchObject({
       id: second,
       status: "QUEUED",

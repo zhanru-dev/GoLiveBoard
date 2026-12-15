@@ -166,8 +166,17 @@ describe("holding slate upload (FR-ST-3)", () => {
       await storage.stat(await storageKeyOf(target.assetId)),
     ).toBeUndefined();
     expect((await complete(owner, target.assetId)).status).toBe(422);
+    // No slate yet: no content for the workspace, 404 for anyone else.
+    const none = await api.get(
+      owner,
+      `/events/${event.id}/assets/holding-slate`,
+    );
+    expect(none.status).toBe(204);
+    expect(none.text).toBe("");
+    const stranger = await api.newOwner("stranger");
     expect(
-      (await api.get(owner, `/events/${event.id}/assets/holding-slate`)).status,
+      (await api.get(stranger, `/events/${event.id}/assets/holding-slate`))
+        .status,
     ).toBe(404);
   });
 

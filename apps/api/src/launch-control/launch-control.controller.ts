@@ -100,8 +100,13 @@ export class EventLaunchControlController {
     @CurrentActor() actor: Actor,
     @Param("eventId", ParseUUIDPipe) eventId: string,
     @Res({ passthrough: true }) response: Response,
-  ): Promise<AccessPolicy> {
-    const policy = await this.accessPolicy.get(actor, eventId);
+  ): Promise<AccessPolicy | undefined> {
+    const policy = await this.accessPolicy.find(actor, eventId);
+    if (policy === null) {
+      // Not set yet: no content, not an error.
+      response.status(204);
+      return undefined;
+    }
     response.setHeader("ETag", etagFor(policy.version));
     return policy;
   }

@@ -72,7 +72,7 @@ function serve(runs: TriageRun[], latest: TriageRun | null = null) {
   server.use(
     http.get(`*/api/v1/events/${EVENT_ID}/question-triage-runs/latest`, () =>
       latest === null
-        ? HttpResponse.json(problem(404, "NOT_FOUND"), { status: 404 })
+        ? new HttpResponse(null, { status: 204 })
         : HttpResponse.json(latest),
     ),
     http.post(`*/api/v1/events/${EVENT_ID}/question-triage-runs`, () =>
@@ -294,8 +294,9 @@ describe("TriagePanel", () => {
   it("stops asking when the run cannot be read, and lets the moderator try again", async () => {
     let reads = 0;
     server.use(
-      http.get(`*/api/v1/events/${EVENT_ID}/question-triage-runs/latest`, () =>
-        HttpResponse.json(problem(404, "NOT_FOUND"), { status: 404 }),
+      http.get(
+        `*/api/v1/events/${EVENT_ID}/question-triage-runs/latest`,
+        () => new HttpResponse(null, { status: 204 }),
       ),
       http.post(`*/api/v1/events/${EVENT_ID}/question-triage-runs`, () =>
         HttpResponse.json({ id: RUN_ID }, { status: 202 }),

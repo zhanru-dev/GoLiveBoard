@@ -86,19 +86,13 @@ function serveEvent(task = aReadiness().task) {
     http.get(`*/api/v1/events/${EVENT_ID}/polls`, () =>
       HttpResponse.json({ items: [] }),
     ),
-    http.get(`*/api/v1/events/${EVENT_ID}/access-policy`, () =>
-      HttpResponse.json(problem(404, "NOT_FOUND"), { status: 404 }),
+    http.get(
+      `*/api/v1/events/${EVENT_ID}/access-policy`,
+      () => new HttpResponse(null, { status: 204 }),
     ),
-    http.get(`*/api/v1/events/${EVENT_ID}/question-triage-runs/latest`, () =>
-      HttpResponse.json(
-        {
-          type: "about:blank",
-          title: "Not found",
-          status: 404,
-          code: "NOT_FOUND",
-        },
-        { status: 404 },
-      ),
+    http.get(
+      `*/api/v1/events/${EVENT_ID}/question-triage-runs/latest`,
+      () => new HttpResponse(null, { status: 204 }),
     ),
   );
 }

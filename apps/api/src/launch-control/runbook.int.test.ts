@@ -416,12 +416,19 @@ describe("runbook (FR-LC-1) and access policy (FR-AD-2)", () => {
       privacyNoticeVersion: "2026-11",
     };
 
-    it("is missing until set, then created without If-Match", async () => {
+    it("is empty until set, then created without If-Match", async () => {
       const owner = await api.newOwner();
+      const stranger = await api.newOwner("stranger");
       const event = await createEvent(api, owner);
 
+      // Not set yet: no content, not an error (a console without red for
+      // every new event); another workspace still learns nothing.
+      const none = await api.get(owner, `/events/${event.id}/access-policy`);
+      expect(none.status).toBe(204);
+      expect(none.text).toBe("");
+      expect(none.headers.etag).toBeUndefined();
       expect(
-        (await api.get(owner, `/events/${event.id}/access-policy`)).status,
+        (await api.get(stranger, `/events/${event.id}/access-policy`)).status,
       ).toBe(404);
       const created = await put(owner, event.id, domainOnly);
 

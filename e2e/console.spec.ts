@@ -38,3 +38,34 @@ test("public pages load without console errors or failed requests", async ({
   expect(response.status()).toBe(200);
   expect(response.headers()["content-type"]).toContain("image/");
 });
+
+/**
+ * A new event's own pages, before anything is set: its access policy,
+ * holding slate and triage runs do not exist yet, which the API answers with
+ * no content rather than 404, so the console stays clean for the person
+ * preparing it (the owner's check of the live site, 15 December 2026).
+ */
+test("a new event's Launch Control and operations room load without failed requests", async ({
+  page,
+}) => {
+  const event = await openEvent(page.request);
+  const problems: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") {
+      problems.push(`console: ${message.text()}`);
+    }
+  });
+  page.on("response", (response) => {
+    if (response.status() >= 400) {
+      problems.push(`${String(response.status())} ${response.url()}`);
+    }
+  });
+
+  for (const path of [`/events/${event.id}`, `/events/${event.id}/live`]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+  }
+
+  expect(problems).toEqual([]);
+});
