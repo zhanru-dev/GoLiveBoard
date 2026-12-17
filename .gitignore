@@ -15,6 +15,7 @@ coverage/
 # Test output
 load/out/
 playwright-report/
+smoke-reports/
 test-results/
 blob-report/
 
