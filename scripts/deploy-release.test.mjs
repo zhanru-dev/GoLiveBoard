@@ -157,6 +157,14 @@ function release(env = {}) {
     ),
     steps,
     risk: lines("risk-calls"),
+    // The report folder each smoke run was given, in order (reported()).
+    reports: (() => {
+      try {
+        return lines("reports");
+      } catch {
+        return [];
+      }
+    })(),
     created,
     log: result.stderr,
   };
@@ -409,6 +417,65 @@ describe(
 const failsFirst = (times) =>
   `n=$(cat "$FAKE_STATE/smoke" 2>/dev/null || echo 0); echo $((n + 1)) > "$FAKE_STATE/smoke"; ` +
   `[[ $(cat "$FAKE_STATE/running") != ${SHA} ]] && ((n > ${times}))`;
+
+/** A smoke command that notes the report folder it was given, then runs `then`. */
+const reported = (then) =>
+  `echo "$PLAYWRIGHT_HTML_OUTPUT_DIR" >> "$FAKE_STATE/reports"; ${then}`;
+
+describe(
+  "release.sh, keeping each smoke run's report",
+  { timeout: 30_000 },
+  () => {
+    it("gives a passing release's smoke tests a report folder of their own", () => {
+      const run = release({ SMOKE_COMMAND: reported("exit 0") });
+
+      expect(run.reports).toEqual(["smoke-reports/release"]);
+      expect(run.status, run.log).toBe(0);
+    });
+
+    it("keeps the failed release's report apart from the rollback's", () => {
+      const run = release({ SMOKE_COMMAND: reported(FAILS_ON_THIS_RELEASE) });
+
+      expect(run.reports).toEqual([
+        "smoke-reports/release",
+        "smoke-reports/rollback-1",
+      ]);
+      expect(run.status).toBe(1);
+    });
+
+    it("gives each rollback attempt a report folder of its own", () => {
+      const run = release({ SMOKE_COMMAND: reported("exit 1") });
+
+      expect(run.reports).toEqual([
+        "smoke-reports/release",
+        "smoke-reports/rollback-1",
+        "smoke-reports/rollback-2",
+      ]);
+    });
+
+    it("puts the reports where it is told", () => {
+      const run = release({
+        SMOKE_REPORTS: "out/smoke",
+        SMOKE_COMMAND: reported(FAILS_ON_THIS_RELEASE),
+      });
+
+      expect(run.reports).toEqual([
+        "out/smoke/release",
+        "out/smoke/rollback-1",
+      ]);
+    });
+
+    it("runs no smoke tests, and so leaves no report, when the migration fails", () => {
+      const run = release({
+        FAIL: "migrate",
+        SMOKE_COMMAND: reported("exit 0"),
+      });
+
+      expect(run.reports).toEqual([]);
+      expect(run.status).toBe(1);
+    });
+  },
+);
 
 describe("release.sh, verifying the rollback", { timeout: 30_000 }, () => {
   it("runs the smoke tests against the previous release, and succeeds the rollback only when they pass", () => {

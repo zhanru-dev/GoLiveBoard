@@ -30,6 +30,10 @@
 #   DEPLOY_DOCUMENT the SSM document that runs infra/deploy/host-deploy.sh
 #   SITE_URL        e.g. https://goliveboard.example.com
 #   SMOKE_COMMAND   the smoke tests, e.g. "npx playwright test ..."
+#   SMOKE_REPORTS   where each smoke run's HTML report goes (default
+#                   smoke-reports): release/, then rollback-1/ and rollback-2/,
+#                   so the rollback's run cannot overwrite the report of the
+#                   run that failed (Playwright empties its report folder)
 #   DB_INSTANCE_ID  the RDS instance, e.g. goliveboard-demo
 #   RISK_COMMAND    prints the risky migrations new since the SHA it is given
 #                   (default: node scripts/deploy/risky-migrations-since.mjs)
@@ -46,6 +50,7 @@ SNAPSHOTS_KEPT=${SNAPSHOTS_KEPT:-3}
 ROLLBACK_PAUSE=${ROLLBACK_PAUSE:-20}
 READY_TIMEOUT=${READY_TIMEOUT:-180}
 POLL_SECONDS=${POLL_SECONDS:-5}
+SMOKE_REPORTS=${SMOKE_REPORTS:-smoke-reports}
 
 if [[ ! $SHA =~ ^[0-9a-f]{40}$ ]]; then
   echo "SHA must be a full commit SHA, not '$SHA'" >&2
@@ -53,6 +58,11 @@ if [[ ! $SHA =~ ^[0-9a-f]{40}$ ]]; then
 fi
 
 log() { echo "[release] $*" >&2; }
+
+# The smoke tests, with their HTML report in a folder of this run's own.
+smoke() {
+  PLAYWRIGHT_HTML_OUTPUT_DIR="$SMOKE_REPORTS/$1" bash -c "$SMOKE_COMMAND"
+}
 
 # Runs the deploy document on the host and waits for it; prints its output,
 # also when it failed: a deploy says "previous=" before it starts the
@@ -129,7 +139,7 @@ rollback() {
     log "rolling back to $target (attempt $attempt of 2)"
     # This checkout's smoke tests, against the previous release: they check
     # what every release must do, never this release's new features.
-    if host deploy "$target" >/dev/null && ready && SMOKE_FORCE_FAILURE="" bash -c "$SMOKE_COMMAND"; then
+    if host deploy "$target" >/dev/null && ready && SMOKE_FORCE_FAILURE="" smoke "rollback-$attempt"; then
       log "rolled back to $target: ready, and its smoke tests pass"
       verified "$target"
       return 0
@@ -224,7 +234,7 @@ if ! ready; then
 fi
 
 log "smoke tests against $SITE_URL"
-if ! bash -c "$SMOKE_COMMAND"; then
+if ! smoke release; then
   log "smoke tests failed"
   rollback
   exit 1
