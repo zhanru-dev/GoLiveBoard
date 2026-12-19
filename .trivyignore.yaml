@@ -1,0 +1,15 @@
+# Vulnerabilities the image scan in CI (.github/workflows/ci.yml, "Scan the
+# images") may pass over, each until a date. Trivy reports one again the day
+# its exception expires; scripts/trivy-exceptions.test.mjs keeps every entry
+# dated, explained, and no more than 31 days away. docs/security-review.md,
+# "Container images", has the reasoning.
+vulnerabilities:
+  # busybox 1.37.0-r32 (DoS in the shell's ifsbreakup()), fixed in r33. Alpine
+  # 3.24's x86_64 repository has r35, but its aarch64 builder has published
+  # nothing since 15 December 2026, so the arm64 image (the AWS host's) cannot
+  # get the fix; the release running then has r32 too. GoLiveBoard runs Node.js
+  # and gives no input to a shell. The runtime upgrades its OS packages and CI
+  # fails an outdated one, so the fix lands the day Alpine publishes it.
+  - id: CVE-2026-38754
+    expired_at: 2027-01-01
+    statement: Fixed busybox not yet built for Alpine 3.24 aarch64; no shell input in GoLiveBoard
