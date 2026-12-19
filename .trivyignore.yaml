@@ -13,3 +13,9 @@ vulnerabilities:
   - id: CVE-2026-38754
     expired_at: 2027-01-01
     statement: Fixed busybox not yet built for Alpine 3.24 aarch64; no shell input in GoLiveBoard
+  # busybox 1.37.0-r32 again (heap overflow in wget's FTP resume), fixed in
+  # r35: the same stalled aarch64 build. Neither image runs busybox wget; the
+  # only wget calls are Caddy's health checks, in Caddy's own image, over HTTP.
+  - id: CVE-2026-124747
+    expired_at: 2027-01-01
+    statement: Fixed busybox not yet built for Alpine 3.24 aarch64; GoLiveBoard's images never run busybox wget

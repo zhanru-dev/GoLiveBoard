@@ -172,15 +172,18 @@ jobs:
       # any secret found in an image. Unfixed ones are reported by Dependabot
       # and Trivy runs once a fix exists. .trivyignore.yaml lists the few
       # passed over, each until a date (docs/security-review.md).
+      # Both images are scanned before the step fails, so one run shows all.
       - name: Scan the images (Trivy)
         run: |
+          status=0
           for image in goliveboard-api:local goliveboard-web:local; do
             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
               -v "$PWD/.trivyignore.yaml:/trivyignore.yaml:ro" \
               "$TRIVY_IMAGE" image --no-progress --scanners vuln,secret \
               --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
-              --ignorefile /trivyignore.yaml "$image"
+              --ignorefile /trivyignore.yaml "$image" || status=1
           done
+          exit "$status"
       - name: Start the production-like stack
         run: npm run stack:up
       - run: npm ci
