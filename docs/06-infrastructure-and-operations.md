@@ -116,7 +116,7 @@ flowchart LR
 
 An advisory with no fixed release yet, and reviewed as not reachable by users' input, may be allowed in `audit-allowlist.json`. Each entry gives the advisory, its package, the severity it was reviewed at, the reason, the review date and an expiry date at most 30 days after it. `scripts/audit.mjs` fails CI on any advisory not listed, on an entry that breaks these rules, on an entry past its expiry date or reported at a higher severity (review it again), and on an entry the audit no longer reports (remove it).
 
-When a fixed release exists but a dependency's version range shuts it out, `overrides` in the root `package.json` pins the fixed release for that dependency alone, and is removed once the dependency's own range allows it. Today: `ws` under `engine.io-client` (GHSA-37g9-w4hg-h9qr), whose `~8.21.0` excludes the fixed 8.23.
+When a fixed release exists but a dependency's version range shuts it out, `overrides` in the root `package.json` pins the fixed release for that dependency alone, and is removed once the dependency's own range allows it. Today: `ws` under `engine.io-client` (GHSA-37g9-w4hg-h9qr), whose `~8.21.0` excludes the fixed 8.23; and `mysql2` under `prisma` (GHSA-f763-mv98-7rv9), which pins 3.24.4 exactly. GoLiveBoard's database is PostgreSQL, so nothing here connects through `mysql2`.
 
 ## 4. Continuous delivery
 
