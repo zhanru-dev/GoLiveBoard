@@ -6,6 +6,14 @@ It answers the question operations teams struggle with most, **"is this event re
 
 > **Live demo:** [goliveboard.zhanru.dev](https://goliveboard.zhanru.dev). Choose **Try the demo** on the sign-in page; creating a workspace of your own there needs an invite code. The [production-like stack](#try-it-in-five-minutes) runs the same images on your machine, with open sign-up.
 
+[![Launch Control for a demo event: a readiness score of 32 out of 100, three blocking checks, and the next task to do](docs/images/launch-control.png)](https://goliveboard.zhanru.dev)
+
+**In short:**
+
+- **Full stack in TypeScript:** Next.js and React, NestJS, PostgreSQL, and live updates over WebSocket and server-sent events.
+- **Tested:** unit, integration and browser tests, with accessibility checks, in CI.
+- **Running on AWS:** Terraform, and deploys from GitHub Actions that roll back by themselves when a smoke test fails.
+
 **History.** GoLiveBoard was called OpsPilot until November 2026, so older commits use that name. This is its second version. The first was built in this repository from September to November 2026; the second was then written from a fresh design, milestone by milestone, in a separate repository, and its history merged here (commit `1f86d89`), so both are in `git log`. Its development was AI-assisted (Claude), as the commits' `Co-Authored-By` lines show; each milestone was reviewed independently, with mutation testing, before it was accepted ([docs/07](docs/07-delivery-plan.md)).
 
 ---
@@ -161,8 +169,8 @@ Decisions made on purpose, and what they cost:
 
 **Known limits, stated plainly:**
 
-- **Not yet done by a person:** listening to the golden flow with a screen reader (planned before the public demo).
-- **Measured on a laptop:** the load test, and the runbook rehearsals, ran on the local stack. Both run again on AWS in milestone 10.
+- **Not yet done by a person:** listening to the golden flow with a screen reader ([the script](docs/screen-reader-pass.md) is ready).
+- **The 500-attendee load test ran on a laptop.** On the AWS host, a smaller test ran with 100 attendees: chat delivery at p95 214 ms, with no message lost ([record](docs/load-tests/2026-11-30-aws-smoke.md)). The host is too small to run the full test beside the application.
 
 ---
 
@@ -221,4 +229,9 @@ docs                requirements, architecture, data model, API, standards, oper
 
 ## Status
 
-Milestones 1 to 9 are built and accepted: the whole golden flow, hardened with tracing, alerts, load, accessibility and security work. Milestone 10, deployment to AWS and the public launch, is in progress.
+**Live** at [goliveboard.zhanru.dev](https://goliveboard.zhanru.dev), on AWS, since November 2026. Milestones 1 to 9 are built and accepted.
+
+Milestone 10, deployment and launch:
+
+- **Done:** the AWS environment, automatic deploys, a rollback drill, a database restore rehearsal, a [check of the live site by hand](docs/acceptance/2026-11-27-production.md), and a [real live stream](docs/acceptance/2026-12-07-real-live-stream.md).
+- **Still to do:** the screen-reader pass, a two-minute demo video, and a real event with its report.
