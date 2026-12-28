@@ -28,14 +28,14 @@ ARG QEMU_CPU=neoverse-n1
 # a tag can be moved, a digest cannot. Dependabot proposes updates to both.
 
 # Building: Node.js with npm.
-FROM node:26.13.1-alpine3.24@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS base
+FROM node:26.15.0-alpine3.24@sha256:5ad993aa6dbdfde1ee44f2e9d3cfba127e9985815965d4269b7ade77b54a8392 AS base
 ARG QEMU_CPU
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 
 # Running: Node.js and tini, without npm. Nothing installs packages at run
 # time, and npm's own dependencies would only bring vulnerabilities to patch.
-FROM node:26.13.1-alpine3.24@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS runtime
+FROM node:26.15.0-alpine3.24@sha256:5ad993aa6dbdfde1ee44f2e9d3cfba127e9985815965d4269b7ade77b54a8392 AS runtime
 ARG QEMU_CPU
 # Alpine publishes security fixes before the Node.js image is rebuilt on
 # them: the image above ships zlib 1.3.2-r1 and OpenSSL 3.5.9-r0, which ECR's
